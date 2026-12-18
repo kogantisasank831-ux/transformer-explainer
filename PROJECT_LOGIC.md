@@ -63,6 +63,8 @@ Last reviewed: 2026-11-08. Scope: repository navigation and the shared engineeri
 
 | TOOLKIT-032 | Keep skill selection and project context token-efficient: choose skills from the compact `skills/INDEX.md` (validated to list all 91 exactly once) or the native `.claude/skills/skill-router`, load one or two SKILL.md files per step, and grep project logic by ID. New services use `docs/SERVICE_LAYOUT.md` via `skills/tools/new_service.py`; decisions are dated and logged by `skills/tools/log_decision.py`. | `implemented`, 2026-12-18; locally tested (validator, 78 + 7 pytest cases); awaiting user review. | [Decision D-20261218-01](docs/decisions/2026-12-18-01-token-efficient-skill-loading-standard-service-layout-and.md), [INDEX.md](skills/INDEX.md), [SERVICE_LAYOUT.md](docs/SERVICE_LAYOUT.md), `skills/tools/test_tools.py` |
 
+| TOOLKIT-033 | Keep the skill bank at 71 skills: shared policy in `skills/_shared/`, 14 multi-mode skills replacing 34 earlier ones, descriptions under 200 characters and a "Usually next" line per skill. Validator expects 71 skills, an INDEX.md entry for each, and a shared-baseline link in every SKILL.md. | `implemented`, 2026-12-18; validator PASS, 78 + 7 pytest cases; plain-step rewrite of 40 skills over 4 KB pending. | [Decision D-20261218-02](docs/decisions/2026-12-18-02-consolidate-the-skill-bank-to-71-skills-with-a-shared.md), [INDEX.md](skills/INDEX.md), [BASELINE.md](skills/_shared/BASELINE.md) |
+
 
 ## Planned real-project lifecycle pilot
 
