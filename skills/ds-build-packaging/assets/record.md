@@ -12,4 +12,4 @@ Record normalized inputs, generated code/assets, network use, file inclusion/exc
 
 ## Handoff
 
-List commands/results, artifact locations and retention, publication/signing/promotion status, failed or skipped gates, residual risks, owners, and next actions. State clearly whether any registry or release was changed.
+Add the shared handoff fields from `skills/_shared/RECORD.md`.

@@ -7,12 +7,14 @@ description: Assess evidence for releasing a specific backend or data science ca
 
 Determine whether the exact candidate has the evidence required for the next release stage. Keep documented policy, configured enforcement and observed execution distinct.
 
-## Establish the candidate and release stage
+## Boundary
 
-- Read applicable instructions, PROJECT_LOGIC.md, accepted SRS/NFRs/contracts/design, testing/release policy, release plan and relevant evidence. Identify environment and whether the decision concerns candidate deployment, staging promotion, production promotion or post-rollout verification.
+Apply [the shared baseline](../_shared/BASELINE.md) first.
+
+- Identify environment and whether the decision concerns candidate deployment, staging promotion, production promotion or post-rollout verification.
 - Record immutable source/artifact digest and config/schema/data/model/prompt versions where applicable. Link each report to the actual candidate, environment/profile, time and scope; reject unrelated, stale or unverifiable evidence as proof of a required gate.
 - Identify current known risks, rollback/recovery limitations, owners and required decision authority. Respect authorization already supplied, but do not deploy or change external systems during a review-only request.
-- Ask up to three highest-impact questions if needed. Continue independent evidence review while blocking only the affected release stage. Never infer sign-off from silence or a completed checklist.
+- Never infer sign-off from silence or a completed checklist.
 
 ## Assess required gates
 

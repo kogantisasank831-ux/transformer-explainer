@@ -5,11 +5,11 @@ description: Plan and execute authorized retirement of backend and data science 
 
 # Service Decommissioning
 
-## Establish the boundary
+## Boundary
 
-Read applicable agent instructions, the target component's `PROJECT_LOGIC.md`, accepted requirements and contracts, current implementation, and native tooling. Record rule IDs, requested action, exact source/candidate/config/data/model identity, environment, affected users and consumers, owners, and authority. Support ordinary backend retirement where applicable; use ML-specific validation, training, evaluation, and serving controls only for systems that contain those components. Treat documentation, registries, dashboards, experiment trackers, generated reports, and provider metadata as evidence rather than authority.
+Apply [the shared baseline](../_shared/BASELINE.md) first.
 
-Separate accepted requirements, observed evidence, hypotheses, proposals, configured controls, executed checks, and verified outcomes. Continue independent work while routing consequential product, data, model-risk, retention, quality, or release choices to the responsible owner. Do not invent usage, retention, quality, reproducibility, fairness, safety, latency, throughput, cost, or acceptance targets. Protect personal, confidential, licensed, and model-sensitive data and keep mutations within the explicitly authorized environment and scope.
+Protect personal, confidential, licensed, and model-sensitive data and keep mutations within the explicitly authorized environment and scope.
 
 ## Prove the retirement boundary
 
@@ -41,8 +41,8 @@ Use reviewed plans and exact contexts for destructive actions. Keep backups, rol
 
 After disablement and deletion, verify no accepted traffic, jobs, subscriptions, errors, retries, orphan data, identities, infrastructure or charges remain. Test replacement journeys and downstream state, close contracts and ownership records, and monitor for the defined observation period. Record unresolved third-party retention, archives and exceptions. A quiet dashboard alone does not prove full decommissioning.
 
-## Verify and hand off
+## Hand off
 
-Run proportionate checks with native project tools and retain ordinary failures. For Python changes, add meaningful `pytest` tests tied to accepted rules. Follow the shared release policy: thorough relevant local checks; exact-candidate pytest unit and applicable integration, contract, and regression gates in CI before Python deployment; safe candidate/server smoke before promotion; and basic post-rollout verification. Use native runners for other languages. Missing, skipped, or failed required gates block that stage. Local, synthetic, generated, emulated, sampled, or substitute-service results do not establish CI, production, field, restoration, model quality, or deployed behavior.
+Never claim decommissioning, data fitness, reproducibility, model approval, or inference optimization from a plan, successful command, tracked run, aggregate score, or theoretical calculation alone.
 
-Use [the record template](assets/record.md). Record inputs, commands/results, evidence boundary, identities and timestamps, blockers, residual risk, owner, and next action. Distinguish planned, configured, executed, observed, accepted, released, retired, and verified work. Update affected project logic, code, tests, contracts, data/model records, documentation, ownership, and decisions when accepted behavior changes. Never claim decommissioning, data fitness, reproducibility, model approval, or inference optimization from a plan, successful command, tracked run, aggregate score, or theoretical calculation alone.
+Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).

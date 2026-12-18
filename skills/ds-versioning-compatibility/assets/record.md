@@ -10,6 +10,6 @@
 
 Record support and EOL, notices and telemetry, coexistence, adapters, replacement and removal criteria; for DS include data/features/model/tokenizer/prompt/guardrail/index/runtime/precision/output identities and evaluation.
 
-## Verification and handoff
+## Handoff
 
-List cross-version matrix, mixed rollout, replay, persisted state, upgrade/downgrade/rollback results, unsupported combinations, release-note and migration updates, residual risks, owners and next actions.
+Add the shared handoff fields from `skills/_shared/RECORD.md`.

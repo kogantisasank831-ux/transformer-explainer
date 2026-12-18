@@ -12,4 +12,4 @@ Record PID 1 and signal behavior, shutdown deadline, readiness/liveness/warm-up,
 
 ## Handoff
 
-List build/run/inspect commands and results, clean image smoke, digest and artifact references, scan/SBOM/signature status, registry/deployment status, failures, residual risks, owners, and next actions.
+Add the shared handoff fields from `skills/_shared/RECORD.md`.

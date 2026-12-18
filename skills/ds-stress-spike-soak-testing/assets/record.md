@@ -12,4 +12,4 @@ Record saturation or slopes, admission/backpressure/fairness, retries, aborts, b
 
 ## Handoff
 
-List commands/raw artifacts, maximum observed safe conditions, inconclusive boundaries, cost/cleanup, capacity/resilience dependencies, residual risks, owners, and next actions.
+Add the shared handoff fields from `skills/_shared/RECORD.md`.

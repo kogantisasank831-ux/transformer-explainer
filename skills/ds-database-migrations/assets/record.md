@@ -10,6 +10,6 @@
 
 Record grain/order, batches, checkpoint, concurrent-write policy, failures, metrics, invariants, and reconciliation result.
 
-## Verification and handoff
+## Handoff
 
-List fresh/upgrade paths, mixed-version tests, interruption/retry, production-like evidence, commands/results, candidate identity, rollout gates, monitoring, contract-step prerequisites, residual risks, owners, and whether any live migration ran.
+Add the shared handoff fields from `skills/_shared/RECORD.md`.

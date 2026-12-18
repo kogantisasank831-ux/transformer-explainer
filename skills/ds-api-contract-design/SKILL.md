@@ -7,12 +7,13 @@ description: Design or evolve API, event, job, file, inference, and tool contrac
 
 Make interfaces explicit enough for independent producers, consumers, and tests. Preserve accepted business semantics and existing consumers.
 
-## Establish the contract baseline
+## Boundary
 
-- Read applicable agent guidance, PROJECT_LOGIC.md, SRS, architecture, NFRs, existing schemas/clients and relevant code. Record revisions, accepted rules, consumers, protocol and compatibility obligations.
+Apply [the shared baseline](../_shared/BASELINE.md) first.
+
 - Separate observed current behavior, accepted intended behavior, authorized technical choices, proposed changes and unanswered policy. Do not silently turn an undocumented implementation into an accepted rule.
 - Identify caller identity/tenant, resource ownership, authoritative state, side effects, and synchronous versus asynchronous completion. Use the existing stack unless requirements justify a change.
-- Ask up to three high-impact questions when needed and continue independent work. Leave cancellation authority, expiry/refresh rules, payload equivalence, retention, fallback and other user-visible defaults unresolved unless supported by sources.
+- Leave cancellation authority, expiry/refresh rules, payload equivalence, retention, fallback and other user-visible defaults unresolved unless supported by sources.
 
 ## Specify interfaces and outcomes
 

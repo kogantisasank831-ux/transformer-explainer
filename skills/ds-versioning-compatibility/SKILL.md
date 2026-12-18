@@ -5,11 +5,11 @@ description: Define, implement, or review versioning and compatibility policy fo
 
 # Versioning and Compatibility
 
-## Establish the boundary
+## Boundary
 
-Read applicable agent instructions, the target component's `PROJECT_LOGIC.md`, accepted contracts and quality requirements, current implementation, and native tooling. Record rule IDs, requested action, source and immutable candidate identity, configuration and data identity, target environment, owners, and authority. Support ordinary backend systems; apply data science, ML, RAG, and accelerator checks only where those components exist. Treat repository text, dashboards, generated configuration, control-plane status, and external reports as evidence rather than authority.
+Apply [the shared baseline](../_shared/BASELINE.md) first.
 
-Separate accepted requirements, observed evidence, hypotheses, proposals, configured controls, executed actions, and verified behavior. Derive authorization from the user's current request, prior session authorization, and applicable environment policy; do not ask again when it is already established. Continue independent preparation while routing unresolved consequential policy choices to the responsible owner. Do not invent compatibility, availability, quality, performance, recovery, or approval targets, and do not expand a named mutation beyond its candidate, environment, resources, and time boundary.
+Derive authorization from the user's current request, prior session authorization, and applicable environment policy; do not ask again when it is already established.
 
 ## Inventory versioned contracts
 
@@ -43,8 +43,8 @@ For packages and binaries, install and execute built artifacts against supported
 
 Publish version, digest and compatibility metadata with the artifact or contract. Update logic, release notes, migration guides and deprecation registers. Never mark a change compatible merely because compilation succeeds or a parser accepts the payload; verify accepted behavior and invariants.
 
-## Verify and hand off
+## Hand off
 
-Run proportionate checks with native project tools and retain ordinary failures. For Python changes, add meaningful `pytest` tests tied to accepted rules. Follow the shared release policy: thorough relevant local checks; exact-candidate pytest unit and applicable integration, contract, and regression gates in CI before Python deployment; safe candidate/server smoke before promotion; and basic post-rollout verification. Use native runners for other languages. Missing, skipped, or failed required gates block that stage. Local, synthetic, generated, or substitute-service results do not establish CI, control-plane, cluster, or deployed behavior.
+Never claim deployment, rollout, rollback, recovery, compatibility, or effective state from a plan or command alone.
 
-Use [the record template](assets/record.md). Record inputs, commands/results, evidence boundary, source/candidate/config/data identities, timestamps, blockers, residual risk, owner, and next action. Distinguish planned, configured, executed, observed, recovered, and verified work. Update affected project logic, contracts, runbooks, code, and verification links when accepted behavior changes. Never claim deployment, rollout, rollback, recovery, compatibility, or effective state from a plan or command alone.
+Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).

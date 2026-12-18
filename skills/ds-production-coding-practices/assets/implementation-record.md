@@ -11,6 +11,6 @@
 
 Document inputs/outputs, authorization, state changes, resource bounds, cleanup and relevant migration or compatibility consequences.
 
-## Validation and handoff
+## Handoff
 
-Record exact commands and environment, executed results, missing/skipped checks, remaining risks and required release gates. Link updated project logic and tests; distinguish local evidence from remote CI/server evidence.
+Add the shared handoff fields from `skills/_shared/RECORD.md`.

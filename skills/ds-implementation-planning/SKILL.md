@@ -7,11 +7,12 @@ description: Turn reviewed requirements, project logic, contracts, architecture 
 
 Create a plan a coding harness can execute and verify without guessing business intent. Keep evidence, accepted decisions, assumptions and work status explicit.
 
-## Establish the baseline and scope
+## Boundary
 
-- Read applicable instructions, `PROJECT_LOGIC.md`, sibling `WORK_PROGRESS.md` when present, accepted requirements, NFRs, contracts, architecture/ADRs and relevant repository/review evidence. Record revisions and intended delivery stage. Verify any recorded branch/commit and distinguish a resumable active item from stale or already completed work.
+Apply [the shared baseline](../_shared/BASELINE.md) first.
+
+- Verify any recorded branch/commit and distinguish a resumable active item from stale or already completed work.
 - Identify the requested outcome, existing behavior, constraints and dependencies. Preserve established code boundaries and test tools; do not plan a rewrite merely for style.
-- Separate accepted business rules from authorized technical decisions, unresolved policy, feasibility risks and external prerequisites. Ask up to three high-impact questions while continuing independent planning.
 - Use the current logic and linked source documents as the coding baseline. Do not infer missing authorization, retention, expiry, fallback or numeric targets from convenience.
 - For a scope governed by the end-to-end lifecycle, verify that `G1_SRS_LOGIC` and `G2_ARCHITECTURE_CONTRACTS` pass or explicitly permit the named slice. Planning may expose and sequence blocked work, but do not call a slice coding-ready while either prerequisite is missing, blocked, not applicable or conditional for another slice.
 

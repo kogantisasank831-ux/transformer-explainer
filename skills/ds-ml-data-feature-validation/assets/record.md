@@ -12,4 +12,4 @@ Record label timing/quality, split keys and dates, duplicate/contamination check
 
 ## Handoff
 
-List commands/results, failed examples boundary, drift/skew interpretation, published or blocked partitions, exceptions and expiry, unencoded domain risks, owners and next validation action.
+Add the shared handoff fields from `skills/_shared/RECORD.md`.
