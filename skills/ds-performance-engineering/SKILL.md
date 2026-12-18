@@ -25,3 +25,5 @@ This workflow does not itself authorize production traffic generation, data repl
 This workflow does not itself authorize production traffic generation, scaling changes, quota changes, infrastructure purchase, deployment, or risk acceptance.
 
 Record the result in the mode's record template under `assets/` plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-load-stress-testing](../ds-load-stress-testing/SKILL.md), [ds-query-optimization](../ds-query-optimization/SKILL.md).

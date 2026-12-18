@@ -1,6 +1,6 @@
 ---
 name: ds-technical-documentation
-description: Create, restructure, validate, and maintain technical documentation for backend and data science products. Use for audience and task analysis, tutorials, how-to guides, reference and explanation, README and onboarding, architecture and decisions, APIs and schemas, operations and troubleshooting, executable examples, docs-as-code, versioning, ownership, data and model documentation, link and snippet tests, and cold-reader validation.
+description: "Write task-oriented docs: READMEs, how-tos, API and architecture docs that match the code. Use for any documentation work."
 ---
 
 # Technical Documentation
@@ -42,3 +42,5 @@ Review after interface, configuration, schema, workflow, architecture, security,
 Never claim compatibility, product acceptance, causal impact, documentation completeness, license permission, or compliance from one tool result, scan, test environment, or document alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-runbooks-operational-handover](../ds-runbooks-operational-handover/SKILL.md), [ds-api-contract-design](../ds-api-contract-design/SKILL.md).

@@ -1,6 +1,6 @@
 ---
 name: ds-software-supply-chain-security
-description: Assess or implement scoped software supply chain controls for backend and data science products. Use for dependency origin, build isolation, CI trust, artifact integrity, SBOMs, provenance verification, and model/package acquisition. Separate compatibility from trust and bind evidence to the exact artifact.
+description: "Secure builds and artifacts: provenance, signing, SBOMs, pinned dependencies and trusted CI. Use for build or artifact trust."
 ---
 
 # Software Supply Chain Security
@@ -26,3 +26,5 @@ In an isolated boundary, test valid artifacts and altered bytes, wrong signer/is
 This workflow does not itself authorize deployment, migration, live probing, risk acceptance, or certification.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-dependency-management](../ds-dependency-management/SKILL.md), [ds-ci-cd-pipelines](../ds-ci-cd-pipelines/SKILL.md).

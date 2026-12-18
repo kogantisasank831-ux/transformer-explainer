@@ -1,6 +1,6 @@
 ---
 name: ds-code-review
-description: Review a bounded diff or pull request for backend and data science products against accepted rules, contracts and repository conventions. Use before merging a feature, fix or productionization change to identify actionable correctness, security, data/ML validity and regression risks with file-level evidence. Keep review-only work read-only; do not replace it with a repository audit, implementation, deployment or generic style checklist.
+description: Review a diff for correctness, rule compliance, security and test gaps, with evidence and severity per finding. Use for any code review.
 ---
 
 # Code Review
@@ -28,3 +28,5 @@ Use behavior-based cases and failure paths, not assertions that mirror private i
 Do not claim production readiness, performance or release approval from static inspection.
 
 Record the result in [the record template](assets/code-review.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-production-coding-practices](../ds-production-coding-practices/SKILL.md), [ds-application-security](../ds-application-security/SKILL.md).

@@ -23,3 +23,5 @@ Pick the one mode that matches the request and read only its reference file. Use
 ## Hand off
 
 Record the result in the mode's record template under `assets/` plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-api-contract-design](../ds-api-contract-design/SKILL.md), [ds-nonfunctional-requirements](../ds-nonfunctional-requirements/SKILL.md).

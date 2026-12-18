@@ -1,6 +1,6 @@
 ---
 name: ds-model-evaluation-release-gates
-description: Design and execute contextual model evaluation and release gates for classical ML, forecasting, optimization, ranking, retrieval, and generative AI systems. Use for intended and excluded use, independent datasets and slices, metric and threshold contracts, uncertainty, baseline comparison, robustness, fairness, safety, privacy, latency and cost, human and red-team evaluation, exact artifact identity, approval, rollback, and monitoring readiness.
+description: Evaluate an exact model or prompt version against accepted quality, fairness and safety gates before release. Use for model release decisions.
 ---
 
 # Model Evaluation and Release Gates
@@ -48,3 +48,5 @@ After offline approval, use separately authorized shadow, canary or experiment e
 Never claim decommissioning, data fitness, reproducibility, model approval, or inference optimization from a plan, successful command, tracked run, aggregate score, or theoretical calculation alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-model-serving-inference-optimization](../ds-model-serving-inference-optimization/SKILL.md), [ds-ai-production-monitoring](../ds-ai-production-monitoring/SKILL.md).

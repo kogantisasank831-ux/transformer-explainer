@@ -1,6 +1,6 @@
 ---
 name: ds-srs-gap-analysis-business-process-validation
-description: Audit a software requirements specification and related process evidence before implementation, expose unanswered business and operational questions, validate complete end-to-end process logic, and transfer accepted decisions into a coding baseline. Use for requirement quality and traceability, actor and authority gaps, happy alternate exception and recovery flows, states and data lifecycles, integrations, timing and concurrency, business rules and calculations, nonfunctional and acceptance gaps, contradictions and assumptions, question registers, stakeholder walkthroughs, coding-readiness gates, and PROJECT_LOGIC.md handoff for backend and data science products.
+description: Audit an SRS and its business processes for gaps, conflicts and unanswered rules before coding (gate G1). Use when an SRS or spec exists.
 ---
 
 # SRS Gap Analysis and Business Process Validation
@@ -85,3 +85,5 @@ For Python behavior implemented from the resulting baseline, add meaningful `pyt
 Never claim monitoring coverage, SRS completeness, process validity, coding readiness, or production readiness from a dashboard, a document review, a meeting, an unanswered-question list, or a passing syntax check alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-nonfunctional-requirements](../ds-nonfunctional-requirements/SKILL.md), [ds-system-architecture](../ds-system-architecture/SKILL.md).

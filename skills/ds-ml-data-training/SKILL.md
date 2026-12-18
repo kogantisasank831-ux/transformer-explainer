@@ -25,3 +25,5 @@ Pick the one mode that matches the request and read only its reference file. Use
 Never claim decommissioning, data fitness, reproducibility, model approval, or inference optimization from a plan, successful command, tracked run, aggregate score, or theoretical calculation alone.
 
 Record the result in the mode's record template under `assets/` plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-model-evaluation-release-gates](../ds-model-evaluation-release-gates/SKILL.md), [ds-model-serving-inference-optimization](../ds-model-serving-inference-optimization/SKILL.md).

@@ -1,6 +1,6 @@
 ---
 name: ds-incident-response-postmortems
-description: Coordinate evidence-based incident response and create actionable postmortems for backend and data science systems. Use for declaration, impact and severity assessment, command roles, containment, mitigation, stakeholder communication, recovery validation, timelines, contributing conditions, learning, and corrective-action closure. Cover operational, security, data, model, retrieval, and accelerator incidents without inventing impact or treating temporary symptom relief as recovery.
+description: Coordinate a live incident from user impact and run a blameless postmortem with tracked actions. Use during or after an incident.
 ---
 
 # Incident Response and Postmortems
@@ -44,3 +44,5 @@ Measure response timings only with defined boundaries such as occurrence estimat
 Never claim an incident resolved, a corrective action closed, a handover complete, savings realized, frontend quality achieved, or accessibility conformance from a document, tool score, estimate, or successful command alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-runbooks-operational-handover](../ds-runbooks-operational-handover/SKILL.md), [ds-debugging-root-cause-analysis](../ds-debugging-root-cause-analysis/SKILL.md).

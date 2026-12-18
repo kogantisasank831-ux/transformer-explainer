@@ -1,6 +1,6 @@
 ---
 name: ds-infrastructure-as-code
-description: Design, implement, or review infrastructure as code for backend and data science systems. Use for provider and module structure, environment separation, remote state and locking, variables and outputs, imports, drift, plan review, policy checks, resource replacement, secrets, network and identity boundaries, databases, queues, storage, compute, GPUs, and recovery. Treat validation, plan, apply, and effective cloud state as separate evidence.
+description: Write and review Terraform or similar code with safe plans, state handling and drift control. Use for infrastructure changes.
 ---
 
 # Infrastructure as Code
@@ -42,3 +42,5 @@ Detect drift with a read-only refresh or plan under an authorized identity. Clas
 This workflow does not itself authorize package or image publication, infrastructure apply, credential changes, protected-setting changes, deployment, production traffic, or risk acceptance.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-infrastructure-security](../ds-infrastructure-security/SKILL.md), [ds-ci-cd-pipelines](../ds-ci-cd-pipelines/SKILL.md).

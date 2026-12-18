@@ -1,6 +1,6 @@
 ---
 name: ds-service-decommissioning
-description: Plan and execute authorized retirement of backend and data science services without orphaning consumers, data, access, infrastructure, or obligations. Use for dependency and usage discovery, replacement and migration, deprecation, traffic and job drainage, archival and retention, deletion and sanitization, identity and secret revocation, infrastructure removal, model and feature retirement, rollback windows, billing closure, and evidence-based completion.
+description: "Retire a service and its data safely: find hidden consumers, stage shutdown, delete or archive data. Use when shutting something down."
 ---
 
 # Service Decommissioning
@@ -46,3 +46,5 @@ After disablement and deletion, verify no accepted traffic, jobs, subscriptions,
 Never claim decommissioning, data fitness, reproducibility, model approval, or inference optimization from a plan, successful command, tracked run, aggregate score, or theoretical calculation alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-release-execution](../ds-release-execution/SKILL.md), [ds-privacy-data-protection](../ds-privacy-data-protection/SKILL.md).

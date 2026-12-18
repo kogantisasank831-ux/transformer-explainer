@@ -1,6 +1,6 @@
 ---
 name: ds-dependency-management
-description: Assess, add, update or remove project dependencies for backend and data science code with explicit compatibility, provenance and reproducibility evidence. Use for manifest/lock drift, transitive conflicts, runtime or GPU stacks, optional extras and bounded upgrades. Preserve project tooling, separate library ranges from application deployment locks, and verify real install/build/test evidence. Do not replace supply-chain security audits, licensing reviews, wholesale modernization or deployment.
+description: Add, upgrade or remove dependencies with locked, compatible and verified results. Use for manifests, lockfiles and upgrades.
 ---
 
 # Dependency Management
@@ -31,3 +31,5 @@ A written workflow or local pass does not establish remote CI success, operation
 Do not deploy, rotate real credentials, train/download models or provision infrastructure merely to apply this skill.
 
 Record the result in [the record template](assets/dependency-record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-vulnerability-remediation](../ds-vulnerability-remediation/SKILL.md), [ds-software-supply-chain-security](../ds-software-supply-chain-security/SKILL.md).

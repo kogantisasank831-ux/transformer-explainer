@@ -1,6 +1,6 @@
 ---
 name: ds-test-strategy
-description: Create or revise a traceable, risk-based verification strategy for backend and data science products. Use before implementation or release to select unit, integration, contract, end-to-end, regression, concurrency, security/performance and applicable data/model evaluation scopes, fixtures and stage gates. Define meaningful oracles and mandatory local/CI/server checks without inventing targets or results. Do not implement every test suite, run a benchmark or deploy from a strategy-only request.
+description: Plan risk-based tests mapped to rules, with required local, CI and server gates (gate G3). Use before writing tests for a feature.
 ---
 
 # Test Strategy
@@ -31,3 +31,5 @@ A written workflow or local pass does not establish remote CI success, operation
 Do not deploy, rotate real credentials, train/download models or provision infrastructure merely to apply this skill.
 
 Record the result in [the record template](assets/test-strategy.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-test-implementation](../ds-test-implementation/SKILL.md), [ds-implementation-planning](../ds-implementation-planning/SKILL.md).

@@ -1,6 +1,6 @@
 ---
 name: ds-production-coding-practices
-description: Implement scoped backend and data science features from accepted project logic and contracts using maintainable, typed, secure and testable production code. Use when writing or hardening APIs, services, workers, data transformations or inference boundaries. Preserve native project standards and add DS checks only where relevant. Do not substitute this workflow for requirements discovery, a full security audit, model evaluation or deployment.
+description: Implement accepted behavior with typed boundaries, explicit effects, secure input handling and tests (gate G4). Use for feature coding.
 ---
 
 # Production Coding Practices
@@ -35,3 +35,5 @@ After thorough relevant local checks, record `G4_IMPLEMENT_LOCAL` for the exact 
 At closeout, update `PROJECT_LOGIC.md` with implementation status, actual process and input/output contracts, code/test links, verification state and a future change-impact note naming dependencies that require re-review. For parked work, record the reason, owner and restart condition there. Then remove completed/parked detail from `WORK_PROGRESS.md` and set it to `no_active_work` or the next active item. Do not claim production readiness, performance or release approval from static inspection.
 
 Record the result in [the record template](assets/implementation-record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-test-implementation](../ds-test-implementation/SKILL.md), [ds-code-review](../ds-code-review/SKILL.md).

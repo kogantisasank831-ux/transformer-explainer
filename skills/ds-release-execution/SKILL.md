@@ -26,3 +26,5 @@ Pick the one mode that matches the request and read only its reference file. Use
 Never claim deployment, rollout, rollback, recovery, compatibility, or effective state from a plan or command alone.
 
 Record the result in the mode's record template under `assets/` plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-smoke-release-verification](../ds-smoke-release-verification/SKILL.md), [ds-observability-slos](../ds-observability-slos/SKILL.md).

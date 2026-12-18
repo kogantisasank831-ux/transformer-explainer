@@ -1,6 +1,6 @@
 ---
 name: ds-ux-product-acceptance
-description: Turn accepted user needs and business processes into product acceptance evidence for backend and data science products. Use for actors and contexts, end-to-end journeys, usability research, prototypes, task success, qualitative findings, acceptance criteria, UAT, business state and side effects, error recovery, DS explanations and overrides, release decisions, and traceable unresolved questions.
+description: Verify user journeys and business acceptance against accepted criteria with real state and side effects. Use before sign-off of a feature.
 ---
 
 # UX and Product Acceptance
@@ -46,3 +46,5 @@ Issue an acceptance decision per criterion or release scope as accepted, rejecte
 Never claim compatibility, product acceptance, causal impact, documentation completeness, license permission, or compliance from one tool result, scan, test environment, or document alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-test-implementation](../ds-test-implementation/SKILL.md), [ds-product-analytics-experimentation](../ds-product-analytics-experimentation/SKILL.md).

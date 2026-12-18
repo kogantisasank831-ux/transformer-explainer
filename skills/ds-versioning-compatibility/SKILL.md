@@ -1,6 +1,6 @@
 ---
 name: ds-versioning-compatibility
-description: Define, implement, or review versioning and compatibility policy for backend and data science products. Use for packages, APIs, events, schemas, configuration, artifacts, images, models, features, indexes, prompts, clients, data formats, deprecation, support windows, migration paths, compatibility matrices, and cross-version tests. Choose version signals from an explicit public contract rather than assuming every change follows one numbering scheme.
+description: Version APIs, events, schemas and packages so old and new versions work together during change. Use for breaking or cross-version changes.
 ---
 
 # Versioning and Compatibility
@@ -48,3 +48,5 @@ Publish version, digest and compatibility metadata with the artifact or contract
 Never claim deployment, rollout, rollback, recovery, compatibility, or effective state from a plan or command alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-api-contract-design](../ds-api-contract-design/SKILL.md), [ds-release-execution](../ds-release-execution/SKILL.md).

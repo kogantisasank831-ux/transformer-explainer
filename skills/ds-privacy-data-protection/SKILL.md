@@ -1,6 +1,6 @@
 ---
 name: ds-privacy-data-protection
-description: Assess or implement privacy and data lifecycle controls for backend and data science products. Use for data inventories, purpose minimization, retention and deletion, access or export workflows, logs, external processors, and derived ML or RAG data. Turn accepted privacy requirements into verifiable engineering behavior without inventing legal policy or claiming compliance.
+description: "Handle personal data lawfully: minimization, retention, deletion, consent and access controls. Use for any feature touching personal data."
 ---
 
 # Privacy and Data Protection
@@ -30,3 +30,5 @@ Use synthetic subjects to test allowed/denied requests, tenant isolation, holds,
 This workflow does not itself authorize deployment, migration, live probing, risk acceptance, or certification.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-data-modeling](../ds-data-modeling/SKILL.md), [ds-application-security](../ds-application-security/SKILL.md).

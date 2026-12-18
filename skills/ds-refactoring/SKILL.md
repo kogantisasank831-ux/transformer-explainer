@@ -1,6 +1,6 @@
 ---
 name: ds-refactoring
-description: Restructure backend and data science code while preserving its accepted observable behavior and supported contracts. Use to extract notebook logic, remove duplication, simplify modules, isolate effects or improve testability in an existing implementation. Establish characterization and compatibility evidence, keep behavior fixes explicit, and avoid speculative rewrites, silent model/data changes, broad modernization or deployment.
+description: Restructure code without changing behavior, protected by characterization tests. Use for cleanup, extraction or moving code.
 ---
 
 # Refactoring
@@ -29,3 +29,5 @@ Use behavior-based cases and failure paths, not assertions that mirror private i
 Do not claim production readiness, performance or release approval from static inspection.
 
 Record the result in [the record template](assets/refactoring-record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-test-implementation](../ds-test-implementation/SKILL.md), [ds-code-review](../ds-code-review/SKILL.md).

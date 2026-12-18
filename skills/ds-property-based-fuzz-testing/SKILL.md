@@ -1,6 +1,6 @@
 ---
 name: ds-property-based-fuzz-testing
-description: Create and run bounded property-based, stateful or fuzz tests for backend and data science code from accepted invariants. Use for parsers, serializers, transformations, numerical/validation edges, protocol inputs and state transitions where examples alone leave gaps. Generate structured valid and invalid domains, retain minimized reproducers and distinguish tested exploration from proof or a security audit. Keep tests-only scope and never fuzz live services without explicit scope.
+description: Find edge-case bugs with property-based tests and bounded fuzzing that stay reproducible. Use for parsers, validators and core logic.
 ---
 
 # Property-Based and Fuzz Testing
@@ -31,3 +31,5 @@ Retain the release policy when evaluating or preparing a candidate: thorough rel
 Report concrete outcomes, residual risk and scoped next work. Do not deploy, provision infrastructure, rotate real secrets, publish shared test/broker results or train/download models merely to apply this skill.
 
 Record the result in [the record template](assets/generated-test-record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-test-implementation](../ds-test-implementation/SKILL.md), [ds-debugging-root-cause-analysis](../ds-debugging-root-cause-analysis/SKILL.md).

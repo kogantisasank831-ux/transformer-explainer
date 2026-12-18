@@ -1,6 +1,6 @@
 ---
 name: ds-messaging-background-jobs
-description: Design, implement, or review messaging and background-job workflows for backend and data science products. Use for producers, consumers, queues, task workers, acknowledgements, retries, idempotency, ordering, schemas, dead-letter handling, scheduling, cancellation, and long-running ML or data jobs. State delivery guarantees and recovery boundaries explicitly.
+description: Build queues and background workers with clear delivery semantics, retries, dead letters and ordering. Use for async jobs or event consumers.
 ---
 
 # Messaging and Background Jobs
@@ -36,3 +36,5 @@ Test duplicate and out-of-order delivery, producer uncertainty, broker reconnect
 This workflow does not itself authorize production migration, deployment, data repair, traffic replay, or risk acceptance.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-idempotency-workflow-recovery](../ds-idempotency-workflow-recovery/SKILL.md), [ds-observability-slos](../ds-observability-slos/SKILL.md).

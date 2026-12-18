@@ -1,6 +1,6 @@
 ---
 name: ds-rate-limiting-backpressure
-description: Design, implement, or review rate limiting and backpressure for backend and data science systems. Use for quotas, burst control, concurrency limits, token or cost budgets, bounded queues, load shedding, HTTP throttling, retry guidance, distributed limiters, tenant fairness, and upstream pressure propagation. Define trusted identities, enforcement boundaries, and failure behavior from accepted policy.
+description: Protect services from overload with rate limits, quotas, admission control and backpressure. Use for API limits or overload fixes.
 ---
 
 # Rate Limiting and Backpressure
@@ -38,3 +38,5 @@ Test below-limit, sustained-limit, burst, boundary rollover, concurrent admissio
 This workflow does not itself authorize production traffic generation, scaling changes, quota changes, infrastructure purchase, deployment, or risk acceptance.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-load-stress-testing](../ds-load-stress-testing/SKILL.md), [ds-resilience-engineering](../ds-resilience-engineering/SKILL.md).

@@ -1,6 +1,6 @@
 ---
 name: ds-legacy-modernization
-description: Plan and execute authorized incremental modernization of legacy backend and data science systems from current-state evidence and accepted project logic. Use for unsupported runtimes, monolith or notebook extraction, obsolete interfaces and risky dependency/data/model boundaries. Preserve required behavior and consumer coexistence, separate defects from compatibility, and define measurable cutover and recovery. Do not default to a rewrite, replace requirements discovery, or deploy from a planning-only request.
+description: Migrate a legacy system incrementally with preserved contracts, shadow comparison and cutover gates. Use for strangler or rewrite projects.
 ---
 
 # Legacy Modernization
@@ -31,3 +31,5 @@ A written workflow or local pass does not establish remote CI success, operation
 Do not deploy, rotate real credentials, train/download models or provision infrastructure merely to apply this skill.
 
 Record the result in [the record template](assets/modernization-plan.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-repository-assessment](../ds-repository-assessment/SKILL.md), [ds-test-implementation](../ds-test-implementation/SKILL.md).

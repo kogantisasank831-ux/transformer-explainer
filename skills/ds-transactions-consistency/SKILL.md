@@ -1,6 +1,6 @@
 ---
 name: ds-transactions-consistency
-description: Design, inspect, or repair transaction boundaries and consistency behavior for backend and data science products. Use for races, isolation anomalies, locking, optimistic concurrency, retries, idempotency, multi-resource workflows, outbox patterns, and read consistency. Ground guarantees in accepted invariants and actual engine semantics.
+description: Get atomicity, isolation and consistency right for concurrent writes and multi-store updates. Use for transaction bugs or design.
 ---
 
 # Transactions and Consistency
@@ -36,3 +36,5 @@ Test controlled concurrent schedules, barriers, retries, duplicate requests, wor
 This workflow does not itself authorize production migration, deployment, data repair, traffic replay, or risk acceptance.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-idempotency-workflow-recovery](../ds-idempotency-workflow-recovery/SKILL.md), [ds-database-migrations](../ds-database-migrations/SKILL.md).

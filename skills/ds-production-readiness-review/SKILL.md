@@ -1,6 +1,6 @@
 ---
 name: ds-production-readiness-review
-description: Assess evidence for releasing a specific backend or data science candidate to a named environment or promotion stage. Use before candidate deployment, production promotion, or release sign-off to verify requirements, immutable artifact identity, mandatory CI pytest and server smoke gates, quality/security/recovery evidence and operating ownership. Produce gate-by-gate outcomes and concrete blockers. Do not treat this as deployment authorization, a generic architecture score, or a substitute for missing tests or benchmarks.
+description: Decide whether an exact release candidate may ship, from CI, security, performance and recovery evidence (gate G5). Use before a release.
 ---
 
 # Backend and Data Science Production Readiness Review
@@ -42,3 +42,5 @@ Use [readiness-review.md](assets/readiness-review.md). Report candidate/stage, g
 - Include source/evidence references, local/CI/server results and their candidate match. Redact credentials, sensitive records and private payloads.
 - If documentation maintenance is requested, persist the readiness record in the project's release records and link from its logic/release index. Preserve older candidate decisions and identify what changed.
 - Hand off the release prerequisites and safe recovery plan; a READY assessment does not execute deployment, override user permission or establish future-stage success. Verify specialist skill availability before invoking it.
+
+Usually next: [ds-release-execution](../ds-release-execution/SKILL.md), [ds-smoke-release-verification](../ds-smoke-release-verification/SKILL.md).

@@ -1,6 +1,6 @@
 ---
 name: ds-requirements-analysis
-description: Turn backend and data science project requests, notebooks, stakeholder notes, existing code, or draft SRS documents into traceable and testable software, data, evaluation, and operational requirements. Use before planning or implementing ordinary APIs, CRUD services, authentication, integrations, background workers, analytics, classical ML, forecasting, optimization, RAG, LLM, and agentic products, or when their scope changes. Support backend-only work without requiring ML. Establish a requirements baseline and prioritized decisions; reserve exhaustive SRS gap audits for a separate workflow. Do not invoke for an unrelated code edit or a simple factual question.
+description: Turn a request into clear requirements, rules and open questions for backend, ML, RAG or agent work (gate G1). Use first on any new feature or service.
 ---
 
 # Backend and Data Science Requirements Analysis
@@ -96,3 +96,5 @@ Do not equate a complete template, an untested assumption, or no new questions w
 - Do not write production code, train models, run load tests, deploy, or change external systems as part of requirements analysis unless the user separately requests that work.
 - End with the baseline status, highest-impact open decisions, and the next justified activity. Do not claim stakeholder sign-off that did not occur.
 - Include the logic document path/revision, rule IDs affected by accepted answers, and any pending synchronization in the coding handoff. Require the implementation workflow to read those rules before coding; this requirements skill does not execute implementation.
+
+Usually next: [ds-srs-gap-analysis-business-process-validation](../ds-srs-gap-analysis-business-process-validation/SKILL.md), [ds-nonfunctional-requirements](../ds-nonfunctional-requirements/SKILL.md).

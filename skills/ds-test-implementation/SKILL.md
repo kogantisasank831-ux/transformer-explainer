@@ -1,6 +1,6 @@
 ---
 name: ds-test-implementation
-description: Write and run executable tests at the right boundary: unit, integration, contract, end-to-end or regression. Use when creating or fixing tests for accepted behavior.
+description: "Write and run executable tests at the right boundary: unit, integration, contract, end-to-end or regression. Use when creating or fixing tests for accepted behavior."
 ---
 
 # Test Implementation
@@ -32,3 +32,5 @@ Inspect collection and run the smallest meaningful requested suite plus affected
 Keep a tests-only request scoped to tests and necessary test configuration/fixtures. Report discovered defects with reproducing cases; do not silently fix production code, alter public contracts or deploy. If fixes are also requested, implement them separately and retain before/after evidence where feasible. During active testing, update `WORK_PROGRESS.md` with the exact candidate, commands, failures/skips, next case and blocker. At closeout, update only actual verification evidence and test links in `PROJECT_LOGIC.md`; do not turn a passing test into business acceptance or deployment status. Remove completed test-session detail from the active file.
 
 Record the result in the mode's record template under `assets/` plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-code-review](../ds-code-review/SKILL.md), [ds-ci-cd-pipelines](../ds-ci-cd-pipelines/SKILL.md).

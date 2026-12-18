@@ -1,6 +1,6 @@
 ---
 name: ds-implementation-planning
-description: Turn reviewed requirements, project logic, contracts, architecture and assessment findings into a dependency-ordered implementation plan for backend and data science products. Use before coding a feature, migration, productionization effort or coordinated change. Produce bounded tasks with rule traceability, interfaces, verification, release gates and scoped blockers. Do not invent effort commitments, execute implementation or deploy from a planning-only request.
+description: Turn accepted requirements and design into dependency-ordered slices with rule traceability and test plans (gate G3). Use before coding a feature.
 ---
 
 # Backend and Data Science Implementation Planning
@@ -44,3 +44,5 @@ Use [implementation-plan.md](assets/implementation-plan.md). Preserve requested 
 - Record `G3_PLAN_TEST_STRATEGY` in the delivery-gate table with scope, plan/test-strategy revisions, dependencies, applicable suite and release gates, blockers, owner and next gate. Use `PASS` only when the named slice can be implemented and verified without guessing. Use `CONDITIONAL` only for explicitly listed independent slices; otherwise use `BLOCKED`. G3 itself cannot be `NOT_APPLICABLE`. Put the current gate and exact next action in `WORK_PROGRESS.md`.
 - If the baseline changes, map the changed rules to tasks and acceptance cases and replan affected dependencies. Preserve history and superseded tasks rather than silently changing scope.
 - State readiness for the named next activity with scoped blockers. Check specialist skill availability before invoking another workflow. Do not implement code, install tools, run experiments or deploy unless separately requested.
+
+Usually next: [ds-test-strategy](../ds-test-strategy/SKILL.md), [ds-project-setup](../ds-project-setup/SKILL.md).

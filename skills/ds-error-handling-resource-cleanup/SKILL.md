@@ -1,6 +1,6 @@
 ---
 name: ds-error-handling-resource-cleanup
-description: Design or repair error propagation, recovery and resource ownership in backend and data science code. Use for API/worker exception mapping, partial acquisition, file/client/database/model lifetimes, cancellation, cleanup failures and retry ambiguity. Preserve accepted error and side-effect contracts; implement scoped fixes when requested. Do not substitute for general debugging, distributed recovery design, incident response or deployment.
+description: Define error contracts and resource lifetimes so failures surface clearly and cleanup always runs. Use for exception handling or leak fixes.
 ---
 
 # Error Handling and Resource Cleanup
@@ -31,3 +31,5 @@ A written workflow or local pass does not establish remote CI success, operation
 Do not deploy, rotate real credentials, train/download models or provision infrastructure merely to apply this skill.
 
 Record the result in [the record template](assets/failure-lifetime-record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-test-implementation](../ds-test-implementation/SKILL.md), [ds-code-review](../ds-code-review/SKILL.md).

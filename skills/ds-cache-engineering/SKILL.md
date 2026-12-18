@@ -1,6 +1,6 @@
 ---
 name: ds-cache-engineering
-description: Design, implement, or review cache behavior for backend and data science products. Use for cache-aside, key design, invalidation, TTLs, freshness, stampede protection, negative caching, eviction, serialization, distributed caches, and semantic or inference caches. Preserve authorization and define bounded inconsistency from an authoritative source.
+description: Add or fix caching with explicit keys, staleness, invalidation and stampede control. Use when introducing a cache or debugging stale data.
 ---
 
 # Cache Engineering
@@ -36,3 +36,5 @@ Test hit, miss, update, invalidate, expiry, eviction, concurrent miss, cache out
 This workflow does not itself authorize production migration, deployment, data repair, traffic replay, or risk acceptance.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-performance-engineering](../ds-performance-engineering/SKILL.md), [ds-test-implementation](../ds-test-implementation/SKILL.md).

@@ -1,6 +1,6 @@
 ---
 name: ds-project-setup
-description: Create or adapt a reproducible development scaffold for an authorized backend or data science project. Use to establish package/layout, environment/configuration, tooling, meaningful pytest tests, CI test gates, documentation and local commands from reviewed scope. Preserve existing projects and supported native tooling; add ML dependencies only when needed. Do not interpret setup as permission to implement the entire product, train/download models, provision infrastructure or deploy.
+description: "Scaffold a project: package layout, tooling, pytest and CI test jobs, without inventing domain behavior. Use when starting a repo; pair with new_service.py."
 ---
 
 # Backend and Data Science Project Setup
@@ -44,3 +44,5 @@ Read [setup-checks.md](references/setup-checks.md). Create only files needed for
 - If dependencies/network/tool access block execution, preserve the scaffold and report not-run evidence and exact next steps. Do not substitute fake passing tests or suppress a required failure.
 - Provide concise project-specific setup/run/test commands, configuration needs, extension points, file changes and remaining decisions. When maintaining project docs is in scope, update logic and link the setup/CI records, preserving accepted versus proposed decisions.
 - State readiness for local development only to the extent verified. Check specialist skill availability before handoff. Do not implement unrelated features, push/deploy externally or claim production readiness unless separately requested and evidenced.
+
+Usually next: [ds-production-coding-practices](../ds-production-coding-practices/SKILL.md), [ds-ci-cd-pipelines](../ds-ci-cd-pipelines/SKILL.md).

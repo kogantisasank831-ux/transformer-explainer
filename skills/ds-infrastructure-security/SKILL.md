@@ -1,6 +1,6 @@
 ---
 name: ds-infrastructure-security
-description: Review or implement scoped infrastructure security controls for backend and data science workloads. Use for cloud or IaC permissions, network exposure, storage, compute isolation, management surfaces, and drift. Separate desired-state evidence from effective deployed controls and keep changes within the named environment.
+description: Harden cloud, network, IAM and runtime configuration and verify the deployed state. Use for infrastructure security reviews or fixes.
 ---
 
 # Infrastructure Security
@@ -30,3 +30,5 @@ Use isolated fixtures and provider-native validation. Test required allowed flow
 This workflow does not itself authorize deployment, migration, live probing, risk acceptance, or certification.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-infrastructure-as-code](../ds-infrastructure-as-code/SKILL.md), [ds-secrets-cryptography](../ds-secrets-cryptography/SKILL.md).

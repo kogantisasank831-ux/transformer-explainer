@@ -25,3 +25,5 @@ Pick the one mode that matches the request and read only its reference file. Use
 Never claim observability, SLO compliance, resilience, fault tolerance, backup integrity, or disaster recovery from configuration or a successful command alone.
 
 Record the result in the mode's record template under `assets/` plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-runbooks-operational-handover](../ds-runbooks-operational-handover/SKILL.md), [ds-incident-response-postmortems](../ds-incident-response-postmortems/SKILL.md).

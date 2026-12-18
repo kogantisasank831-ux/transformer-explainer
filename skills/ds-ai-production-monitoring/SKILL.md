@@ -1,6 +1,6 @@
 ---
 name: ds-ai-production-monitoring
-description: Design, implement, and validate production monitoring for model-backed products and their ordinary backend paths. Use for exact deployed lineage, service and dependency health, input and output distributions, data and concept drift, delayed ground truth, model and prompt quality, RAG retrieval and citation behavior, agent and tool outcomes, safety security privacy and fairness signals, human feedback, token and cost measures, telemetry quality, alerts and runbooks, feedback loops, incident containment, rollback, and post-release verification.
+description: "Monitor a deployed AI product: quality, drift, safety, cost and delayed outcomes tied to the exact deployed model and prompt. Use after an AI release."
 ---
 
 # AI Production Monitoring
@@ -64,3 +64,5 @@ For Python behavior implemented from the resulting baseline, add meaningful `pyt
 Never claim monitoring coverage, SRS completeness, process validity, coding readiness, or production readiness from a dashboard, a document review, a meeting, an unanswered-question list, or a passing syntax check alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-observability-slos](../ds-observability-slos/SKILL.md), [ds-incident-response-postmortems](../ds-incident-response-postmortems/SKILL.md).

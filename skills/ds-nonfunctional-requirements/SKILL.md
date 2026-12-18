@@ -1,6 +1,6 @@
 ---
 name: ds-nonfunctional-requirements
-description: Define measurable nonfunctional and quality requirements for backend services and data science products from reviewed intent, project logic, workloads, and constraints. Use to clarify performance, scalability, availability, recovery, security/privacy, data freshness, reproducibility, maintainability, operability, cost, and applicable ML/GenAI quality boundaries before design, coding, or release evaluation. Produce traceable measurement contracts and verification plans; keep supplied targets, proposed targets, acceptance, feasibility, and actual results distinct. Do not substitute this workflow for load testing, capacity sizing, a security audit, model evaluation execution, or deployment.
+description: Define measurable targets for performance, availability, recovery, security, privacy, cost and AI quality. Use alongside requirements, before design.
 ---
 
 # Backend and Data Science Nonfunctional Requirements
@@ -74,3 +74,5 @@ Use [nonfunctional-baseline.md](assets/nonfunctional-baseline.md) as a scalable 
 - Hand architecture/coding/testing workflows the logic/NFR revisions, relevant IDs, measurement contracts, accepted constraints, open policy/feasibility questions, expected verification, and affected dependency boundaries.
 - State readiness for the named next activity only: ready, conditionally ready, or blocked with specific dependencies. Report actual persistence and actual checks separately from planned tests; never claim production readiness or stakeholder acceptance without evidence.
 - Verify specialist skill availability before invoking another workflow. Keep detailed SLO/alert operations, load/capacity measurement, security verification, model evaluation, and implementation as distinct downstream tasks.
+
+Usually next: [ds-system-architecture](../ds-system-architecture/SKILL.md), [ds-test-strategy](../ds-test-strategy/SKILL.md).

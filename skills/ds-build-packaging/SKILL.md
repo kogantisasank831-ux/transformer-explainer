@@ -23,3 +23,5 @@ Pick the one mode that matches the request and read only its reference file. Use
 This workflow does not itself authorize package or image publication, infrastructure apply, credential changes, protected-setting changes, deployment, production traffic, or risk acceptance.
 
 Record the result in the mode's record template under `assets/` plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-ci-cd-pipelines](../ds-ci-cd-pipelines/SKILL.md), [ds-software-supply-chain-security](../ds-software-supply-chain-security/SKILL.md).

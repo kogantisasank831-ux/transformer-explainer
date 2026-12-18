@@ -1,6 +1,6 @@
 ---
 name: ds-runbooks-operational-handover
-description: Create, validate, and maintain executable runbooks and transfer operational ownership for backend and data science systems. Use for triggers, prerequisites, diagnosis, safe commands, branching, abort and recovery steps, escalation, recurring operations, service catalogs, access, on-call readiness, shadowing, drills, and handover acceptance. Cover services, jobs, pipelines, models, retrieval systems, accelerators, and providers only where present.
+description: Write runbooks an on-call engineer can follow cold, and hand a service to its operators. Use before go-live or team handover.
 ---
 
 # Runbooks and Operational Handover
@@ -44,3 +44,5 @@ Use explicit readiness criteria for coverage, trained people, access, exercised 
 Never claim an incident resolved, a corrective action closed, a handover complete, savings realized, frontend quality achieved, or accessibility conformance from a document, tool score, estimate, or successful command alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-observability-slos](../ds-observability-slos/SKILL.md), [ds-incident-response-postmortems](../ds-incident-response-postmortems/SKILL.md).

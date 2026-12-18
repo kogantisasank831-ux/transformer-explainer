@@ -1,6 +1,6 @@
 ---
 name: ds-data-pipeline-reliability
-description: Design, implement, or review reliable batch and streaming data pipelines for backend analytics and data science products. Use for partitioning, checkpoints, watermarks, late data, schema evolution, data quality, lineage, retries, backfills, atomic publication, and reconciliation. Preserve deterministic data semantics and independently validate outputs.
+description: "Make batch and stream pipelines correct and recoverable: validation, idempotent writes, backfills, late data. Use for ETL, ELT or streaming jobs."
 ---
 
 # Data Pipeline Reliability
@@ -36,3 +36,5 @@ Plan backfill scope, immutable inputs, partition order, concurrency, rate/resour
 This workflow does not itself authorize production traffic generation, data replay, destructive recovery, deployment, or risk acceptance.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-idempotency-workflow-recovery](../ds-idempotency-workflow-recovery/SKILL.md), [ds-observability-slos](../ds-observability-slos/SKILL.md).

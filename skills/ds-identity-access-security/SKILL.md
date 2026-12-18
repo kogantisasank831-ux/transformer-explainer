@@ -25,3 +25,5 @@ Use meaningful pytest checks for Python and native tools elsewhere, with synthet
 Redact secrets and sensitive records from examples/reports. Do not deploy, alter real identities/permissions, rotate live credentials, contact unrelated hosts or publish findings to others merely to apply this workflow. Review/tests-only requests do not authorize silent product remediation.
 
 Record the result in the mode's record template under `assets/` plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-application-security](../ds-application-security/SKILL.md), [ds-secrets-cryptography](../ds-secrets-cryptography/SKILL.md).

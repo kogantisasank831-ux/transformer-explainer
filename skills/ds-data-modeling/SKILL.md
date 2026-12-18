@@ -1,6 +1,6 @@
 ---
 name: ds-data-modeling
-description: Design or evolve conceptual, logical, and physical data models for backend and data science products from accepted project logic. Use for entity grain, identifiers, tenancy, relationships, constraints, lifecycle, analytical facts, feature tables, and event schemas. Produce an implementation-ready model and bounded schema checks without silently executing migrations.
+description: Model entities, relationships, keys and invariants for a database or data product. Use when designing or changing a schema.
 ---
 
 # Data Modeling
@@ -28,3 +28,5 @@ Describe API/event compatibility and a safe migration/backfill/recovery outline,
 This workflow does not itself authorize deployment, migration, live probing, risk acceptance, or certification.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-database-migrations](../ds-database-migrations/SKILL.md), [ds-api-contract-design](../ds-api-contract-design/SKILL.md).

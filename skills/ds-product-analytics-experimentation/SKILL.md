@@ -1,6 +1,6 @@
 ---
 name: ds-product-analytics-experimentation
-description: Design, implement, and assess trustworthy product analytics and controlled experiments for backend and data science products. Use for decision-linked metrics, event contracts, identity and attribution, privacy and consent, exposure and assignment, A/A and A/B tests, sample-ratio mismatch, guardrails, power and duration, statistical and practical significance, segmentation, experiment decisions, and feedback-loop risks.
+description: Design trustworthy product metrics, event tracking and A/B experiments with valid analysis. Use for analytics or experiments.
 ---
 
 # Product Analytics and Experimentation
@@ -46,3 +46,5 @@ Make the ship, stop, iterate or collect-more-data decision against the predeclar
 Never claim compatibility, product acceptance, causal impact, documentation completeness, license permission, or compliance from one tool result, scan, test environment, or document alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-observability-slos](../ds-observability-slos/SKILL.md), [ds-data-pipeline-reliability](../ds-data-pipeline-reliability/SKILL.md).

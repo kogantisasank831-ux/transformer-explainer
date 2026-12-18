@@ -1,6 +1,6 @@
 ---
 name: ds-async-concurrency-correctness
-description: Design, inspect and repair async, threaded, process or multi-worker code for backend and data science products. Use for races, bounded fan-out, cancellation, task/resource lifetime, shared state, worker duplication or concurrent model access. Verify invariants with controlled interleavings and supported runtime semantics. Do not treat process-local locks as distributed guarantees, concurrency checks as load testing, or this workflow as permission for live deployment.
+description: Fix and prevent race conditions, deadlocks and leaks in async or concurrent code with bounded work and cancellation. Use for concurrency bugs or design.
 ---
 
 # Async and Concurrency Correctness
@@ -29,3 +29,5 @@ Use behavior-based cases and failure paths, not assertions that mirror private i
 Do not claim production readiness, performance or release approval from static inspection.
 
 Record the result in [the record template](assets/concurrency-record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-test-implementation](../ds-test-implementation/SKILL.md), [ds-code-review](../ds-code-review/SKILL.md).

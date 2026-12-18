@@ -1,6 +1,6 @@
 ---
 name: ds-prompt-structured-output-engineering
-description: Design, implement, and evaluate versioned prompts and machine-consumed model outputs for backend and data science products. Use for instruction hierarchy, prompt assembly, templates and variables, examples, JSON Schema and tool arguments, native constrained generation, validation and semantic checks, refusals and truncation, bounded repair, prompt regression suites, injection-aware data handling, compatibility, lineage, and release evidence.
+description: Design prompts and structured outputs with schemas, validation, versioning and evaluation. Use for any LLM call in a product.
 ---
 
 # Prompt and Structured-Output Engineering
@@ -52,3 +52,5 @@ Version prompt, examples, schema and evaluator independently but record the depl
 Never claim prompt correctness, RAG quality, agent reliability, adversarial resistance, or cost control from schema validity, a demo, one trace, one attack string, an aggregate score, or an estimate alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-rag-engineering-evaluation](../ds-rag-engineering-evaluation/SKILL.md), [ds-model-evaluation-release-gates](../ds-model-evaluation-release-gates/SKILL.md).

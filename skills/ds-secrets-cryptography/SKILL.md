@@ -1,6 +1,6 @@
 ---
 name: ds-secrets-cryptography
-description: Design, review or implement scoped secret handling and cryptographic application boundaries for backend and data science systems using audited libraries/providers. Use for secret loading/redaction, key separation, password hashing, authenticated encryption, signing/verification, key versioning/rotation and recovery compatibility. Distinguish encoding, hashing, encryption and authentication; verify misuse/failure paths and lifecycle evidence. Do not invent cryptographic primitives, expose real keys, rotate live secrets or claim compliance from a local review.
+description: "Manage secrets and use cryptography with audited libraries: storage, rotation, key handling. Use for credentials, encryption or signing."
 ---
 
 # Secrets and Cryptography
@@ -27,3 +27,5 @@ Use meaningful pytest checks for Python and native tools elsewhere, with synthet
 Redact secrets and sensitive records from examples/reports. Do not deploy, alter real identities/permissions, rotate live credentials, contact unrelated hosts or publish findings to others merely to apply this workflow. Review/tests-only requests do not authorize silent product remediation.
 
 Record the result in [the record template](assets/secrets-crypto-record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-identity-access-security](../ds-identity-access-security/SKILL.md), [ds-infrastructure-security](../ds-infrastructure-security/SKILL.md).

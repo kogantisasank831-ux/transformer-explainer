@@ -1,6 +1,6 @@
 ---
 name: ds-kubernetes-operations
-description: Inspect, troubleshoot, or perform authorized Kubernetes workload and cluster operations for backend and data science systems. Use for context and namespace safety, controller and Pod state, Services and endpoints, configuration, probes, scheduling, resources, storage, networking, RBAC, autoscaling, node drains, jobs, GPUs, and controlled changes. Start read-only, respect declarative ownership, and verify the effective state after every mutation.
+description: "Operate Kubernetes workloads and clusters from an exact context: manifests, rollouts, resources, debugging. Use for any kubectl or Helm work."
 ---
 
 # Kubernetes Operations
@@ -46,3 +46,5 @@ Record exact context, identity, before and after resource versions, commands, ev
 Never claim deployment, rollout, rollback, recovery, compatibility, or effective state from a plan or command alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-release-execution](../ds-release-execution/SKILL.md), [ds-observability-slos](../ds-observability-slos/SKILL.md).

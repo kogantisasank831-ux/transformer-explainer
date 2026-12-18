@@ -1,6 +1,6 @@
 ---
 name: ds-ai-security-adversarial-testing
-description: Plan, implement, and execute authorized adversarial security testing for generative AI, RAG, model APIs, agents, and their backend controls. Use for direct and indirect prompt injection, insecure output handling, data and secret disclosure, retrieval and training poisoning, excessive agency, tool and connector abuse, cross-tenant access, model and resource denial of service, unsafe content and modality attacks, evasion and encoding variants, supply-chain and model provenance, test harnesses, impact-based oracles, mitigations, regression gates, and evidence-based residual risk.
+description: Test AI features against prompt injection, data leakage, tool misuse and jailbreaks, scored by real impact. Use before releasing an LLM, RAG or agent feature.
 ---
 
 # AI Security and Adversarial Testing
@@ -56,3 +56,5 @@ Roll out controls progressively where behavior changes. Monitor denied tool call
 Never claim prompt correctness, RAG quality, agent reliability, adversarial resistance, or cost control from schema validity, a demo, one trace, one attack string, an aggregate score, or an estimate alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-application-security](../ds-application-security/SKILL.md), [ds-model-evaluation-release-gates](../ds-model-evaluation-release-gates/SKILL.md).

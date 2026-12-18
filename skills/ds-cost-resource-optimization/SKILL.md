@@ -1,6 +1,6 @@
 ---
 name: ds-cost-resource-optimization
-description: Measure and optimize technology cost and resource use for backend and data science systems while preserving accepted functionality, reliability, performance, security, and quality. Use for allocation, unit economics, idle-resource cleanup, rightsizing, scheduling, elasticity, storage and data lifecycle, network egress, query efficiency, purchase options, GPU and model efficiency, budgets, forecasts, and realized-savings verification.
+description: Reduce cloud and compute cost from measured, allocated spend without breaking SLOs. Use for cost reviews or rightsizing.
 ---
 
 # Cost and Resource Optimization
@@ -44,3 +44,5 @@ Confirm that deleted or scaled resources remain absent, schedules and lifecycle 
 Never claim an incident resolved, a corrective action closed, a handover complete, savings realized, frontend quality achieved, or accessibility conformance from a document, tool score, estimate, or successful command alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-capacity-scaling](../ds-capacity-scaling/SKILL.md), [ds-observability-slos](../ds-observability-slos/SKILL.md).

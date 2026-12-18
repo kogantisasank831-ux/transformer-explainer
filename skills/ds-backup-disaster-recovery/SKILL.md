@@ -1,6 +1,6 @@
 ---
 name: ds-backup-disaster-recovery
-description: Design, implement, or verify backup, restore, and disaster-recovery capabilities for backend and data science systems. Use for data and state inventory, accepted RPO and RTO, consistent backups, point-in-time recovery, immutable and isolated copies, encryption and key recovery, retention, restore tests, alternate-region strategies, failover and failback, dependency reconstruction, and model or index recovery. A completed backup job or replica is not proof of recoverability.
+description: Design and prove backups, restores and disaster recovery against accepted RPO and RTO. Use for backup setup, restore drills or DR plans.
 ---
 
 # Backup and Disaster Recovery
@@ -46,3 +46,5 @@ Exercise components and full scenarios at an authorized scope and cadence. Inclu
 Never claim observability, SLO compliance, resilience, fault tolerance, backup integrity, or disaster recovery from configuration or a successful command alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-runbooks-operational-handover](../ds-runbooks-operational-handover/SKILL.md), [ds-resilience-engineering](../ds-resilience-engineering/SKILL.md).

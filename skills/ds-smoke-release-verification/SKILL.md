@@ -1,6 +1,6 @@
 ---
 name: ds-smoke-release-verification
-description: Create or execute small safe smoke and release-verification checks for a named backend or data science candidate/environment before promotion or after rollout. Match immutable artifact/config/model identity, inspect required CI evidence and exercise readiness, authority, dependencies and one representative journey as applicable. Distinguish diagnostic checks from stage eligibility and deployment authorization. Do not replace deep tests, load/security/model evaluation, production-readiness review or deployment execution.
+description: Run quick smoke checks tied to the exact candidate before promotion and after deployment (gates G5 and G6). Use around every release.
 ---
 
 # Smoke and Release Verification
@@ -31,3 +31,5 @@ Retain the release policy when evaluating or preparing a candidate: thorough rel
 Report concrete outcomes, residual risk and scoped next work. Do not deploy, provision infrastructure, rotate real secrets, publish shared test/broker results or train/download models merely to apply this skill.
 
 Record the result in [the record template](assets/smoke-verification-record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-release-execution](../ds-release-execution/SKILL.md), [ds-observability-slos](../ds-observability-slos/SKILL.md).

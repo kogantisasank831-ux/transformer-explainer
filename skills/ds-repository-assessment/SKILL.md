@@ -1,6 +1,6 @@
 ---
 name: ds-repository-assessment
-description: Assess an existing repository or selected component before extending, refactoring, handing over, or productionizing it. Map architecture, entry points, backend/data/model flows, contracts, dependencies, tests, coding practices, and operational gaps with file-level evidence and a prioritized action backlog. Use for ordinary backend services and for analytics, ML, forecasting, optimization, RAG, and agentic products; apply DS checks only where relevant. Do not use as a substitute for a new-project requirements exercise, exhaustive security audit, load test, or implementation task.
+description: Map an existing codebase, compare it with accepted logic and list evidence-backed gaps by priority. Use first on any existing repo.
 ---
 
 # Backend and Data Science Repository Assessment
@@ -64,3 +64,5 @@ Include the scope/revision and limitations, component map and traced journeys, a
 - If project-document maintenance is requested, update durable observed implementation links, input/output evidence, status and open discrepancies in `PROJECT_LOGIC.md`. Apply the requirements skill's logic-handoff procedure for accepted business decisions; do not promote observed code, database structure or assessment suggestions into accepted rules or overwrite intended behavior to match a defect. While assessment remains active, keep only the current files traced, evidence boundary, blockers, executed checks and exact next inspection step in `WORK_PROGRESS.md`; consolidate or remove that active detail at closeout.
 - State readiness only for the named next activity: ready, conditionally ready with scoped blockers, or blocked with the minimum missing evidence. Avoid a universal production-ready score or an assurance based on file presence.
 - Report mutations, if any, and their authorization. Keep remediation, new tests, dependency upgrades, architecture design, and deployment as separately requested work.
+
+Usually next: [ds-requirements-analysis](../ds-requirements-analysis/SKILL.md), [ds-system-architecture](../ds-system-architecture/SKILL.md).

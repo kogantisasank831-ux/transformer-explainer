@@ -1,6 +1,6 @@
 ---
 name: ds-model-serving-inference-optimization
-description: Design, profile, and optimize production model serving for classical, deep learning, embedding, reranking, multimodal, and generative workloads. Use for exact model and runtime identity, workload and SLO contracts, queue-prefill-decode profiling, GPU and KV-cache capacity, batching and scheduling, prefix caching, quantization, parallelism, compilation, speculative decoding, streaming, backpressure, autoscaling, multi-tenancy, quality equivalence, load evidence, and safe rollout.
+description: Serve models reliably and make inference faster or cheaper with measured batching, caching and hardware choices. Use for model APIs.
 ---
 
 # Model Serving and Inference Optimization
@@ -50,3 +50,5 @@ Roll out the exact image/model/config progressively with abort and rollback. Mon
 Never claim decommissioning, data fitness, reproducibility, model approval, or inference optimization from a plan, successful command, tracked run, aggregate score, or theoretical calculation alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-load-stress-testing](../ds-load-stress-testing/SKILL.md), [ds-token-context-inference-cost-control](../ds-token-context-inference-cost-control/SKILL.md).

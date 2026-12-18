@@ -1,6 +1,6 @@
 ---
 name: ds-licensing-compliance-assessment
-description: Assess licensing and compliance evidence for software, data, models, content, and delivered artifacts in backend and data science products. Use for complete component inventories, provenance, SPDX expressions, dependency and asset licenses, notices and attribution, copyleft or source obligations, data and model terms, policy gates, exceptions, release bundles, compliance matrices, and legal-owner review without presenting automated scans as legal approval.
+description: Check software, data and model licenses and compliance obligations from actual evidence. Use before shipping third-party code, data or models.
 ---
 
 # Licensing and Compliance Assessment
@@ -48,3 +48,5 @@ Monitor dependency, base-image, asset, dataset, model/provider-term and product-
 Never claim compatibility, product acceptance, causal impact, documentation completeness, license permission, or compliance from one tool result, scan, test environment, or document alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-software-supply-chain-security](../ds-software-supply-chain-security/SKILL.md), [ds-privacy-data-protection](../ds-privacy-data-protection/SKILL.md).

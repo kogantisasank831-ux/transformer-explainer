@@ -30,3 +30,5 @@ Never claim an incident resolved, a corrective action closed, a handover complet
 Never claim compatibility, product acceptance, causal impact, documentation completeness, license permission, or compliance from one tool result, scan, test environment, or document alone.
 
 Record the result in the mode's record template under `assets/` plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-ux-product-acceptance](../ds-ux-product-acceptance/SKILL.md), [ds-test-implementation](../ds-test-implementation/SKILL.md).

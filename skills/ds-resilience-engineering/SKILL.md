@@ -25,3 +25,5 @@ Pick the one mode that matches the request and read only its reference file. Use
 Never claim observability, SLO compliance, resilience, fault tolerance, backup integrity, or disaster recovery from configuration or a successful command alone.
 
 Record the result in the mode's record template under `assets/` plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-load-stress-testing](../ds-load-stress-testing/SKILL.md), [ds-observability-slos](../ds-observability-slos/SKILL.md).

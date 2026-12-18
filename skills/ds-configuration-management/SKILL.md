@@ -1,6 +1,6 @@
 ---
 name: ds-configuration-management
-description: Define, implement or repair typed and reproducible runtime configuration for backend and data science products. Use for environment/file/CLI precedence, validation, secret references, feature flags, startup/reload behavior and model/data/prompt setting identity. Preserve native tooling and accepted policy, redact sensitive values and test source combinations. Do not treat configuration work as permission to change business rules, rotate credentials, provision infrastructure or deploy.
+description: Define typed settings with explicit precedence, validation and secret redaction. Use when adding or fixing configuration, env vars or feature flags.
 ---
 
 # Configuration Management
@@ -31,3 +31,5 @@ A written workflow or local pass does not establish remote CI success, operation
 Do not deploy, rotate real credentials, train/download models or provision infrastructure merely to apply this skill.
 
 Record the result in [the record template](assets/configuration-record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-secrets-cryptography](../ds-secrets-cryptography/SKILL.md), [ds-test-implementation](../ds-test-implementation/SKILL.md).

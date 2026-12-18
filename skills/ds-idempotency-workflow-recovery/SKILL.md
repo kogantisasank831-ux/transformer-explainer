@@ -1,6 +1,6 @@
 ---
 name: ds-idempotency-workflow-recovery
-description: Design, implement, or review idempotency and recovery for backend and data science workflows. Use for retryable API operations, multi-step state machines, job restarts, checkpoints, duplicate events, ambiguous outcomes, compensations, reconciliation, and operator recovery. Define operation identity and durable progress from accepted business semantics.
+description: Make multi-step workflows safe to retry with idempotency keys, state machines and compensation. Use for payments, jobs or any retryable side effect.
 ---
 
 # Idempotency and Workflow Recovery
@@ -36,3 +36,5 @@ Test concurrent first attempts, same key/same input, same key/different input, d
 This workflow does not itself authorize production traffic generation, data replay, destructive recovery, deployment, or risk acceptance.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-messaging-background-jobs](../ds-messaging-background-jobs/SKILL.md), [ds-transactions-consistency](../ds-transactions-consistency/SKILL.md).

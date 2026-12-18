@@ -1,6 +1,6 @@
 ---
 name: ds-test-fixtures-data
-description: Create or repair reusable test fixtures, factories and datasets for backend and data science products. Use for deterministic synthetic records, tenant/state variants, temporary resources, setup/teardown, parallel isolation and leakage-safe evaluation fixtures. Preserve meaningful distributions and independent oracles with explicit provenance; protect secrets and production data. Do not treat fixture generation as a migration, model training, anonymization guarantee or approval to copy live records.
+description: Create isolated, realistic and privacy-safe test fixtures and data. Use when tests need data setup or factories.
 ---
 
 # Test Fixtures and Test Data
@@ -31,3 +31,5 @@ Retain the release policy when evaluating or preparing a candidate: thorough rel
 Report concrete outcomes, residual risk and scoped next work. Do not deploy, provision infrastructure, rotate real secrets, publish shared test/broker results or train/download models merely to apply this skill.
 
 Record the result in [the record template](assets/fixture-data-record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-test-implementation](../ds-test-implementation/SKILL.md), [ds-property-based-fuzz-testing](../ds-property-based-fuzz-testing/SKILL.md).

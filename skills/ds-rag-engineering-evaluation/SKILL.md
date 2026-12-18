@@ -1,6 +1,6 @@
 ---
 name: ds-rag-engineering-evaluation
-description: Design, implement, and evaluate retrieval-augmented generation systems with traceable sources and secure backend boundaries. Use for corpus authority and lifecycle, parsing and chunking, metadata and access controls, embeddings and index versions, lexical vector and hybrid retrieval, query transformation, reranking, context assembly, citations and abstention, component and end-to-end evaluation, judge calibration, freshness and deletion, poisoning and prompt injection, observability, release gates, and rollback.
+description: "Build and evaluate retrieval-augmented generation: ingestion, chunking, retrieval, grounding and citations. Use for RAG features."
 ---
 
 # RAG Engineering and Evaluation
@@ -56,3 +56,5 @@ Operate ingestion lag, index health, retrieval zero/low-result rates, ACL-filter
 Never claim prompt correctness, RAG quality, agent reliability, adversarial resistance, or cost control from schema validity, a demo, one trace, one attack string, an aggregate score, or an estimate alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-model-evaluation-release-gates](../ds-model-evaluation-release-gates/SKILL.md), [ds-ai-security-adversarial-testing](../ds-ai-security-adversarial-testing/SKILL.md).

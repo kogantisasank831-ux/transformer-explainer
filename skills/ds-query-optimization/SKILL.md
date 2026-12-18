@@ -1,6 +1,6 @@
 ---
 name: ds-query-optimization
-description: Diagnose and optimize scoped database, analytical, or vector queries for backend and data science products. Use for slow queries, N+1 access, plans, indexes, joins, pagination, statistics, and workload regressions. Preserve accepted results and authorization while measuring representative before-and-after behavior on the actual supported engine.
+description: Speed up slow database queries using real plans, indexes and representative data. Use for slow SQL or ORM queries.
 ---
 
 # Query Optimization
@@ -32,3 +32,5 @@ Avoid embedding environment-specific planner toggles or hints as a universal fix
 This workflow does not itself authorize production migration, deployment, data repair, traffic replay, or risk acceptance.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-database-migrations](../ds-database-migrations/SKILL.md), [ds-performance-engineering](../ds-performance-engineering/SKILL.md).

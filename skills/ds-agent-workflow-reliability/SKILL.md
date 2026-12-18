@@ -1,6 +1,6 @@
 ---
 name: ds-agent-workflow-reliability
-description: Design, implement, and evaluate reliable AI agent workflows embedded in production backends and data science systems. Use for explicit state machines, model and deterministic control boundaries, typed tools, authorization and least privilege, side-effect idempotency, checkpoints and resume, retries and compensation, step time and cost budgets, loops and termination, cancellation, human decisions, memory lifecycle, concurrency and multi-agent handoffs, trajectory and outcome evaluation, replay, observability, release gates, and incident recovery.
+description: "Make AI agent workflows recoverable and bounded: typed tools, permissions, persisted progress, retries and evaluation. Use when building or fixing an agent."
 ---
 
 # Agent Workflow Reliability
@@ -56,3 +56,5 @@ Trace one workflow across model calls, tool attempts and backend effects with wo
 Never claim prompt correctness, RAG quality, agent reliability, adversarial resistance, or cost control from schema validity, a demo, one trace, one attack string, an aggregate score, or an estimate alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-prompt-structured-output-engineering](../ds-prompt-structured-output-engineering/SKILL.md), [ds-ai-security-adversarial-testing](../ds-ai-security-adversarial-testing/SKILL.md).

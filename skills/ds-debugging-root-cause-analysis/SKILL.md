@@ -1,6 +1,6 @@
 ---
 name: ds-debugging-root-cause-analysis
-description: Diagnose backend and data science defects, regressions, flaky behavior or incorrect results using reproducible evidence and controlled hypotheses. Use when investigating exceptions, API/worker failures, data/model discrepancies or reported performance regressions, and implement a scoped fix when requested. Separate symptoms, contributing factors and proven causes; do not substitute for live incident command, broad security testing, load benchmarking or deployment.
+description: Reproduce a defect, test hypotheses to find the real cause, fix it and add a regression test. Use for bugs and failures.
 ---
 
 # Debugging and Root Cause Analysis
@@ -29,3 +29,5 @@ Use behavior-based cases and failure paths, not assertions that mirror private i
 Do not claim production readiness, performance or release approval from static inspection.
 
 Record the result in [the record template](assets/root-cause-record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-test-implementation](../ds-test-implementation/SKILL.md), [ds-code-review](../ds-code-review/SKILL.md).

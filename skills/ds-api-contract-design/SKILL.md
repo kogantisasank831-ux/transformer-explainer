@@ -1,6 +1,6 @@
 ---
 name: ds-api-contract-design
-description: Design or evolve API, event, job, file, inference, and tool contracts for backend and data science products from reviewed logic and architecture. Use before implementing interfaces or changing consumer-visible schemas, errors, authorization, idempotency, streaming, or compatibility. Produce source-linked contracts and verification cases with explicit unresolved policy. Do not substitute this workflow for full system design, implementation, live integration tests, or deployment.
+description: "Design API, event, job and file contracts: schemas, errors, idempotency, versioning and consumer compatibility. Use before implementing an interface."
 ---
 
 # Backend and Data Science API and Contract Design
@@ -41,3 +41,5 @@ Read [contract-checks.md](references/contract-checks.md). Define only applicable
 - Use [contract-baseline.md](assets/contract-baseline.md). Produce the complete schema in the project's existing format when requested; validate it with available appropriate tools and identify fragments as fragments. Verify version-specific capabilities against current primary documentation before relying on them.
 - When documentation maintenance is in scope, update authoritative contract files/docs and link their revisions and accepted decisions from PROJECT_LOGIC.md. Keep proposals/open decisions labeled and use established decision records for significant rationale.
 - Hand coding/testing workflows the logic/schema revisions, contract/rule IDs, examples, expected failures, consumer migration and scoped blockers. Report actual validation and persistence. Do not implement handlers, run live side effects, change data, or deploy unless separately requested.
+
+Usually next: [ds-implementation-planning](../ds-implementation-planning/SKILL.md), [ds-test-implementation](../ds-test-implementation/SKILL.md).

@@ -1,6 +1,6 @@
 ---
 name: ds-token-context-inference-cost-control
-description: Measure and control token, context, and inference cost for model-backed applications without silently degrading accepted quality. Use for end-to-end unit economics, provider and self-hosted accounting, tokenizer and billing reconciliation, context budgets and compaction, retrieval and tool-result compression, output and reasoning limits, prompt and semantic caching, model routing, batching and asynchronous work, retry and agent-loop amplification, quotas and budgets, tenant allocation, quality-cost evaluation, anomaly detection, release gates, and realized-savings verification.
+description: Cut LLM token, context and inference cost while keeping quality, using measured budgets and caching. Use when AI cost or latency is high.
 ---
 
 # Token, Context, and Inference Cost Control
@@ -62,3 +62,5 @@ Verify realized savings after rollout against a comparable demand and quality ba
 Never claim prompt correctness, RAG quality, agent reliability, adversarial resistance, or cost control from schema validity, a demo, one trace, one attack string, an aggregate score, or an estimate alone.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-prompt-structured-output-engineering](../ds-prompt-structured-output-engineering/SKILL.md), [ds-model-serving-inference-optimization](../ds-model-serving-inference-optimization/SKILL.md).

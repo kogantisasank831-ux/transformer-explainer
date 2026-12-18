@@ -1,6 +1,6 @@
 ---
 name: ds-database-migrations
-description: Design, implement, or review scoped database schema and data migrations for backend and data science products. Use for expand-and-contract changes, backfills, constraints, indexes, type changes, compatibility windows, rollback or recovery, and migration verification. Preserve accepted data semantics and distinguish generated DDL, tested migration, and production execution.
+description: Change schemas and data safely with expand-contract steps, backfills and rollback. Use for any database migration.
 ---
 
 # Database Migrations
@@ -34,3 +34,5 @@ Test a fresh database and every supported upgrade path, especially the immediate
 This workflow does not itself authorize production migration, deployment, data repair, traffic replay, or risk acceptance.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-release-execution](../ds-release-execution/SKILL.md), [ds-test-implementation](../ds-test-implementation/SKILL.md).

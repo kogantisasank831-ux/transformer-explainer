@@ -1,6 +1,6 @@
 ---
 name: ds-test-quality-assessment
-description: Assess a scoped test suite for meaningful oracles, accepted-rule coverage, isolation, reliability and gate integrity in backend and data science products. Use when high coverage or green tests may hide defects, mocks overreach, suites are flaky or required cases skip. Produce evidence-linked findings and prioritized improvements; run bounded checks when safe. Do not equate coverage/mutation scores with correctness, silently edit tests during assessment or claim an exhaustive security/model audit.
+description: "Judge whether existing tests would catch real defects: oracles, flakiness, coverage of rules. Use to audit a test suite."
 ---
 
 # Test Quality Assessment
@@ -31,3 +31,5 @@ Retain the release policy when evaluating or preparing a candidate: thorough rel
 Report concrete outcomes, residual risk and scoped next work. Do not deploy, provision infrastructure, rotate real secrets, publish shared test/broker results or train/download models merely to apply this skill.
 
 Record the result in [the record template](assets/test-quality-assessment.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-test-implementation](../ds-test-implementation/SKILL.md), [ds-test-strategy](../ds-test-strategy/SKILL.md).
