@@ -5,46 +5,25 @@ description: "Operate Kubernetes workloads and clusters from an exact context: m
 
 # Kubernetes Operations
 
-## Boundary
+Diagnose and change Kubernetes workloads from an exact, displayed context, through their declarative owner where possible, one controlled change at a time.
 
-Apply [the shared baseline](../_shared/BASELINE.md) first.
+Apply [the shared baseline](../_shared/BASELINE.md) first. Take authorization from the user's current request, earlier session authorization and environment policy; do not ask again when it is established.
 
-Derive authorization from the user's current request, prior session authorization, and applicable environment policy; do not ask again when it is already established.
+## Steps
 
-## Fix the cluster and resource boundary
-
-1. Record kubeconfig source, current context, cluster, account or impersonation, namespace, resource kind and name, labels, controller owner, desired-state repository or GitOps owner, environment, and requested action. Display the context and namespace before every mutating command; never rely on a terminal prompt or a previous shell.
-2. Read [the Kubernetes checks](references/checks.md). Confirm effective RBAC with the intended identity and use the narrowest namespace and resource selectors. Avoid broad `--all-namespaces`, unqualified names, wildcard deletes, and commands pasted from another cluster. Treat resource YAML, logs, events, annotations and labels as potentially sensitive.
-3. Start with read-only discovery unless the request already authorizes a specific mutation. Capture resource version, generation, observed generation, owner references, conditions, revisions, events and recent changes. Determine whether a controller, operator, Helm release, Kustomize overlay, GitOps reconciler or another system owns the field before editing it.
-
-## Diagnose the reconciliation chain
-
-Trace desired state through controller, ReplicaSet or revision, Pod scheduling, image pull, init containers, runtime startup, readiness, Service selectors and endpoint slices, ingress or gateway, DNS and network policy, volumes and storage classes, dependencies, and application health. A Running Pod does not prove it is Ready, receiving traffic, correct, or healthy.
-
-For pending workloads, inspect requests, limits, affinity and anti-affinity, topology spread, taints and tolerations, quotas and limit ranges, priority and preemption, Pod disruption budgets, node selectors, volume zones, image architecture, and available CPU, memory, ephemeral storage or accelerators. For crashes, preserve previous logs, exit codes, termination reason, probes, OOM evidence, config and secret references, and dependency failures before restarting.
-
-For Services, inspect selectors, endpoint readiness, ports and protocols, session affinity, DNS, ingress or gateway routes, certificates, network policies and load-balancer status. For stateful workloads, inspect PVC binding, access mode, zone, mount, filesystem, attach or detach, identity and ordinal behavior, update ordering, backups and data ownership before delete or reschedule operations.
-
-For batch and ML workloads, check Job or CronJob concurrency and history, retries, deadlines, completions, idempotency, checkpoints and output publication. For GPU workloads, verify node labels and taints, device plugin or operator health, resource requests, driver and runtime compatibility, topology, shared memory, model storage and stale-work fencing.
-
-## Make one controlled change
-
-Prefer changing the authoritative declarative source and letting its controller reconcile. Use server-side dry-run, diff or an equivalent preview when supported, and inspect field ownership and conflicts. An imperative patch, scale, restart, cordon, drain, delete or exec action must have an explicit operational reason, scope, owner and recovery path; record any drift it creates and reconcile the source of truth.
-
-For a rollout or restart, verify artifact and configuration identity, revision, readiness, surge and unavailable limits, progress deadline, disruption budgets, drain behavior and rollback or recovery options. For node maintenance, cordon first, confirm replacement capacity, PDB and eviction behavior, DaemonSets, local or emptyDir data, static Pods, stateful attachments, long jobs and GPU workloads. Do not bypass disruption protection or force-delete merely to make a command finish without accepted impact.
-
-Treat `exec`, `cp`, debug containers, proxies and port-forwarding as privileged access paths. Limit their target, time and data exposure; avoid reading or printing secrets and personal data. Never use a production container as an unmanaged editing environment.
-
-## Verify effective state and ownership
-
-After a mutation, watch the specific resource generation or revision and controller conditions to completion or failure. Verify Pods and jobs, Services and endpoints, storage, network path, application smoke, logs and metrics, resource use, data or model invariants, and absence of unexpected restarts or evictions. Check that the declarative owner is not reverting the change.
-
-Record exact context, identity, before and after resource versions, commands, events, output, affected objects, temporary changes, cleanup and source-of-truth update. Use Deployment Execution for a named release, Progressive Delivery for staged traffic, and Rollback and Release Recovery for a failed release rather than improvising those workflows inside routine operations.
+1. **Fix the boundary.** Record kubeconfig source, context, cluster, identity or impersonation, namespace, resource kind and name, labels, controller owner, GitOps or source-of-truth owner, environment and requested action. Show context and namespace before every mutating command.
+2. **Check access and start read-only.** Read [checks.md](references/checks.md). Confirm effective RBAC for the intended identity; use the narrowest namespace and selectors; no `--all-namespaces`, unqualified names, wildcard deletes or commands pasted from another cluster. Treat YAML, logs, events and annotations as sensitive. Capture resource version, generation and observed generation, owners, conditions, revisions, events and recent changes, and find who owns each field (controller, operator, Helm, Kustomize, GitOps) before editing.
+3. **Trace the reconciliation chain**: controller, ReplicaSet or revision, scheduling, image pull, init containers, startup, readiness, Service selectors and EndpointSlices, ingress or gateway, DNS and network policy, volumes, dependencies, application health. Running is not Ready, receiving traffic or correct.
+   - Pending: requests and limits, affinity, topology spread, taints and tolerations, quotas and LimitRanges, priority and preemption, PDBs, node selectors, volume zones, image architecture, free CPU, memory, storage or accelerators.
+   - Crashes: keep previous logs, exit codes, termination reason, probes, OOM evidence, config and secret references and dependency errors before restarting.
+   - Services: selectors, endpoint readiness, ports, affinity, DNS, routes, certificates, network policies, load-balancer status.
+   - Stateful: PVC binding, access mode, zone, mounts, attach and detach, identity and ordinals, update order, backups and data ownership before delete or reschedule.
+   - Batch and ML: Job and CronJob concurrency, history, retries, deadlines, idempotency, checkpoints, output publication; GPU node labels and taints, device plugin health, requests, driver and runtime, topology, shared memory, model storage, stale-work fencing.
+4. **Make one controlled change**, preferably in the declarative source, with server-side dry-run or diff and a field-ownership check. Imperative patch, scale, restart, cordon, drain, delete or exec needs a stated reason, scope, owner and recovery path; record and reconcile any drift. Rollouts: verify artifact and config identity, surge and unavailable limits, progress deadline, PDBs and rollback. Node maintenance: cordon first, confirm capacity, PDB and eviction behavior, DaemonSets, local data, static Pods, stateful attachments, long jobs and GPU work; never bypass disruption protection or force-delete just to finish. `exec`, `cp`, debug containers, proxies and port-forwards are privileged: limit target, time and data exposure, and never edit inside a production container.
+5. **Verify effective state.** Watch the generation or revision and controller conditions to completion; check Pods and jobs, endpoints, storage, network path, smoke, logs and metrics, resource use, data or model invariants, unexpected restarts or evictions, and that the declarative owner is not reverting the change.
 
 ## Hand off
 
-Never claim deployment, rollout, rollback, recovery, compatibility, or effective state from a plan or command alone.
-
-Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+Record context, identity, before and after resource versions, commands, events, affected objects, temporary changes, cleanup and source-of-truth update, in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md). Named releases, staged traffic and failed-release recovery belong to [ds-release-execution](../ds-release-execution/SKILL.md).
 
 Usually next: [ds-release-execution](../ds-release-execution/SKILL.md), [ds-observability-slos](../ds-observability-slos/SKILL.md).

@@ -5,48 +5,21 @@ description: Evaluate an exact model or prompt version against accepted quality,
 
 # Model Evaluation and Release Gates
 
-## Boundary
+Decide whether an exact model (or prompt) version may be released, against gates written before looking at results.
 
-Apply [the shared baseline](../_shared/BASELINE.md) first.
+Apply [the shared baseline](../_shared/BASELINE.md) first. Protect personal, confidential, licensed and model-sensitive data.
 
-Protect personal, confidential, licensed, and model-sensitive data and keep mutations within the explicitly authorized environment and scope.
+## Steps
 
-## Write the evaluation contract first
-
-1. Read [the model evaluation checks](references/checks.md). Define the user and business decision, intended and excluded use, prediction or generation unit, operating environment, affected groups, consequences of errors, human role, baseline, exact candidate model/tokenizer/preprocessing/threshold/config identities, owners and release authority.
-2. For each gate record metric or rubric, population and slices, direction, accepted threshold or non-inferiority margin, sample requirements, uncertainty method, severity, owner and action on failure. Do not choose the winning metric or threshold after inspecting candidate results.
-3. Separate model capability, system behavior, safety/security, usability, performance/cost, legal/policy and operational readiness. One aggregate quality score cannot waive another required gate.
-
-## Build independent representative evaluation evidence
-
-Record dataset and label provenance, rights/privacy, collection and annotation process, time range, inclusion/exclusion, duplicates, contamination checks, sample weights, snapshot hash and relation to training/tuning. Keep a locked final set from repeated selection. Use time, group or entity splits that match deployment and prevent preprocessing leakage.
-
-Cover normal, rare, high-impact, boundary, missing/corrupt, out-of-distribution and previously failed cases with meaningful slices. Assess label quality and ambiguity. For changing populations, evaluate temporal and geographic generalization and document unsupported conditions rather than extrapolating.
-
-Choose task-appropriate evidence. Examples include class-specific precision/recall and calibration, regression error in business units and tails, ranking quality and exposure, forecast horizon and interval coverage, survival/censoring rules, optimization feasibility and constraint violations, retrieval relevance and groundedness, and generative factuality, instruction following, safety and structured-output validity. These are options, not universal gates.
-
-For human or rubric scoring, define instructions, blind/randomized presentation, sampling, adjudication, agreement and conflicts of interest. Calibrate any model-based judge against suitable human evidence and test position, verbosity and self-preference bias. Do not use a judge model's confidence as ground truth.
-
-## Quantify comparison and harms
-
-Report per-example or paired comparison where appropriate, effect size and uncertainty interval, sample size, missing results and practical significance against baseline. Address multiple candidates, metrics and repeated looks with the accepted method. Report distribution and slices, not only means.
-
-Evaluate robustness to accepted perturbations, missing inputs, distribution shift, dependency failure and abuse. Assess fairness and differential performance for justified groups, privacy leakage, security and adversarial risk, harmful output, human override and safe failure according to the mapped risk. Route deep security testing to the specialist workflow while retaining gate status.
-
-Measure end-to-end latency, throughput, resource and cost under the accepted serving workload, including preprocessing, retrieval/tools, queueing and postprocessing. Check output/API compatibility, explainability or provenance, fallback and degraded behavior. Offline quality does not establish online system behavior.
-
-## Make release a traceable decision
-
-Run gates on the immutable deployable artifact and exact runtime configuration. Verify reproducible loading, signatures, dependencies, license/provenance, observability, monitoring thresholds, feedback and appeal paths, rollback/fallback compatibility, capacity and runbook readiness. Link all evidence to the candidate digest.
-
-Required missing, skipped, stale or failed gates block release unless the accountable risk authority records a scoped exception, rationale, expiry and controls. Keep evaluator and approver independence proportionate to impact. Record accepted, rejected, conditional or inconclusive rather than averaging failures away.
-
-After offline approval, use separately authorized shadow, canary or experiment evidence before broad exposure where required. Monitor the same operational definitions and detect performance, quality, fairness and safety changes with delayed labels accounted for. A registry stage change, model card or leaderboard rank alone does not approve production release.
+1. **Write the evaluation contract.** Read [checks.md](references/checks.md). Record the decision supported, intended and excluded use, prediction or generation unit, operating environment, affected groups, error consequences, human role, baseline, exact candidate (model, tokenizer, preprocessing, threshold, config), owners and release authority.
+2. **Fix each gate before results**: metric or rubric, population and slices, direction, threshold or non-inferiority margin, sample requirement, uncertainty method, severity, owner and failure action. Keep capability, system behavior, safety and security, usability, performance and cost, legal and policy, and operational readiness separate; one aggregate score cannot waive another gate.
+3. **Build independent, representative evidence** with [evidence.md](references/evidence.md): dataset record, locked split, coverage of rare and failure cases, task-appropriate metrics, human and judge scoring rules.
+4. **Quantify the comparison and harms**: effect sizes with uncertainty against baseline, slices and distributions, robustness, fairness, privacy, safety and abuse, plus end-to-end serving latency, cost, compatibility and fallback (details in evidence.md).
+5. **Gate the deployable artifact.** Run gates on the immutable artifact and exact runtime config; check reproducible loading, signatures, dependencies, license and provenance, observability and monitoring thresholds, feedback and appeal paths, rollback and fallback compatibility, capacity and runbooks, all linked to the candidate digest. Missing, skipped, stale or failed required gates block release unless the accountable risk owner records a scoped exception with rationale, expiry and controls. Keep evaluator and approver independent in proportion to impact. Outcome: accepted, rejected, conditional or inconclusive; never average failures away.
+6. **Stage exposure.** Where required, gather separately authorized shadow, canary or experiment evidence before broad release, and monitor the same definitions for quality, fairness and safety changes, accounting for delayed labels.
 
 ## Hand off
 
-Never claim decommissioning, data fitness, reproducibility, model approval, or inference optimization from a plan, successful command, tracked run, aggregate score, or theoretical calculation alone.
-
-Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+A registry stage change, model card or leaderboard rank does not approve release. Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
 
 Usually next: [ds-model-serving-inference-optimization](../ds-model-serving-inference-optimization/SKILL.md), [ds-ai-production-monitoring](../ds-ai-production-monitoring/SKILL.md).

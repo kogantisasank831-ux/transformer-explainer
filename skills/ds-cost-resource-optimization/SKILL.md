@@ -5,44 +5,22 @@ description: Reduce cloud and compute cost from measured, allocated spend withou
 
 # Cost and Resource Optimization
 
-## Boundary
+Cut technology cost from measured, allocated spend while holding SLOs, security, recovery and model quality, and count only savings you can verify.
 
-Apply [the shared baseline](../_shared/BASELINE.md) first.
+Apply [the shared baseline](../_shared/BASELINE.md) first. Keep evidence privacy-safe and changes inside the authorized scope and blast radius.
 
-Keep evidence privacy-safe, preserve normal failures, and keep mutations within the explicitly authorized environment, resources, duration, and blast radius.
+## Steps
 
-## Establish a comparable cost baseline
-
-1. Read [the cost and resource checks](references/checks.md). Define provider or platform, accounts and environments, services and shared resources, time window, currency and exchange rule, pricing version, taxes, credits, support, discounts, amortized commitments and allocation method. Reconcile the scoped total to the billing or ledger source before optimizing it.
-2. Map cost and usage to an accountable product, team, environment, tenant or workload using tags, labels, account structure or a documented allocation rule. Keep unallocated and shared cost visible. Do not present an arbitrary allocation as measured causality.
-3. Record business and technical demand such as requests, jobs, users, records, bytes, tokens, training runs or successful outcomes. Calculate unit cost with its numerator, denominator and exclusions. Separate price-rate change, resource usage, business-volume mix, one-time cost and allocation change so savings are not double counted.
-
-## Find opportunities from resource evidence
-
-Inspect idle, orphaned and duplicate resources; utilization distributions and peaks; reserved versus requested capacity; schedules; autoscaling bounds; storage class, retention and snapshots; database and query scans; cache behavior; network transfer and egress; observability volume; licenses and provider APIs. Use a representative window that covers seasonality, batch peaks, failover and growth. Average CPU alone is not a rightsizing decision.
-
-Compare rightsizing, scheduling non-production work, elasticity, bin packing, serverless or managed alternatives, storage tiering and deletion, compression, query and data-layout changes, caching, batching, locality and architecture changes. Keep redundancy, headroom, startup time, quotas, recovery and dependency limits intact. Treat spot or interruptible capacity and commitment purchases as separate risk decisions based on tolerant workloads and stable demand.
-
-For DS or ML, measure experiment and notebook lifetime, training and preprocessing compute, GPU memory and utilization, checkpoint and artifact retention, feature and retrieval storage, embedding or index rebuilds, batch size, queueing, tokens and context, inference throughput, provider calls, fallback use and model quality. Compare smaller or quantized models and batching only with accepted accuracy, latency, safety and compatibility evidence.
-
-## Prioritize value with guardrails
-
-For every option record baseline quantity and cost, proposed mechanism, gross and net estimated savings, implementation and migration cost, time to value, confidence, dependencies, reversibility, operational effort, sustainability effect and risks to accepted SLOs, security, privacy, recovery and DS quality. Use one canonical baseline and mark interacting options to prevent adding overlapping savings.
-
-Rank by verified net value and risk rather than percentage savings alone. Define guardrails and rollback triggers before change. Budgets, forecasts and anomaly alerts inform decisions but do not throttle critical work unless an accepted admission policy says so. Caps and quotas need owner, user-visible failure behavior and emergency override.
-
-Implement authorized changes through versioned configuration or infrastructure where practical. Preview and verify exact targets before stopping or deleting resources, changing retention, reducing replicas, moving data or buying commitments. Preserve required data, backups, audit and recovery paths. A recommendation engine does not grant mutation or purchasing authority.
-
-## Verify realized value
-
-Measure resource behavior and functional, latency, error, availability, recovery, security and applicable data/model-quality guardrails before and after. Account for billing delay, demand and mix changes, partial rollout, credits, exchange rates and unrelated releases. Compare a suitable control, normalized baseline or forecast and state uncertainty.
-
-Confirm that deleted or scaled resources remain absent, schedules and lifecycle policies execute, workload shifts did not move cost elsewhere, and operators are not compensating with manual toil. Record realized recurring and one-time savings separately from forecast savings. Feed current unit costs, ownership, budgets, capacity assumptions and accepted changes into dashboards and project logic.
+1. **Build a comparable baseline.** Read [checks.md](references/checks.md). Define platform, accounts and environments, services and shared resources, window, currency and exchange rule, price version, taxes, credits, support, discounts, amortized commitments and allocation method, and reconcile the total to the billing or ledger source. Map cost to an accountable product, team, environment, tenant or workload by tags or a documented rule, keeping unallocated and shared cost visible (an allocation is not causality).
+2. **Compute unit cost** against business and technical demand (requests, jobs, users, records, bytes, tokens, training runs, successful outcomes) with numerator, denominator and exclusions, separating rate changes, usage, volume mix, one-time cost and allocation changes so nothing is counted twice.
+3. **Find opportunities from evidence**: idle, orphaned and duplicate resources; utilization distributions and peaks; reserved vs requested capacity; schedules and autoscaling bounds; storage class, retention and snapshots; query scans; caches; network and egress; observability volume; licenses and provider APIs, over a window covering seasonality, batch peaks, failover and growth. Average CPU alone is not a rightsizing case. ML adds experiment and notebook lifetime, training and preprocessing compute, GPU memory and utilization, checkpoint retention, feature and index storage and rebuilds, batch size, queueing, tokens, throughput, provider calls and fallback use.
+4. **Compare options**: rightsizing, scheduling non-production, elasticity, bin packing, managed or serverless, tiering and deletion, compression, query and layout changes, caching, batching, locality, architecture. Keep redundancy, headroom, startup time, quotas and recovery intact. Spot capacity and commitments are separate risk decisions; smaller or quantized models need accepted accuracy, latency, safety and compatibility evidence.
+5. **Prioritize by verified net value and risk.** Per option: baseline, mechanism, gross and net savings, implementation and migration cost, time to value, confidence, dependencies, reversibility, effort, sustainability effect and risks to SLOs, security, privacy, recovery and quality, all against one baseline with interacting options marked. Define guardrails and rollback triggers first. Budgets and alerts inform; they throttle critical work only under an accepted admission policy, and caps need an owner, visible failure behavior and an emergency override.
+6. **Change safely** through versioned config or IaC; preview exact targets before stopping, deleting, shortening retention, reducing replicas, moving data or buying commitments; keep required data, backups, audit and recovery. A recommendation engine grants no authority to change or purchase.
+7. **Verify realized value**: before and after resources and functional, latency, error, availability, recovery, security and quality guardrails, accounting for billing delay, demand and mix, partial rollout, credits, exchange rates and other releases, against a control or normalized baseline with uncertainty. Confirm removed resources stay gone, lifecycle policies run, cost did not move elsewhere and nobody is compensating with manual toil. Report recurring and one-time realized savings apart from forecasts, and feed unit costs, owners and budgets into dashboards and project logic.
 
 ## Hand off
 
-Never claim an incident resolved, a corrective action closed, a handover complete, savings realized, frontend quality achieved, or accessibility conformance from a document, tool score, estimate, or successful command alone.
-
-Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+Never claim savings realized from an estimate or a successful command. Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
 
 Usually next: [ds-capacity-scaling](../ds-capacity-scaling/SKILL.md), [ds-observability-slos](../ds-observability-slos/SKILL.md).
