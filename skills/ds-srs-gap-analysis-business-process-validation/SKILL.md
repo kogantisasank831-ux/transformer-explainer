@@ -5,84 +5,28 @@ description: Audit an SRS and its business processes for gaps, conflicts and una
 
 # SRS Gap Analysis and Business Process Validation
 
+Audit an SRS and its business processes until each slice has an accepted, testable baseline, or a clear list of what blocks it. The audit prepares the base for coding; it does not implement or approve the product.
+
 ## Boundary
 
-Apply [the shared baseline](../_shared/BASELINE.md) first.
+Apply [the shared baseline](../_shared/BASELINE.md) first. Protect personal, confidential, licensed and model-sensitive information in examples, reports and version control.
 
-Protect personal, confidential, licensed, prompt-sensitive, and model-sensitive information in examples, telemetry, reports, and version control.
+## Steps
 
-## Establish the review baseline
-
-1. Read [the SRS and process validation checks](references/checks.md). Identify the target product/component, decision and implementation scope, SRS title/revision/date/status, linked change requests, process diagrams, policies, contracts, data dictionaries, prototypes, tickets, existing `PROJECT_LOGIC.md` and sibling `WORK_PROGRESS.md` when present. Record document owners, business decision makers, technical owners, reviewers and the evidence hierarchy. Verify any active review checkpoint before resuming and do not merge conflicting revisions silently.
-2. State which next activities the audit must unblock: architecture, API/data design, estimation, implementation, testing, migration, release or operations. Define criticality and the rule for a blocking, nonblocking or deferred gap. Continue independent work while critical unanswered decisions block only the affected behavior.
-3. Build stable identifiers for requirements, business rules, processes, steps, states, data entities, interfaces, acceptance criteria, questions and decisions. Preserve source locations and distinguish stated requirement, observed current process, inferred assumption, proposal, answer, accepted decision and superseded logic.
-
-## Test requirement quality and consistency
-
-Review each requirement for one identifiable obligation, clear actor and trigger, necessary outcome, unambiguous terms, bounded conditions, consistent terminology, feasibility, verifiability, traceability and priority/acceptance source. Split compound requirements while retaining the parent relationship. Find vague terms such as fast, normal, appropriate, user-friendly, usually, real time or sufficient and ask for measurable or decision-based meaning where it affects implementation.
-
-Extract a glossary and canonical entity/role/state names. Detect synonyms, homonyms, undefined acronyms and mismatched units, currencies, time zones, rounding, calendars and identifiers. Record contradictions across prose, tables, diagrams, examples, API schemas, UI prototypes and current policy. Examples illustrate behavior; they do not automatically define the full rule.
-
-Check every functional requirement against business objective and intended user outcome, and every acceptance criterion against the actual rule. Identify orphan requirements, objectives with no requirements, requirements with no acceptance path, and tests or designs that assume undocumented behavior. Do not mark a requirement complete because it has a sentence and an ID.
-
-## Reconstruct every end-to-end business process
-
-For each process, capture name and purpose; initiating event and actor; scope and channel; preconditions; authoritative inputs and system of record; ordered activities and owners; decisions and complete branch conditions; business rules and calculations; state transitions; data created/read/updated/deleted; integrations and messages; outputs; postconditions; audit evidence; notifications; timing; and completion definition.
-
-Walk the happy path, every stated alternate path and the realistic exception paths. Ask what happens for invalid, missing, duplicate, late, stale, conflicting or unauthorized input; dependency timeout/unavailability; partial completion; retry; cancellation; expiration; rejection; manual correction; escalation; compensation; rollback and reopen. Define who can act, when, on which object, with what idempotency and what visible result. A happy path without failure and recovery behavior is not an implementation baseline.
-
-Create a state-transition table for each consequential entity or workflow. Check initial and terminal states, transition actor and guard, side effect, event, retry/reversal, concurrency rule and audit record. Find unreachable states, transitions with no rule, terminal states that can mutate, orphaned in-progress states and conflicting simultaneous actions. Model scheduled, batch and asynchronous work, not only interactive screens.
-
-Trace cross-process handoffs. Verify producer and consumer, contract/schema, identity and authorization, ordering, duplication, acknowledgement, timeout, retry/dead-letter, reconciliation, versioning and ownership. For human handoffs specify queue, assignment, absence/delegation, service time, escalation and evidence. A notification does not prove the recipient completed the next step.
-
-Check data lifecycle and authority: source, purpose, validation, ownership, visibility, edit rights, history, retention, deletion, legal hold, exports, audit and reporting definitions. Trace calculations to inputs, units, rounding, cutoffs and corrections. Check authentication, authorization, tenant isolation, segregation of duties and approval thresholds independently of UI visibility.
-
-Review cross-cutting requirements for workload and scale, performance, availability, recovery, privacy, security, accessibility, compatibility, observability, support, cost, deployment, migration and decommissioning. For DS/ML/GenAI add data/label provenance, leakage-safe evaluation, model/prompt/index identity, quality and safety gates, uncertainty/abstention, human oversight, drift/feedback, fallback and retraining/change authority only where applicable.
-
-## Build the unanswered-question and conflict register
-
-Create one decision per question. Give every item a stable ID; exact neutral question; evidence gap or contradiction; why it matters; affected requirement/process/step/state/data/interface/rule IDs; implementation and test impact; suggested options and tradeoffs clearly marked as proposals; blocking stage and severity; accountable answer owner; decision authority; due date when known; status; answer source; acceptance evidence; and follow-up links.
-
-Do not ask broad questions such as “What should happen on error?” Break them into the specific failure, state, actor and required decision. Do not embed an assumed preferred answer in the question. Group related items for stakeholder efficiency while preserving one decision per question and traceability.
-
-Cover at least these query families where applicable:
-
-- objective, scope, exclusions, terminology, actors, roles and authority;
-- trigger, precondition, sequence, branching, calculations, state and completion;
-- alternate, exception, cancellation, timeout, retry, compensation, rollback and manual recovery;
-- data source, validation, ownership, history, retention, privacy, reporting and audit;
-- API/event/file/provider contracts, identity, ordering, versioning, partial failure and reconciliation;
-- workload, performance, availability, recovery, security, accessibility, observability, cost and support;
-- acceptance examples, test oracle, release/migration, monitoring, fallback and ownership;
-- conditional analytics/ML/GenAI data, evaluation, quality, safety, human oversight and lifecycle.
-
-Mark an assumption as an assumption, its source, impact and expiry. An implementer default is a proposal until accepted. Record conflicts without choosing the newest, easiest or current-code behavior unless the authorized owner explicitly makes that decision.
-
-## Validate with scenarios and accountable walkthroughs
-
-Convert important rules into concrete examples with given state/input, actor/action, expected state/output/effect and failure behavior. Include boundaries, negatives, duplicates, concurrency and recovery. Use decision tables for interacting conditions and a process/state walkthrough for complete journeys. Trace each acceptance example to requirements and open questions.
-
-Walk the reconstructed process with business actors, operations/support, data/security/privacy and engineering/test owners as applicable. Ask participants to explain their own steps, inputs, decisions, exception queues and evidence. Reconcile differences in the register. A meeting attendance list is not acceptance; record who answered, who had decision authority, the exact accepted wording and date/evidence.
-
-For a diagram, use a notation appropriate to the audience and preserve the underlying table. BPMN can express events, gateways, messages, exceptions and compensation, but complement it with business-rule, data, authorization and NFR records. A polished diagram can still omit a decision.
-
-## Establish the coding baseline
-
-Classify coding readiness by process slice, not only for the whole document. A slice is ready when its critical actors/authority, rules/calculations, states, data/contracts, failure/recovery, NFRs and acceptance oracles are resolved and accepted or explicitly waived by the authorized decision maker. List unresolved blockers and what remains independently implementable. Do not let schedule pressure silently convert an unanswered question into a default.
-
-Record `G1_SRS_LOGIC` in the target `PROJECT_LOGIC.md` delivery-gate table. Use `PASS` only when every material coverage area and critical question is resolved for the named scope. Use `CONDITIONAL` only when each permitted independent slice is listed and the remaining blockers cannot affect it. Otherwise use `BLOCKED`; G1 itself cannot be `NOT_APPLICABLE`. Include SRS/logic revisions, coverage evidence, open Q-IDs, affected slices, owner and the next gate. Missing or blocked G1 prevents domain coding for the affected slice while documentation, discovery and unrelated ready slices continue.
-
-After each accepted answer, update the target component's `PROJECT_LOGIC.md` in the same task. Record SRS and logic revision, question/decision ID, exact effective rule, source/decision maker, acceptance evidence/date, affected requirement/process/state/data/contract IDs, implementation status and intended verification. Incorporate the decision into current rules, workflows, state transitions, calculations, edge cases, input/output contracts and acceptance criteria. Add a future change-impact note for dependencies or fields whose change must trigger re-review with the coder and logic owner; move rationale to a linked decision record when needed and mark prior logic superseded.
-
-An answer is not acceptance. Keep proposed, answered, accepted, rejected, waived and superseded statuses distinct. Do not leave accepted logic only in chat, meeting notes or the question register. Conversely, do not copy every discussion into `PROJECT_LOGIC.md`; store the current effective behavior and links to rationale.
-
-Produce a coverage matrix from business objective through requirement/rule/process/state/interface to acceptance evidence and planned code/test references. Report ready slices, blockers, nonblocking questions, conflicts, assumptions, waivers, owners and next review. If the audit remains active, keep its current documents/sections inspected, unresolved items, last checkpoint and exact next action in `WORK_PROGRESS.md`. On completion or parking, consolidate durable process, contract, status and restart information into project logic and clear old active detail. The audit prepares an authoritative base; it does not itself implement or approve the product.
+1. **Set the baseline.** Read [checks.md](references/checks.md). Record target component, SRS title, revision, date and status, linked change requests, diagrams, policies, contracts, data dictionaries, prototypes, tickets, the existing `PROJECT_LOGIC.md` and `WORK_PROGRESS.md`. Record document owners, decision makers, technical owners and which source wins on conflict. Never merge conflicting revisions silently.
+2. **Name what the audit must unblock** (architecture, API or data design, estimates, implementation, testing, migration, release, operations) and the rule for blocking, nonblocking and deferred gaps. Give stable IDs to requirements, rules, processes, steps, states, entities, interfaces, acceptance criteria, questions and decisions; tag each statement as stated, observed, inferred, proposed, answered, accepted or superseded.
+3. **Test requirement quality.** Each requirement: one obligation, clear actor and trigger, bounded conditions, verifiable, traceable, with a priority and acceptance source. Split compound ones and keep the parent link. Challenge vague words (fast, normal, real time, sufficient) where they affect implementation. Build a glossary; catch synonyms, homonyms, undefined acronyms and mismatched units, currencies, time zones, rounding and identifiers. Record contradictions across prose, tables, diagrams, examples, schemas and prototypes; an example illustrates, it does not define the whole rule. Find orphan requirements, objectives without requirements and requirements without an acceptance path. An ID and a sentence do not make a requirement complete.
+4. **Reconstruct every end-to-end process** with [process-checklist.md](references/process-checklist.md): process fields, happy, alternate and exception paths, a state-transition table per consequential entity, system and human handoffs, data lifecycle and authority, cross-cutting and conditional ML/GenAI requirements. A happy path without failure and recovery behavior is not an implementation baseline.
+5. **Keep a question and conflict register**, one decision per question, with the fields and query families in the checklist. Mark assumptions with source, impact and expiry; an implementer default is a proposal until accepted. Record conflicts without picking the newest, easiest or current-code behavior unless the authorized owner decides.
+6. **Validate with scenarios and walkthroughs.** Turn key rules into concrete examples (given state and input, actor and action, expected state, output, effect and failure), including boundaries, negatives, duplicates, concurrency and recovery; use decision tables for interacting conditions. Walk the process with business, operations, data, security and engineering owners; reconcile differences in the register. Attendance is not acceptance: record who answered, who had authority, the exact accepted wording and date. Keep the table behind any diagram; a polished BPMN diagram can still miss a decision.
+7. **Classify coding readiness per process slice.** A slice is ready when actors and authority, rules, states, data and contracts, failure and recovery, NFRs and acceptance oracles are accepted or explicitly waived by the authorized owner. Schedule pressure never turns an open question into a default.
+8. **Record `G1_SRS_LOGIC`** in the target `PROJECT_LOGIC.md` gate table: `PASS` only when every material area and critical question is resolved for the named scope; `CONDITIONAL` only with each permitted independent slice listed and blockers that cannot affect it; otherwise `BLOCKED` (never `NOT_APPLICABLE`). Include SRS and logic revisions, coverage evidence, open Q-IDs, affected slices, owner and next gate. Missing or blocked G1 stops domain coding for that slice only.
+9. **Persist each accepted answer the same day.** In `PROJECT_LOGIC.md`: revision, decision ID, exact effective rule, decision maker, acceptance evidence and date, affected IDs, implementation status, intended verification, and a change-impact note; mark prior logic superseded and log the rationale with `skills/tools/log_decision.py`. An answer is not acceptance; keep proposed, answered, accepted, rejected, waived and superseded distinct. Store current effective behavior, not the whole discussion.
+10. **Report** a coverage matrix from objective through requirement, rule, process, state and interface to acceptance evidence and planned code and tests, plus ready slices, blockers, conflicts, assumptions, waivers, owners and next review. While active, keep resume state in `WORK_PROGRESS.md`; on completion, move durable facts into project logic.
 
 ## Hand off
 
-For Python behavior implemented from the resulting baseline, add meaningful `pytest` tests tied to accepted rules.
-
-Never claim monitoring coverage, SRS completeness, process validity, coding readiness, or production readiness from a dashboard, a document review, a meeting, an unanswered-question list, or a passing syntax check alone.
+Never claim SRS completeness, process validity or coding readiness from a document review, a meeting, a question list or a passing syntax check alone. Python behavior later built from this baseline needs `pytest` tests tied to the accepted rule IDs.
 
 Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
 

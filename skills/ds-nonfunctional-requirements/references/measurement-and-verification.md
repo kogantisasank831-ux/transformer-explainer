@@ -54,3 +54,14 @@ Use these primary references as guidance when needed, not blanket certification 
 - [scikit-learn model evaluation](https://scikit-learn.org/stable/modules/model_evaluation.html).
 
 Inspect the applicable version/source when making a version-specific or formal compliance claim. Keep evidence plans separate from actual executed checks.
+
+## Measure pitfalls (moved from SKILL.md)
+
+- Registered users, active users, in-flight requests, arrival rate, batch volume and completed useful work are different. A user count alone cannot give requests per second, concurrency, hardware or a percentile guarantee.
+- Say how errors, timeouts, rejected or abandoned requests, retries and cached or fallback responses count for latency and for success. Dropping slow work or returning unusable output does not meet a latency target.
+- Latency percentiles are per journey with a stated end-to-end boundary. Time to first token, queue wait, service time and completed-answer latency are different measures. Component percentiles do not sum to an end-to-end percentile.
+- Availability is request-based, time-based or a scoped useful-outcome measure, with window, denominator, dependency treatment and exclusions. Do not invent maintenance exclusions.
+- RTO, RPO and backup frequency are three different things. Define the failure event, restore boundary, data cutoff and integrity checks; require restore evidence, not a backup schedule.
+- ML: evaluation population and version, baseline, split, leakage safeguards, aggregation, slices with support, uncertainty and acceptance rule. No quality promise from architecture, hardware, a seed or a judge score alone.
+- GenAI: separate retrieval, grounding and citation quality, task and tool success, abstention, time to first token, full completion, token and cost budgets, data and tool permissions. Pair performance and cost targets with quality and policy guardrails.
+- Cost and resources: measurement boundary, utilization and workload assumptions, billing scope, currency and period. Check current primary prices before using real numbers; label estimates.
