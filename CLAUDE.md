@@ -1,11 +1,11 @@
 # Claude Code guidance
 
-This repository holds a 91-skill engineering bank in `skills/` plus several projects. Load as little as possible.
+This repository holds a 71-skill engineering bank in `skills/` plus several projects. Load as little as possible.
 
 ## Token budget rules
 
 - Do not read `AGENTS.md`, `skills/README.md`, `skills/CATALOG.md` or `docs/END_TO_END_PROJECT_LIFECYCLE.md` whole. Grep for the section you need.
-- Choose skills from `skills/INDEX.md` (or the `skill-router` skill). Load at most two `SKILL.md` files per step, and a reference file only when the skill step names it.
+- Choose skills from `skills/INDEX.md` (or the `skill-router` skill), and read `skills/_shared/BASELINE.md` once per session instead of re-reading policy in each skill. Merged skills have modes: load only the mode you need. Load at most two `SKILL.md` files per step, and a reference file only when the skill step names it.
 - Start a session with the nearest `WORK_PROGRESS.md` (small). Grep `PROJECT_LOGIC.md` for the IDs in flight instead of reading it whole.
 - Small, well-specified fixes need no skill and no lifecycle exercise.
 - Use the scripts instead of writing boilerplate: `skills/tools/new_service.py` (new service layout), `skills/tools/log_decision.py` (dated decisions).

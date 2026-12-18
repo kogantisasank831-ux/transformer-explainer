@@ -1,0 +1,4 @@
+interface:
+  display_name: "Test Implementation"
+  short_description: "Write and run executable tests at the right boundary: unit, "
+  default_prompt: "Use $ds-test-implementation for this scoped backend or data science task, grounded in accepted project logic and explicit verification evidence."

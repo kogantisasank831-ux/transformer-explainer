@@ -1,0 +1,4 @@
+interface:
+  display_name: "Application Security"
+  short_description: "Review code for exploitable flaws and test running applicati"
+  default_prompt: "Use $ds-application-security for this scoped backend or data science task, grounded in accepted project logic and explicit verification evidence."

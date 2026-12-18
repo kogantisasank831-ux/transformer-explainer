@@ -7,6 +7,9 @@ description: Create or adapt a reproducible development scaffold for an authoriz
 
 Establish a small runnable base whose contracts and checks support the accepted scope. Produce actual files when setup is requested, preserving established project conventions.
 
+
+Apply [the shared baseline](../_shared/BASELINE.md) first; this skill adds the steps below.
+
 ## Inspect and select the minimal scaffold
 
 - Read applicable instructions, PROJECT_LOGIC.md, accepted requirements/design/NFRs, testing policy and current repository/manifests/tests/CI before writing. Identify target component, delivery mode and constraints; record missing business behavior rather than inventing it.

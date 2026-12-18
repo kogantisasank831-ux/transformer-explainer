@@ -127,12 +127,12 @@ Mark `production_verified` only from observed candidate-linked evidence. Quiet d
 |---|---|---|
 | G0 | Repository Assessment; Requirements Analysis | Legacy Modernization; Technical Documentation |
 | G1 | Requirements Analysis; SRS Gap Analysis and Business Process Validation | UX/Product Acceptance; Privacy and Data Protection |
-| G2 | System Architecture; Nonfunctional Requirements; API Contract Design; Architecture Review | Threat Modeling; Data Modeling; Scalability Architecture; ML/RAG/Agent design skills |
+| G2 | System Architecture; Nonfunctional Requirements; API Contract Design (System Architecture covers design review) | Threat Modeling; Data Modeling; Capacity and Scaling; ML/RAG/Agent design skills |
 | G3 | Implementation Planning; Test Strategy; Project Setup | Migration, security, performance, model evaluation, and release specialists |
-| G4 | Production Coding Practices; Unit Test Creation; Code Review | Integration/Contract/Regression tests plus feature-specific specialists |
-| G5 | CI Pipeline Engineering; Build and Packaging; Production Readiness Review | Supply-chain, security, performance, restore, data/model/prompt/RAG/agent gates |
-| G6 | Smoke and Release Verification; Deployment Execution; Progressive Delivery; Rollback and Release Recovery | Kubernetes Operations; CD Pipeline Engineering; Versioning and Compatibility |
-| G7 | Observability; SLOs and Alerting; Runbooks and Operational Handover | AI Production Monitoring; Incident Response; Cost Optimization |
+| G4 | Production Coding Practices; Test Implementation (unit); Code Review | Test Implementation (integration, contract, regression) plus feature-specific specialists |
+| G5 | CI/CD Pipelines; Build and Packaging; Production Readiness Review | Supply-chain, security, performance, restore, data/model/prompt/RAG/agent gates |
+| G6 | Smoke and Release Verification; Release Execution (deploy, progressive, recovery) | Kubernetes Operations; CI/CD Pipelines (CD); Versioning and Compatibility |
+| G7 | Observability and SLOs; Runbooks and Operational Handover | AI Production Monitoring; Incident Response; Cost Optimization |
 
 ## Re-entry and change handling
 

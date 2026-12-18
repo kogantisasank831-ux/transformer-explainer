@@ -1,0 +1,14 @@
+# Authorization and Tenant Isolation mode
+
+Part of [ds-identity-access-security](../SKILL.md). Record with [the authorization record](../assets/authorization-record.md).
+
+## Map policy to every consequential path
+
+1. Establish trusted principal/tenant origins, roles/attributes/relationships, resources, actions and accepted permission rules. Create a small decision matrix including missing/unknown identity, ownership, tenant and privilege changes. Keep unresolved sharing/admin/break-glass policy explicit; don't invent a global-admin bypass or infer permission from existing permissive code.
+2. Enforce decisions at trusted server/service/data boundaries, not only the UI/client or model prompt. Validate object/action/tenant scope before returning private content or executing effects. Treat request body/query/header IDs and model/tool arguments as untrusted selectors; bind authority from verified context and check their consistency. Deny unspecified access and fail closed on relevant policy/check failure.
+3. Read [authorization-checks.md](authorization-checks.md). Trace all read/write/list/bulk/export/file/cache/retrieval/job paths and their error behavior. Scope queries and updates as appropriate, avoiding check-then-use gaps; verify the same authorized object/version is acted upon. Unguessable IDs, authenticated users and database row existence are not permission proofs.
+4. Keep cache/retrieval keys and permission revalidation aligned with accepted revocation/freshness rules. A prior authorized cache fill must not bypass a later caller's access check. For async work propagate trustworthy actor/tenant/job context and establish authority at the accepted execution/effect boundary; broad service credentials do not grant the initiating user universal access.
+5. For RAG/agents, apply resource-level filters/permission checks and trusted tool gateways regardless of generated instructions, claimed tenant or document content. Keep outputs, metadata/counts and error disclosure scoped. Define defense in depth through real storage/index policies where appropriate, but don't claim RLS or vector filtering is implemented from an application unit test.
+6. For an authorized change, implement the smallest correct policy path and meaningful negative/regression cases: same IDs across tenants, allowed same-tenant access, foreign object/action, request-context tampering, cache hit/miss, worker/tool arguments and applicable stale permission. Assert denial before data disclosure/effects and retain allowed behavior. Test real query/store enforcement separately when required; record mock boundaries honestly.
+
+Use [authorization-record.md](../assets/authorization-record.md). Update accepted policy and code/test links together without treating an agent's proposed matrix as business approval. Review-only scope remains read-only; no real tenant/role migration or access grant is implicit.

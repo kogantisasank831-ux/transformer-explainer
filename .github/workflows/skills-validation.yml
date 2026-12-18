@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Validate 91-skill lifecycle
+    name: Validate 71-skill lifecycle
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

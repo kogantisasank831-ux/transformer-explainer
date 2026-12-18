@@ -7,6 +7,9 @@ description: Define measurable nonfunctional and quality requirements for backen
 
 Convert quality expectations into testable scenarios and measurement contracts. Preserve source targets without inventing missing policies or claiming the system already meets them.
 
+
+Apply [the shared baseline](../_shared/BASELINE.md) first; this skill adds the steps below.
+
 ## 1. Establish scope and source intent
 
 - Read applicable agent guidance, reviewed SRS/requirements, the target PROJECT_LOGIC.md or equivalent, architecture, and relevant assessment or measurement evidence. Record revisions and rule IDs; distinguish current evidence from proposed future behavior.

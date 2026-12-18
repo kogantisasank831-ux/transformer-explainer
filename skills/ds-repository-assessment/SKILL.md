@@ -7,6 +7,9 @@ description: Assess an existing repository or selected component before extendin
 
 Establish what exists, what is documented, what is verified, and what remains unknown before proposing changes. Produce an evidence-backed assessment; do not turn an inspection into an unsolicited rewrite or a production certification.
 
+
+Apply [the shared baseline](../_shared/BASELINE.md) first; this skill adds the steps below.
+
 ## 1. Bound the assessment
 
 - Establish the repository/component, user objective, available access, and named next activity. For a monorepo, separate applications and shared libraries; do not merge unrelated projects into one architecture.
