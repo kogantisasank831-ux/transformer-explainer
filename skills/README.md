@@ -2,6 +2,8 @@
 
 Use this collection for data scientists building ordinary backend services, analytical systems, ML products, and GenAI applications. Select only the workflows needed for the task.
 
+> To choose a skill, read the compact [INDEX.md](INDEX.md) instead of this file. This file is the detailed registry.
+
 ## Available skills
 
 | Skill / stable invocation | Scope | Entry point |

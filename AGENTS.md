@@ -9,7 +9,8 @@
 
 ## Load skills on demand
 
-- Read [skills/README.md](skills/README.md) to find an available workflow. Load only the relevant `SKILL.md`, then its references when directed.
+- Pick a workflow from the compact [skills/INDEX.md](skills/INDEX.md); use [skills/README.md](skills/README.md) only for detail on one entry. Load only the relevant `SKILL.md`, then its references when directed.
+- New services use [the standard layout](docs/SERVICE_LAYOUT.md) via `skills/tools/new_service.py`; log significant decisions with `skills/tools/log_decision.py`.
 - For a new backend, API, service, worker, data science, ML, RAG, or agentic requirement, load [ds-requirements-analysis](skills/ds-requirements-analysis/SKILL.md). Use the backend profile for ordinary services and the data science profile only where applicable.
 - For understanding or productionizing existing code, load [ds-repository-assessment](skills/ds-repository-assessment/SKILL.md). Inspect the requested component, compare it with accepted logic, and distinguish static observations, executed checks, hypotheses, and unknowns. Assess before proposing a broad rewrite.
 - For choosing or evolving system boundaries and flows, load [ds-system-architecture](skills/ds-system-architecture/SKILL.md). Start from the reviewed logic/requirements and relevant current-state evidence; compare consequential alternatives, define contracts/failure behavior, and prepare a traceable coding handoff. Do not treat a design as measured production readiness.

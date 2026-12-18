@@ -246,12 +246,35 @@ def discover_skills(skills_root: Path, result: RepositoryValidation) -> dict[str
     return discovered
 
 
+def validate_index(skills_root: Path, skill_names: set[str], result: RepositoryValidation) -> None:
+    """The compact router must list every skill exactly once and nothing else."""
+    index = skills_root / "INDEX.md"
+    if not index.is_file():
+        result.errors.append("missing skills/INDEX.md")
+        return
+    listed: list[str] = []
+    for line in index.read_text().splitlines():
+        if not line.startswith("- "):
+            continue
+        for entry in line[2:].split(" · "):
+            match = re.match(r"\s*([a-z0-9-]+)(?::|\s*$)", entry)
+            if match:
+                listed.append("ds-" + match.group(1))
+    for name in sorted({n for n in listed if listed.count(n) > 1}):
+        result.errors.append("INDEX.md lists skill more than once: " + name)
+    for name in sorted(skill_names - set(listed)):
+        result.errors.append("INDEX.md missing skill: " + name)
+    for name in sorted(set(listed) - skill_names):
+        result.errors.append("INDEX.md lists unknown skill: " + name)
+
+
 def validate_repository(repo_root: Path, skills_root: Path | None = None) -> RepositoryValidation:
     result = RepositoryValidation()
     skills_root = skills_root or repo_root / "skills"
     skills = discover_skills(skills_root, result)
     if len(skills) != 91:
         result.errors.append(f"expected 91 skills, found {len(skills)}")
+    validate_index(skills_root, set(skills), result)
     missing = REQUIRED_LIFECYCLE_SKILLS - set(skills)
     result.errors.extend("missing lifecycle skill: " + name for name in sorted(missing))
 

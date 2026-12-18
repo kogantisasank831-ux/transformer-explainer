@@ -7,6 +7,8 @@ on:
       - 'skills/**'
       - 'AGENTS.md'
       - 'CLAUDE.md'
+      - '.claude/skills/**'
+      - 'docs/SERVICE_LAYOUT.md'
       - 'PROJECT_LOGIC.md'
       - 'docs/END_TO_END_PROJECT_LIFECYCLE.md'
       - 'docs/SKILL_LIBRARY_END_TO_END_VALIDATION.md'
@@ -18,6 +20,8 @@ on:
       - 'skills/**'
       - 'AGENTS.md'
       - 'CLAUDE.md'
+      - '.claude/skills/**'
+      - 'docs/SERVICE_LAYOUT.md'
       - 'PROJECT_LOGIC.md'
       - 'docs/END_TO_END_PROJECT_LIFECYCLE.md'
       - 'docs/SKILL_LIBRARY_END_TO_END_VALIDATION.md'
@@ -49,3 +53,5 @@ jobs:
         run: python skills/validation/end_to_end_skill_validator.py --repo-root . --json
       - name: Run lifecycle policy scenarios
         run: python -m pytest -q skills/validation/test_end_to_end_skill_validator.py
+      - name: Run service scaffold and decision log tests
+        run: python -m pytest -q skills/tools/test_tools.py
