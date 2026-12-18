@@ -13,4 +13,4 @@ Record absolute/relative thresholds, outlier and inconclusive rules, CI versus d
 
 ## Handoff
 
-Add the shared handoff fields from `skills/_shared/RECORD.md`.
+List correctness/quality/resource guardrails, commands/results, confirmed scope, fix remeasurement, unmeasured boundaries, CI/server implications, residual risks, owners and next actions.

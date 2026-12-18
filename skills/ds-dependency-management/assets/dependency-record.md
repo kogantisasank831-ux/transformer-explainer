@@ -13,4 +13,4 @@ Record manifest versus generated-lock versus installed-state evidence. List exac
 
 ## Handoff
 
-Add the shared handoff fields from `skills/_shared/RECORD.md`.
+Link affected source/tests/CI install instructions, compatibility adaptations and rollback requirements. Keep remaining blockers and candidate release gates explicit; never supply fabricated hashes or resolver results.

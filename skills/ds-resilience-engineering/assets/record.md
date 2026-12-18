@@ -12,4 +12,4 @@ Record deadline budget, layered retries, queues/concurrency, circuit states, red
 
 ## Handoff
 
-Add the shared handoff fields from `skills/_shared/RECORD.md`.
+List implemented controls and tests, real/fake boundaries, measured work and recovery, untested assumptions, chaos/DR dependencies, residual risks, owners and next actions.

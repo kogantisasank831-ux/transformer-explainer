@@ -12,4 +12,4 @@ Record bundle/assets, lab context, field population, accepted budgets, browser e
 
 ## Handoff
 
-Add the shared handoff fields from `skills/_shared/RECORD.md`.
+List commands and results, failed or skipped cases, accessibility/browser-workflow referrals, residual risks, owners and next actions. Distinguish local development, production build, deployed synthetic and field evidence.

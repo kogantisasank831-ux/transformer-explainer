@@ -15,4 +15,4 @@ Record authority, event/availability time, history/corrections, derivation fresh
 
 ## Handoff
 
-Add the shared handoff fields from `skills/_shared/RECORD.md`.
+Include diagram if useful, DDL/prototype links, actual engine/check results, compatibility/backfill/recovery outline, performance/concurrency limits, and open decisions with owners. State explicitly whether any live migration occurred.

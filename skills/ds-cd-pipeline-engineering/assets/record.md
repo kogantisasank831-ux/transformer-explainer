@@ -10,6 +10,6 @@
 
 Record database/event/data/model compatibility, migrations/backfills, rollout strategy, traffic/cohorts, capacity, warm-up/readiness/drain, telemetry populations/windows, missing-signal behavior, concurrency, and previous-release viability.
 
-## Handoff
+## Validation and handoff
 
-Add the shared handoff fields from `skills/_shared/RECORD.md`.
+List syntax or dry-run and deliberate failure/mismatch/stall/recovery results, effective permissions/protections, server smoke and post-rollout definitions, audit/retention, execution status, residual risks, owners, and next actions. State explicitly whether any environment was changed.

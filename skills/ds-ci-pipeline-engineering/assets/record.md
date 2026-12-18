@@ -12,4 +12,4 @@ Record pytest or native scope, integration service fidelity, DS data/model ident
 
 ## Handoff
 
-Add the shared handoff fields from `skills/_shared/RECORD.md`.
+List workflow validation plus deliberate pass/fail results, fork/permission checks, missing/skipped gates, exact artifact identity, publication/deployment status, residual risks, owners, and next actions.

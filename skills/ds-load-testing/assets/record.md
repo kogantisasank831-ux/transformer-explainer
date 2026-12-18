@@ -12,4 +12,4 @@ Record smoke validation, generator utilization, telemetry coverage, scaling/warm
 
 ## Handoff
 
-Add the shared handoff fields from `skills/_shared/RECORD.md`.
+List commands, raw artifacts, failed/inconclusive claims, baseline comparison, bottleneck hypotheses, CI/server implications, residual risks, owners, and next actions.

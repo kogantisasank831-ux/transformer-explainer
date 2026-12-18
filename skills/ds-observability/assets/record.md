@@ -12,4 +12,4 @@ Record collectors/processors/exporters, buffering, backpressure, retries/drops, 
 
 ## Handoff
 
-Add the shared handoff fields from `skills/_shared/RECORD.md`.
+List commands and test journeys, independent counts, dashboards or queries, sampling and blind spots, failed or inconclusive checks, residual risks, owners and next actions.

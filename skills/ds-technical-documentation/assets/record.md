@@ -12,4 +12,4 @@ Record commands/snippets and environment, contract/schema comparison, links/asse
 
 ## Handoff
 
-Add the shared handoff fields from `skills/_shared/RECORD.md`.
+List cold-reader findings, version/deprecation/migration state, search/support evidence boundary, unresolved questions, residual risks, owners and next actions. State whether deployed behavior was independently verified.
