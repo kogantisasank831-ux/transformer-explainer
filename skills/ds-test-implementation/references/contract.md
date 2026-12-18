@@ -1,0 +1,14 @@
+# Contract Testing mode
+
+Part of [ds-test-implementation](../SKILL.md). Record with [the contract record](../assets/contract-record.md).
+
+## Identify the compatibility contract
+
+1. Read the accepted interface source/revision and identify producer/provider, consumers, transport/serialization and deployed/supported versions. Map required and optional fields, types, errors/statuses, auth context, default/unknown behavior, ordering and evolution rules. Keep unresolved product policy explicit; contract tests enforce accepted expectations rather than inventing them.
+2. Choose a proportionate method: executable accepted examples and schema checks, consumer-driven contracts with provider verification, or the repository's established tooling. Don't add a broker/framework for a small local boundary without need. Schema validity, consumer parsing, provider conformance and supported version-pair compatibility are separate claims.
+3. Exercise actual consumer request construction/parsing and its error handling against independent fixtures or a contract-governed fake provider. A test that only calls a mock and never the consumer proves little. Use minimal constrained matchers: loosen irrelevant volatile IDs/timestamps while retaining meaningful types, formats, enums, nullability, required fields and semantics.
+4. Read [contract-verification-checks.md](contract-checks.md). Verify actual provider responses/events under controlled provider states against the same accepted expectations. Keep provider state setup isolated and avoid deriving both the schema and expected data solely from the changed producer. If provider verification cannot run, leave it unverified; consumer success alone cannot establish the provider honored the contract.
+5. Test consequential compatibility pairs and breaking mutations: current/new provider with supported old/new consumers, additive optional fields versus removals/type changes, error/status evolution, pending/completed job variants and event/file/model schema versions. Do not assert unsupported backward compatibility by testing only two functions changed together.
+6. Run the focused suite and record exact consumer/provider/contract/config/artifact versions and results. Bind any compatibility gate to the candidate and actually supported counterpart versions; a stale published pact or generated OpenAPI diff is not current provider evidence. Preserve normal failures for violated accepted contracts; report the discrepancy without altering production code in a tests-only task.
+
+Use [contract-test-record.md](../assets/contract-record.md) for the matrix and evidence. Contract success establishes the checked interaction only; it does not prove database persistence, actual authorization enforcement, full workflow recovery or statistical inference quality.

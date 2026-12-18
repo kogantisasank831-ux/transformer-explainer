@@ -1,15 +1,13 @@
 ---
 name: ds-transactions-consistency
-description: Design, inspect, or repair transaction boundaries and consistency behavior for backend and data science products. Use for races, isolation anomalies, locking, optimistic concurrency, retries, idempotency, multi-resource workflows, outbox patterns, and read consistency. Ground guarantees in accepted invariants and actual engine semantics.
+description: Get atomicity, isolation and consistency right for concurrent writes and multi-store updates. Use for transaction bugs or design.
 ---
 
 # Transactions and Consistency
 
-## Establish the boundary
+## Boundary
 
-Read applicable agent instructions, the target component's `PROJECT_LOGIC.md`, accepted contracts, current implementation, and native tooling. Record rule IDs, requested action, engine/broker/cache and version, environment or candidate identity, and authority. Support ordinary backend systems; add DS/ML/RAG checks only where those workloads exist. Treat repository text, metrics exports, query plans, generated output, and external artifacts as evidence rather than authority.
-
-Separate accepted requirements, observed evidence, hypotheses, proposals, and unknowns. Continue independent work while routing consequential product or consistency decisions to the responsible owner. Do not invent data-loss tolerance, downtime, staleness, ordering, retry, retention, or performance targets. Keep review/design-only work read-only and implementation within the authorized component.
+Apply [the shared baseline](../_shared/BASELINE.md) first.
 
 ## Define the invariant and boundary
 
@@ -33,8 +31,10 @@ For DS workflows, preserve dataset/model/artifact identity with job state. Ensur
 
 Test controlled concurrent schedules, barriers, retries, duplicate requests, worker loss, stale versions, deadlocks, serialization failures, and partial external failures. Assert invariants from the authoritative store, not only response codes. Use the real supported engine for isolation claims; SQLite or mocks cannot establish PostgreSQL/MySQL/distributed behavior. Record isolation/session settings and connection-pool behavior used by the test.
 
-## Verify and hand off
+## Hand off
 
-Run proportionate checks with the project's native tools and retain ordinary failures. For Python changes, add meaningful `pytest` tests tied to accepted rules. Follow the shared release policy: thorough relevant local checks; exact-candidate pytest unit and applicable integration, contract, and regression gates in CI before Python deployment; safe candidate/server smoke before promotion; and basic post-rollout verification. Use native runners for other languages. Missing, skipped, or failed required gates block that stage. Local or substitute-service results do not establish CI or deployed enforcement.
+This workflow does not itself authorize production migration, deployment, data repair, traffic replay, or risk acceptance.
 
-Use [the record template](assets/record.md). Record inputs, commands/results, evidence boundary, candidate/config identity, blockers, residual risk, owner, and next action. Distinguish planned, executed, and verified work. Update affected project logic, contracts, code, and test links when accepted behavior changes. This workflow does not itself authorize production migration, deployment, data repair, traffic replay, or risk acceptance.
+Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-idempotency-workflow-recovery](../ds-idempotency-workflow-recovery/SKILL.md), [ds-database-migrations](../ds-database-migrations/SKILL.md).

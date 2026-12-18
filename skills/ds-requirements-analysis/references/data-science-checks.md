@@ -61,3 +61,12 @@ Use this as a coverage aid, not a questionnaire to send verbatim. Translate rele
 - Define service objectives, measurement windows, availability exclusions, failure rates, recovery targets, unit cost, and budget ownership as applicable.
 - Identify failure behavior for stale data, schema drift, unavailable dependencies, overloaded queues, model failures, and low-quality predictions.
 - Avoid carrying another project's hardware, client details, or performance targets into the current baseline without evidence.
+
+## Profile summary (moved from SKILL.md)
+
+- Data: access, ownership, schemas, units, timestamps, freshness, volume, provenance, licensing, sensitive-data constraints.
+- Prediction: unit of prediction or analysis, target, prediction time, label availability, features available at that time.
+- Evaluation: baseline, population, split strategy, metrics, error costs, uncertainty, important slices, acceptance decision process.
+- Keep scientific feasibility and model-quality hypotheses apart from deterministic software requirements; promise no quality, causal effect or training feasibility without evidence.
+- GenAI and agents: grounding, output contracts, evaluation cases, tool permissions, bounded execution, escalation.
+- Combined systems: API or worker success is not prediction quality. Trace request, stored state, queued work, model and data version, output and side effects; define behavior when inference or retrieval is unavailable.

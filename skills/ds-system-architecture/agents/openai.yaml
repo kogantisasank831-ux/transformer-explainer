@@ -1,4 +1,4 @@
 interface:
-  display_name: "Backend & Data Science System Architecture"
-  short_description: "Design traceable backend and data science architectures"
-  default_prompt: "Use $ds-system-architecture to design this backend or data science system from its reviewed requirements and PROJECT_LOGIC.md, comparing practical options and documenting contracts, failure behavior, and open decisions."
+  display_name: "System Architecture"
+  short_description: "Design system boundaries, flows and contracts from accepted "
+  default_prompt: "Use $ds-system-architecture for this scoped backend or data science task, grounded in accepted project logic and explicit verification evidence."

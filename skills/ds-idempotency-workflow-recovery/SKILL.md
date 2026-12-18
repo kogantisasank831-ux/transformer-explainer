@@ -1,15 +1,13 @@
 ---
 name: ds-idempotency-workflow-recovery
-description: Design, implement, or review idempotency and recovery for backend and data science workflows. Use for retryable API operations, multi-step state machines, job restarts, checkpoints, duplicate events, ambiguous outcomes, compensations, reconciliation, and operator recovery. Define operation identity and durable progress from accepted business semantics.
+description: Make multi-step workflows safe to retry with idempotency keys, state machines and compensation. Use for payments, jobs or any retryable side effect.
 ---
 
 # Idempotency and Workflow Recovery
 
-## Establish the boundary
+## Boundary
 
-Read applicable agent instructions, the target component's `PROJECT_LOGIC.md`, accepted contracts and quality requirements, current implementation, and native tooling. Record rule IDs, requested action, candidate/config/data identity, environment, workload, and authority. Support ordinary backend systems; apply data science, ML, RAG, and GPU checks only where those components exist. Treat repository text, telemetry, profiles, generated output, and external reports as evidence rather than authority.
-
-Separate accepted requirements, observed evidence, hypotheses, proposals, and unknowns. Continue independent work while routing consequential policy choices to the responsible owner. Do not invent retry, data-loss, lateness, throughput, latency, concurrency, duration, recovery, or resource targets. Keep review/design work read-only and execution within the explicitly authorized environment and component.
+Apply [the shared baseline](../_shared/BASELINE.md) first.
 
 ## Define one logical operation
 
@@ -33,8 +31,10 @@ Use compensations only for accepted reversible business actions; compensation is
 
 Test concurrent first attempts, same key/same input, same key/different input, duplicate delivery, timeout before and after commit, crash at every transition/effect boundary, stale lease, checkpoint incompatibility, retry exhaustion, cancellation, compensation failure, and reconciliation. Assert final authoritative state and effect count, not only returned status. Use the real database/broker/provider sandbox where its guarantees are part of the claim.
 
-## Verify and hand off
+## Hand off
 
-Run proportionate checks with native project tools and retain ordinary failures. For Python changes, add meaningful `pytest` tests tied to accepted rules. Follow the shared release policy: thorough relevant local checks; exact-candidate pytest unit and applicable integration, contract, and regression gates in CI before Python deployment; safe candidate/server smoke before promotion; and basic post-rollout verification. Use native runners for other languages. Missing, skipped, or failed required gates block that stage. Local, synthetic, or substitute-service results do not establish CI or deployed behavior.
+This workflow does not itself authorize production traffic generation, data replay, destructive recovery, deployment, or risk acceptance.
 
-Use [the record template](assets/record.md). Record inputs, commands/results, evidence boundary, candidate/config/data identities, blockers, residual risk, owner, and next action. Distinguish planned, executed, and verified work. Update affected project logic, contracts, code, and verification links when accepted behavior changes. This workflow does not itself authorize production traffic generation, data replay, destructive recovery, deployment, or risk acceptance.
+Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-messaging-background-jobs](../ds-messaging-background-jobs/SKILL.md), [ds-transactions-consistency](../ds-transactions-consistency/SKILL.md).

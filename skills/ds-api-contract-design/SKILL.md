@@ -1,42 +1,29 @@
 ---
 name: ds-api-contract-design
-description: Design or evolve API, event, job, file, inference, and tool contracts for backend and data science products from reviewed logic and architecture. Use before implementing interfaces or changing consumer-visible schemas, errors, authorization, idempotency, streaming, or compatibility. Produce source-linked contracts and verification cases with explicit unresolved policy. Do not substitute this workflow for full system design, implementation, live integration tests, or deployment.
+description: "Design API, event, job and file contracts: schemas, errors, idempotency, versioning and consumer compatibility. Use before implementing an interface."
 ---
 
-# Backend and Data Science API and Contract Design
+# API and Contract Design
 
-Make interfaces explicit enough for independent producers, consumers, and tests. Preserve accepted business semantics and existing consumers.
+Make interfaces explicit enough that producers, consumers and tests can be built independently, keeping accepted business meaning and existing consumers intact.
 
-## Establish the contract baseline
+Apply [the shared baseline](../_shared/BASELINE.md) first. Never turn undocumented current behavior into an accepted rule; leave cancellation authority, expiry, payload equivalence, retention, fallback and other user-visible defaults open unless sources settle them.
 
-- Read applicable agent guidance, PROJECT_LOGIC.md, SRS, architecture, NFRs, existing schemas/clients and relevant code. Record revisions, accepted rules, consumers, protocol and compatibility obligations.
-- Separate observed current behavior, accepted intended behavior, authorized technical choices, proposed changes and unanswered policy. Do not silently turn an undocumented implementation into an accepted rule.
-- Identify caller identity/tenant, resource ownership, authoritative state, side effects, and synchronous versus asynchronous completion. Use the existing stack unless requirements justify a change.
-- Ask up to three high-impact questions when needed and continue independent work. Leave cancellation authority, expiry/refresh rules, payload equivalence, retention, fallback and other user-visible defaults unresolved unless supported by sources.
+## Steps
 
-## Specify interfaces and outcomes
+1. **Frame it.** Separate observed behavior, accepted intent, authorized technical choices, proposals and open policy. Identify caller identity and tenant, resource ownership, authoritative state, side effects, and sync vs async completion. Keep the existing stack unless requirements justify change.
+2. **Specify each applicable interface** (endpoints, commands, events, job submit and status, files, model inference, agent tools) after reading [contract-checks.md](references/contract-checks.md). Each gets a stable contract ID linked to rule IDs, with operation, caller authority, preconditions, validated inputs, output and error schema, postconditions, side effects, timing and version.
+3. **Define fields precisely**: types, required vs optional vs null, units and time zones, ID formats, enum and transition rules, size and range limits, extra-field behavior. Unknown numeric limits stay pending.
+4. **Authorize every path**: authentication plus per-resource and per-tenant authorization on list, read, download, status and retry. Never trust a client-supplied owner or model output as authority.
+5. **Define errors**: categories, transport mapping, safe messages, retryability, correlation IDs; application errors distinct from transport failures; no secrets or sensitive records in examples.
+6. **Cover hard semantics** where relevant: pagination, filter and sort stability; optimistic concurrency preconditions; lost responses. For jobs and external effects, separate receipt, durable acceptance, execution, completion and delivery, and define idempotency scope, payload comparison, window, conflicts, retries, cancellation races, replay and unknown outcomes (or link the open decision). For streaming: framing, order, partial output, final status, disconnects, bounded buffering and errors after headers are sent. Never promise snapshot pagination or exactly-once without a mechanism.
+7. **Add DS and integration constraints only where they apply.** Model interfaces: feature names, order, types, shape, missing and NaN meaning, units, preprocessing, model and config versions, batch limits, output schema, lineage; distinguish calibrated probability, score, heuristic confidence, abstention and error (schema-valid is not accurate). RAG: evidence and citation identity, source version, permission scope, insufficient-evidence behavior. Tools: arguments, user authority and side-effect limits enforced outside prompts. Uploads, webhooks, events: content and signature validation, replay, dedup, ordering, delivery assumptions.
+8. **Check compatibility.** Compare old and new producer and consumer behavior (stricter validation, defaults, enum growth, error changes, model and schema coupling), classify breaks, and plan coexistence, deprecation and migration without inventing dates.
+9. **Define test cases**: positive, malformed, unauthorized, boundary, duplicate and concurrent, timeout, recovery; carry the CI and smoke gates into the handoff without claiming anything ran.
+10. **Deliver** with [contract-baseline.md](assets/contract-baseline.md): full schemas in the project's format when asked, validated with available tools (fragments labeled). Check version-specific features against current official docs. When docs are in scope, update contract files and link revisions and accepted decisions from `PROJECT_LOGIC.md`.
 
-Read [contract-checks.md](references/contract-checks.md). Define only applicable interfaces, including API endpoints, commands, events, job submission/status, files, model inference and agent tools.
+## Hand off
 
-- Assign stable contract IDs linked to rule/requirement IDs. Specify operation, caller authority, preconditions, validated inputs, output/error schema, postconditions, side effects, timing and versioning.
-- Define field types, required/optional/null distinctions, units/timezones, identifier formats, enum/transition constraints, size/range limits and extra-field behavior. Keep missing numeric limits explicitly pending rather than inventing them.
-- Define authentication and per-resource/tenant authorization, including list/read/download/status/retry paths. Do not trust a client-supplied owner or model output as authority.
-- Define error categories and transport mapping, safe messages, retryability and correlation. Keep application errors distinct from transport failure and avoid exposing secrets or sensitive records in examples.
-- Specify stable pagination/filter/sort semantics, optimistic concurrency/version preconditions and lost-response behavior where relevant. Do not promise snapshot-consistent pagination or exactly-once effects without a supporting mechanism.
-- For jobs and external effects, distinguish receipt, durable acceptance, execution, completion and delivery. Define idempotency scope, payload comparison, window semantics, conflict, retries, cancellation races, replay and unknown outcomes, or link precise open decisions.
-- For streaming, specify framing/content type, event order, partial output, final status, cancellation/disconnect, bounded buffering and errors after headers have been sent. First-token delivery does not mean full task completion.
+Give coding and testing the logic and schema revisions, contract and rule IDs, examples, expected failures, consumer migration and blockers. This skill does not implement handlers, trigger live side effects, change data or deploy. Add the [shared handoff fields](../_shared/RECORD.md).
 
-## Apply data science and integration constraints
-
-- For data/model interfaces, define input feature names/order/types/shape, missing/invalid/NaN semantics, units, preprocessing/model/config versions, batch limits, output schema and lineage as applicable. Do not add ML fields to an ordinary backend contract.
-- Distinguish calibrated probability, score, confidence heuristic, abstention and error. Preserve evaluation requirements separately; schema-valid output is not proof of predictive quality.
-- For RAG, specify evidence/citation identity, source version, permission scope and insufficient-evidence behavior. For tools, enforce arguments, user authority, side-effect boundaries and recovery outside prompts.
-- For uploads/webhooks/events, define content and signature validation, replay/deduplication/ordering, delivery assumptions and compatibility. Use only supplied file/type/size rules or clearly proposed options.
-
-## Check compatibility and deliver
-
-- Compare old and new producer/consumer behavior, including stricter validation, defaults, enum growth, error changes and model/schema coupling. Classify breakage and plan coexistence, deprecation and migration without inventing dates.
-- Define positive, malformed, unauthorized, boundary, duplicate/concurrent, timeout and recovery cases for applicable contracts. Carry thorough local tests, mandatory CI pytest gates for Python candidates, and safe deployed-server smoke checks into the handoff. Do not claim tests executed from a plan.
-- Use [contract-baseline.md](assets/contract-baseline.md). Produce the complete schema in the project's existing format when requested; validate it with available appropriate tools and identify fragments as fragments. Verify version-specific capabilities against current primary documentation before relying on them.
-- When documentation maintenance is in scope, update authoritative contract files/docs and link their revisions and accepted decisions from PROJECT_LOGIC.md. Keep proposals/open decisions labeled and use established decision records for significant rationale.
-- Hand coding/testing workflows the logic/schema revisions, contract/rule IDs, examples, expected failures, consumer migration and scoped blockers. Report actual validation and persistence. Do not implement handlers, run live side effects, change data, or deploy unless separately requested.
+Usually next: [ds-implementation-planning](../ds-implementation-planning/SKILL.md), [ds-test-implementation](../ds-test-implementation/SKILL.md).

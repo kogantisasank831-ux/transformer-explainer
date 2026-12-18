@@ -1,42 +1,30 @@
 ---
 name: ds-production-readiness-review
-description: Assess evidence for releasing a specific backend or data science candidate to a named environment or promotion stage. Use before candidate deployment, production promotion, or release sign-off to verify requirements, immutable artifact identity, mandatory CI pytest and server smoke gates, quality/security/recovery evidence and operating ownership. Produce gate-by-gate outcomes and concrete blockers. Do not treat this as deployment authorization, a generic architecture score, or a substitute for missing tests or benchmarks.
+description: Decide whether an exact release candidate may ship, from CI, security, performance and recovery evidence (gate G5). Use before a release.
 ---
 
-# Backend and Data Science Production Readiness Review
+# Production Readiness Review
 
-Determine whether the exact candidate has the evidence required for the next release stage. Keep documented policy, configured enforcement and observed execution distinct.
+Decide whether one exact, immutable release candidate may move to a named stage, from evidence tied to that candidate. A review does not deploy anything.
 
-## Establish the candidate and release stage
+Apply [the shared baseline](../_shared/BASELINE.md) first.
 
-- Read applicable instructions, PROJECT_LOGIC.md, accepted SRS/NFRs/contracts/design, testing/release policy, release plan and relevant evidence. Identify environment and whether the decision concerns candidate deployment, staging promotion, production promotion or post-rollout verification.
-- Record immutable source/artifact digest and config/schema/data/model/prompt versions where applicable. Link each report to the actual candidate, environment/profile, time and scope; reject unrelated, stale or unverifiable evidence as proof of a required gate.
-- Identify current known risks, rollback/recovery limitations, owners and required decision authority. Respect authorization already supplied, but do not deploy or change external systems during a review-only request.
-- Ask up to three highest-impact questions if needed. Continue independent evidence review while blocking only the affected release stage. Never infer sign-off from silence or a completed checklist.
+## Steps
 
-## Assess required gates
+1. **Fix the decision.** Name the environment and stage: candidate deployment, staging promotion, production promotion or post-rollout verification. Record source and artifact digest and config, schema, data, model and prompt versions. Link every report to the candidate, environment, time and scope; stale, unrelated or unverifiable evidence does not prove a gate. Record known risks, rollback limits, owners and decision authority. Silence or a ticked checklist is never sign-off.
+2. **Assess each applicable gate** with [release-gates.md](references/release-gates.md), recording basis, candidate evidence, limits, outcome and owner:
+   - Accepted behavior and contract compatibility; severe correctness, authorization, data-integrity or scientific-validity defects need a resolved disposition.
+   - Local evidence where required and mandatory CI pytest unit and integration results for Python candidates. Failed, interrupted, cancelled, timed-out, missing or skipped required suites block; a green badge does not prove the tests ran.
+   - Real pipeline enforcement, artifact lineage and repository or environment rules when accessible. YAML, a local pass, another commit's run or an unexecuted plan is not the CI gate.
+   - Safe smoke checks on the candidate server before production promotion, and post-deploy verification of the promoted artifact before calling a rollout successful. A future stage's checks are not required early.
+   - Model, data, prompt and RAG quality, leakage and inference parity, permissions and grounding, artifact versions, separate from unit tests and HTTP success (N/A for ordinary backends, with reason).
+   - Measured NFRs, dependency and capacity limits, security, privacy and egress, secrets and config, backup, restore and migration integrity, operational signals, runbooks, ownership and recovery. Missing evidence is unknown, never an invented pass or finding.
+3. **Decide.** Each gate is PASS, FAIL, UNKNOWN, NOT YET DUE (later stage only) or NOT APPLICABLE, with evidence. Any `UNKNOWN/FAIL` on a gate required now blocks the stage. Record `G5_EXACT_CANDIDATE` in project logic: pass only when the immutable candidate identity and every gate required now pass; stale or mismatched evidence, a skipped required suite, a missing pipeline dependency or unit-only evidence keeps it blocked, and G5 is never not applicable. Say READY FOR [stage] or NOT READY with exact blockers, plus independent preparation that can proceed.
+4. **Keep exceptions honest.** Recommendations stay separate from blockers. A risk exception records authorized owner, scope, justification, expiry and residual exposure; the user's mandatory CI and smoke gates are never waived silently. Do not turn hypothetical risks or preferred patterns into new obligations, or claim compliance, capacity, quality or recovery from design documents.
+5. **Deliver** with [readiness-review.md](assets/readiness-review.md): candidate and stage, gate matrix, checks actually run, missing evidence, risk dispositions, bounded remediation and re-review triggers, with credentials and sensitive data redacted. When docs are in scope, store the record in release records, link it from the logic index and keep earlier candidates' decisions.
 
-Read [release-gates.md](references/release-gates.md). For every applicable gate record required basis, candidate evidence, scope/limitations, decision and owner.
+## Hand off
 
-- Verify accepted behavior and contract compatibility; known severe correctness, authorization, data-integrity or scientific-validity defects need a resolved disposition before the affected release.
-- Verify thorough relevant local evidence where required and mandatory CI pytest unit/required integration results for Python candidates. Failure, interruption, cancellation, timeout, missing required suites or skipped required gates block deployment. A green status alone does not prove required tests ran.
-- Check actual pipeline/deployment dependency enforcement, immutable artifact lineage and relevant repository/environment rules when accessible. A YAML job, a local pass, an unrelated commit or an unexecuted plan does not establish the CI gate.
-- Require basic safe smoke checks on the candidate server before production promotion. Require post-deployment verification of the promoted artifact before marking rollout successful. A smoke check is not available before its environment exists: distinguish a candidate-deployment plan from actual promotion evidence and do not require future-stage results prematurely.
-- Assess applicable model/data/prompt/RAG quality, leakage/inference parity, permission/grounding and artifact-version evidence separately from unit tests and HTTP success. Mark ML criteria N/A for ordinary backends with a reason.
-- Review measured NFR evidence, dependency/capacity limits, security/privacy/egress, secrets/configuration, backup/restore and migration integrity, operational signals/runbooks/ownership and recovery compatibility as applicable. Missing evidence is unknown, not an invented pass or a fabricated vulnerability.
+Hand over release prerequisites and the recovery plan. READY does not execute deployment, override the user's permission or prove later-stage success. Add the [shared handoff fields](../_shared/RECORD.md).
 
-## Decide without weakening mandatory controls
-
-- Use gate outcomes PASS, FAIL, UNKNOWN, NOT YET DUE or NOT APPLICABLE with evidence/rationale. NOT YET DUE is only for a later stage; UNKNOWN/FAIL on a gate required now blocks that stage.
-- Record the overall exact-candidate decision as `G5_EXACT_CANDIDATE` in project logic. Map it to pass only when the immutable candidate identity and every gate required for the present stage pass. Any `UNKNOWN/FAIL`, stale or mismatched evidence, skipped required suite, absent pipeline dependency or unit-only evidence keeps G5 blocked. G5 itself cannot be not applicable; an optional specialist suite may be not applicable only with a concrete architecture-based reason.
-- State READY FOR [stage] only when all applicable gates required for that stage pass and authorized governance requirements are met. Otherwise state NOT READY with exact blockers; separately list independent preparation that can proceed.
-- Keep nonblocking recommendations distinct from blockers. For documented risk exceptions, record authorized owner, scope, justification, expiry/revisit and residual exposure. Do not silently waive the user's mandatory passing CI or smoke gates; a change to that policy needs explicit source authority.
-- Do not turn hypothetical risks or a preferred architecture pattern into new release obligations. Do not claim blanket compliance, future capacity, model quality or successful recovery from design descriptions alone.
-
-## Deliver and preserve the decision
-
-Use [readiness-review.md](assets/readiness-review.md). Report candidate/stage, gate matrix, actual checks, missing evidence, known risk dispositions, bounded remediation and re-review triggers.
-
-- Include source/evidence references, local/CI/server results and their candidate match. Redact credentials, sensitive records and private payloads.
-- If documentation maintenance is requested, persist the readiness record in the project's release records and link from its logic/release index. Preserve older candidate decisions and identify what changed.
-- Hand off the release prerequisites and safe recovery plan; a READY assessment does not execute deployment, override user permission or establish future-stage success. Verify specialist skill availability before invoking it.
+Usually next: [ds-release-execution](../ds-release-execution/SKILL.md), [ds-smoke-release-verification](../ds-smoke-release-verification/SKILL.md).

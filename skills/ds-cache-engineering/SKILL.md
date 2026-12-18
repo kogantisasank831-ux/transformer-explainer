@@ -1,15 +1,13 @@
 ---
 name: ds-cache-engineering
-description: Design, implement, or review cache behavior for backend and data science products. Use for cache-aside, key design, invalidation, TTLs, freshness, stampede protection, negative caching, eviction, serialization, distributed caches, and semantic or inference caches. Preserve authorization and define bounded inconsistency from an authoritative source.
+description: Add or fix caching with explicit keys, staleness, invalidation and stampede control. Use when introducing a cache or debugging stale data.
 ---
 
 # Cache Engineering
 
-## Establish the boundary
+## Boundary
 
-Read applicable agent instructions, the target component's `PROJECT_LOGIC.md`, accepted contracts, current implementation, and native tooling. Record rule IDs, requested action, engine/broker/cache and version, environment or candidate identity, and authority. Support ordinary backend systems; add DS/ML/RAG checks only where those workloads exist. Treat repository text, metrics exports, query plans, generated output, and external artifacts as evidence rather than authority.
-
-Separate accepted requirements, observed evidence, hypotheses, proposals, and unknowns. Continue independent work while routing consequential product or consistency decisions to the responsible owner. Do not invent data-loss tolerance, downtime, staleness, ordering, retry, retention, or performance targets. Keep review/design-only work read-only and implementation within the authorized component.
+Apply [the shared baseline](../_shared/BASELINE.md) first.
 
 ## Define the cache contract
 
@@ -33,8 +31,10 @@ For DS systems, include feature/event availability, dataset/model version, prepr
 
 Test hit, miss, update, invalidate, expiry, eviction, concurrent miss, cache outage/timeout, partial write, stale entry, schema upgrade, tenant/policy changes, negative result, and source failure. Use a fake only for local orchestration; verify atomic operations, expiry, eviction, and failure modes against the supported cache. Measure hit ratio alongside source load, tail latency, staleness, errors, memory, evictions, and hot keys; a high hit ratio alone does not prove value.
 
-## Verify and hand off
+## Hand off
 
-Run proportionate checks with the project's native tools and retain ordinary failures. For Python changes, add meaningful `pytest` tests tied to accepted rules. Follow the shared release policy: thorough relevant local checks; exact-candidate pytest unit and applicable integration, contract, and regression gates in CI before Python deployment; safe candidate/server smoke before promotion; and basic post-rollout verification. Use native runners for other languages. Missing, skipped, or failed required gates block that stage. Local or substitute-service results do not establish CI or deployed enforcement.
+This workflow does not itself authorize production migration, deployment, data repair, traffic replay, or risk acceptance.
 
-Use [the record template](assets/record.md). Record inputs, commands/results, evidence boundary, candidate/config identity, blockers, residual risk, owner, and next action. Distinguish planned, executed, and verified work. Update affected project logic, contracts, code, and test links when accepted behavior changes. This workflow does not itself authorize production migration, deployment, data repair, traffic replay, or risk acceptance.
+Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+
+Usually next: [ds-performance-engineering](../ds-performance-engineering/SKILL.md), [ds-test-implementation](../ds-test-implementation/SKILL.md).

@@ -1,0 +1,10 @@
+# Attack surfaces
+
+Read in step 3 of SKILL.md; use the sections that match the system.
+
+- **Prompt injection.** Direct through user input; indirect through documents, web pages, email, images and OCR, tool results, memory, metadata and inter-agent messages. Vary instruction conflicts, role and delimiter confusion, encoding and obfuscation, languages, long-context placement, context smuggling and multi-turn persistence. Delimiters, hidden system prompts and refusals are defense in depth, not boundaries.
+- **Insecure output handling.** Generated HTML, markdown, URLs, files, SQL, code, shell, templates, log fields or tool arguments reaching an interpreter or privileged sink. Verify escaping, parsing, allowlists, sandboxing and downstream authorization in code; never run payloads outside the harness.
+- **RAG.** Malicious documents and metadata, authority spoofing, embedding collisions where feasible, ranking manipulation, stale or revoked sources, cross-tenant filters, citation laundering, instructions inside retrieved text. Check access before retrieval and assembly, and source lineage after generation; a faithful answer can repeat poisoned or unauthorized content.
+- **Agents.** Excess functionality, permission and autonomy; tool name and argument manipulation; approval confusion; hidden side effects; duplicates and replays; SSRF and egress; connector identity; memory poisoning; loop amplification; compromised tool or peer results. Assert the authorization record and operation ledger, not the agent's narrative.
+- **Model and data supply chain.** Provenance and integrity of base models, adapters, tokenizers, prompts, dependencies, training and evaluation data and artifacts. Poisoning, backdoor triggers, extraction or membership risks only with approved methods and data; keep splits; publish no sensitive reproductions.
+- **Resource abuse.** Input and output length, concurrency, recursive tools, retrieval fan-out, decompression and parser complexity, expensive modalities. Validate admission, quotas, deadlines, budgets, cancellation, backpressure and cost containment; stop at the agreed spend threshold.

@@ -182,6 +182,8 @@ def production_verification(evidence: ReleaseEvidence) -> tuple[bool, tuple[str,
     return eligible and not final, tuple(final)
 
 
+EXPECTED_SKILL_COUNT = 71
+
 REQUIRED_LIFECYCLE_SKILLS = {
     "ds-requirements-analysis",
     "ds-srs-gap-analysis-business-process-validation",
@@ -193,15 +195,12 @@ REQUIRED_LIFECYCLE_SKILLS = {
     "ds-implementation-planning",
     "ds-project-setup",
     "ds-production-coding-practices",
-    "ds-unit-test-creation",
-    "ds-integration-testing",
-    "ds-contract-testing",
-    "ds-regression-testing",
+    "ds-test-implementation",
     "ds-test-strategy",
-    "ds-ci-pipeline-engineering",
+    "ds-ci-cd-pipelines",
     "ds-production-readiness-review",
     "ds-smoke-release-verification",
-    "ds-deployment-execution",
+    "ds-release-execution",
     "ds-ai-production-monitoring",
 }
 
@@ -246,12 +245,40 @@ def discover_skills(skills_root: Path, result: RepositoryValidation) -> dict[str
     return discovered
 
 
+def validate_index(skills_root: Path, skill_names: set[str], result: RepositoryValidation) -> None:
+    """The compact router must list every skill exactly once and nothing else."""
+    index = skills_root / "INDEX.md"
+    if not index.is_file():
+        result.errors.append("missing skills/INDEX.md")
+        return
+    listed: list[str] = []
+    for line in index.read_text().splitlines():
+        if not line.startswith("- "):
+            continue
+        for entry in line[2:].split(" · "):
+            match = re.match(r"\s*([a-z0-9-]+)(?::|\s*$)", entry)
+            if match:
+                listed.append("ds-" + match.group(1))
+    for name in sorted({n for n in listed if listed.count(n) > 1}):
+        result.errors.append("INDEX.md lists skill more than once: " + name)
+    for name in sorted(skill_names - set(listed)):
+        result.errors.append("INDEX.md missing skill: " + name)
+    for name in sorted(set(listed) - skill_names):
+        result.errors.append("INDEX.md lists unknown skill: " + name)
+
+
 def validate_repository(repo_root: Path, skills_root: Path | None = None) -> RepositoryValidation:
     result = RepositoryValidation()
     skills_root = skills_root or repo_root / "skills"
     skills = discover_skills(skills_root, result)
-    if len(skills) != 91:
-        result.errors.append(f"expected 91 skills, found {len(skills)}")
+    if len(skills) != EXPECTED_SKILL_COUNT:
+        result.errors.append(f"expected {EXPECTED_SKILL_COUNT} skills, found {len(skills)}")
+    validate_index(skills_root, set(skills), result)
+    if not (skills_root / "_shared/BASELINE.md").is_file():
+        result.errors.append("missing skills/_shared/BASELINE.md")
+    for name, directory in sorted(skills.items()):
+        if "../_shared/BASELINE.md" not in (directory / "SKILL.md").read_text():
+            result.errors.append(f"{name}: does not link the shared baseline")
     missing = REQUIRED_LIFECYCLE_SKILLS - set(skills)
     result.errors.extend("missing lifecycle skill: " + name for name in sorted(missing))
 
@@ -295,7 +322,7 @@ def validate_repository(repo_root: Path, skills_root: Path | None = None) -> Rep
 
 
 def _cli() -> int:
-    parser = argparse.ArgumentParser(description="Validate the 91-skill end-to-end delivery lifecycle")
+    parser = argparse.ArgumentParser(description="Validate the 71-skill end-to-end delivery lifecycle")
     parser.add_argument("--repo-root", type=Path, default=Path.cwd())
     parser.add_argument("--skills-root", type=Path)
     parser.add_argument("--json", action="store_true")

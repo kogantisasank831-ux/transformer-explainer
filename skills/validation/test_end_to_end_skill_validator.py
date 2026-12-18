@@ -19,6 +19,7 @@ from end_to_end_skill_validator import (
     deployment_eligibility,
     discover_skills,
     production_verification,
+    validate_index,
 )
 
 
@@ -363,3 +364,22 @@ def test_skill_discovery_reports_missing_metadata_and_broken_links(tmp_path) -> 
 
     assert "example-skill: missing agents/openai.yaml" in result.errors
     assert "example-skill: broken resource link references/missing.md" in result.errors
+
+
+def test_index_must_list_each_skill_exactly_once(tmp_path) -> None:
+    (tmp_path / "INDEX.md").write_text(
+        "# Index\n- alpha: first\n- beta · alpha · ghost\nRecipes mention alpha → beta in prose.\n"
+    )
+    result = RepositoryValidation()
+    validate_index(tmp_path, {"ds-alpha", "ds-beta", "ds-gamma"}, result)
+    assert result.errors == [
+        "INDEX.md lists skill more than once: ds-alpha",
+        "INDEX.md missing skill: ds-gamma",
+        "INDEX.md lists unknown skill: ds-ghost",
+    ]
+
+
+def test_missing_index_is_reported(tmp_path) -> None:
+    result = RepositoryValidation()
+    validate_index(tmp_path, {"ds-alpha"}, result)
+    assert result.errors == ["missing skills/INDEX.md"]
