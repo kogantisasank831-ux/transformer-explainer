@@ -5,50 +5,22 @@ description: Serve models reliably and make inference faster or cheaper with mea
 
 # Model Serving and Inference Optimization
 
-## Boundary
+Serve models reliably and make inference faster or cheaper by fixing one measured bottleneck at a time, with quality held constant.
 
-Apply [the shared baseline](../_shared/BASELINE.md) first.
+Apply [the shared baseline](../_shared/BASELINE.md) first. Protect personal, confidential, licensed and model-sensitive data, and change only the authorized environment.
 
-Protect personal, confidential, licensed, and model-sensitive data and keep mutations within the explicitly authorized environment and scope.
+## Steps
 
-## Define the serving contract and exact stack
-
-1. Read [the inference optimization checks](references/checks.md). Record request types and populations, arrival rate and bursts, concurrency, input/prompt and output length distributions, context maximum, modalities, streaming, priority and tenant mix, batch/offline versus online behavior, accepted latency/throughput/goodput, quality, availability, memory and cost requirements. Do not optimize a single average request when production has a tail.
-2. Bind model family and exact revision/digest, tokenizer and chat template, preprocessing/postprocessing, adapters, dtype and quantization, engine and version, framework/compiler/kernels, container, API schema and generation defaults. Record GPU/accelerator type and count, memory, interconnect, CPU/RAM/storage/network, driver and CUDA/runtime. GQA/MQA/MHA, layers, head dimensions and context behavior come from the model architecture, not a tuning guess.
-3. Establish a reproducible baseline using production-like traffic and fixed candidate/config. Warm up explicitly and separate cold start. Record errors, timeouts and rejected work rather than measuring only successful requests.
-
-## Measure the complete inference path
-
-Decompose client/network, admission and queue, preprocessing/tokenization, model load, prefill/encoder, decode/generation, retrieval/tools where present, postprocessing and streaming delivery. For generative serving measure end-to-end latency, time to first token, inter-token or time per output token, output completion, tokens or requests per second and goodput within SLO. Use percentile distributions by request class and concurrency.
-
-Measure GPU utilization, memory and bandwidth, compute, CPU, RAM, transfer, cache hit, KV-cache use, blocks/evictions, preemption/recompute, batch occupancy, scheduler queues, prefix lengths, speculative acceptance, power and cost. Correlate server and client timestamps. A high GPU utilization number alone does not prove efficient or useful service.
-
-Estimate weight, KV-cache, activation, workspace, graph/compile and safety margin from the actual architecture, precision, context and parallel layout. Treat the calculation as a feasibility bound and verify with engine-reported capacity and controlled load. Account for fragmentation, replicas, adapters and non-model processes.
-
-## Tune one evidence-backed bottleneck
-
-Adjust concurrency and admission, continuous/dynamic batching, maximum sequences, batched tokens, chunked prefill, scheduling and priorities against the measured length and arrival distributions. Balance prefill throughput against decode latency and prevent long prompts from starving interactive requests. Bound queues and return actionable overload behavior.
-
-Use prefix or prompt caching only for stable repeated prefixes with explicit key semantics, invalidation, memory bounds and tenant/privacy isolation. Verify actual hit rate and saved compute; a configured cache with unique prompts may add overhead. Never share sensitive cache entries across an unauthorized boundary.
-
-Evaluate weight, activation or KV-cache quantization, optimized kernels, compilation/graphs, fused operations and CPU offload with exact compatibility and quality gates. Measure load/warm-up, memory, throughput and tail latency. Quantization support in a file or engine does not prove numerical or task quality.
-
-Choose tensor, pipeline, data or expert parallelism from model fit, topology, communication and workload. Measure scaling efficiency and failure domain. More GPUs can reduce efficiency. For speculative decoding, choose draft or n-gram method from workload, measure acceptance and overhead, and verify output/quality behavior; feature support and result stability depend on the pinned engine version.
-
-## Engineer production behavior and release
-
-Define health/readiness, model load and warm-up, startup and shutdown, request cancellation and deadlines, streaming disconnect, retry/idempotency, backpressure/rate limits, priority/fairness, autoscaling signals and stabilization, draining, replicas and failure recovery. Prevent a retry storm or autoscaler from exceeding GPU, provider or downstream capacity.
-
-For multi-model or adapter serving, bound residency, load/unload, fragmentation and noisy-neighbor effects. Validate model selection and response metadata. Ensure fallback preserves schema, safety and accepted quality; fail explicitly when it cannot.
-
-Compare each candidate against the same immutable model, workload, hardware and quality set with repeated trials and uncertainty. Run applicable unit/contract tests, load and stress/spike/soak tests, memory-leak and recovery checks. Retain ordinary OOM, rejection and timeout evidence. A microbenchmark does not establish service capacity.
-
-Roll out the exact image/model/config progressively with abort and rollback. Monitor request mix, queue, TTFT and decode latency, throughput/goodput, errors/OOM, cache/preemption, utilization, cost and delayed quality. Revisit tuning when model, engine, driver, hardware, traffic or quality requirements change; copied settings from another model or vLLM version are not a validated configuration.
+1. **Define the serving contract.** Read [checks.md](references/checks.md). Record request types, arrival rate and bursts, concurrency, input and output length distributions, max context, modalities, streaming, priority and tenant mix, online vs batch, and accepted latency, throughput, goodput, quality, availability, memory and cost. Optimize the tail, not one average request.
+2. **Bind the exact stack**: model revision or digest, tokenizer and template, pre- and post-processing, adapters, dtype and quantization, engine and version, kernels and compiler, container, API schema, generation defaults, accelerator type and count, memory, interconnect, CPU, RAM, storage, network, driver and runtime.
+3. **Baseline** with production-like traffic on a fixed candidate: explicit warm-up, cold start measured separately, errors, timeouts and rejections recorded, not just successes.
+4. **Measure the whole path**: client and network, admission and queue, tokenization, model load, prefill, decode, retrieval or tools, post-processing, streaming. Generative serving: end-to-end latency, time to first token, time per output token, completion, tokens and requests per second, goodput within SLO, as percentiles per request class and concurrency. Resources: GPU utilization, memory and bandwidth, CPU, RAM, transfers, KV-cache use, evictions, preemption, batch occupancy, queues, prefix lengths, speculative acceptance, power, cost, with client and server clocks correlated. High GPU utilization alone does not mean useful service.
+5. **Tune one bottleneck** using [tuning-levers.md](references/tuning-levers.md) (scheduling and batching, prefix caching, quantization and kernels, parallelism, speculative decoding, memory estimate).
+6. **Engineer production behavior**: health and readiness, model load and warm-up, startup and shutdown, cancellation and deadlines, stream disconnects, retries and idempotency, backpressure and rate limits, fairness, autoscaling signals with stabilization, draining, replicas and recovery, so retries or autoscaling never exceed GPU, provider or downstream capacity. Multi-model or adapter serving: bound residency, load and unload, fragmentation and noisy neighbors; validate model selection metadata; fallbacks keep schema, safety and quality or fail explicitly.
+7. **Compare and release.** Test each candidate against the same immutable model, workload, hardware and quality set with repeated trials and uncertainty; run unit and contract tests, load, stress, spike and soak, memory-leak and recovery checks, keeping OOM, rejection and timeout evidence. A microbenchmark is not service capacity. Roll out the exact image, model and config progressively with abort and rollback; monitor request mix, queue, TTFT, decode latency, goodput, errors and OOM, cache and preemption, utilization, cost and delayed quality. Retune when model, engine, driver, hardware, traffic or quality targets change; settings copied from another model or engine version are not validated.
 
 ## Hand off
 
-Never claim decommissioning, data fitness, reproducibility, model approval, or inference optimization from a plan, successful command, tracked run, aggregate score, or theoretical calculation alone.
-
-Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
+Never claim an optimization from a theoretical calculation or one benchmark alone. Record the result in [the record template](assets/record.md) plus the [shared handoff fields](../_shared/RECORD.md).
 
 Usually next: [ds-load-stress-testing](../ds-load-stress-testing/SKILL.md), [ds-token-context-inference-cost-control](../ds-token-context-inference-cost-control/SKILL.md).
