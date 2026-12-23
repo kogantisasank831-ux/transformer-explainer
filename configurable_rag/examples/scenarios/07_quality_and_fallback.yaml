@@ -16,7 +16,7 @@ retrieval:
   enabled: true
   strategy: keyword
   top_k: 3
-  candidate_count: 20
+  candidate_count: 8  # each candidate costs one guard call and one scoring call
 models_file: ../models.yaml
 generation:
   enabled: true

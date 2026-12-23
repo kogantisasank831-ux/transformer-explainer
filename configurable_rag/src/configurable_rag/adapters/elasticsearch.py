@@ -71,8 +71,9 @@ class ElasticsearchStore:
             if chunk.vector:
                 value["vector"] = list(chunk.vector)
             operations.extend([{"index": {"_index": self.name, "_id": chunk.id}}, value])
-        if operations:
-            response = self.client.bulk(operations=operations, refresh="wait_for")
+        # Elasticsearch rejects oversized request bodies (100 MB by default): send bounded batches.
+        for start in range(0, len(operations), 500):
+            response = self.client.bulk(operations=operations[start : start + 500], refresh="wait_for")
             if response["errors"]:
                 from ..errors import IntegrationError
 

@@ -45,7 +45,7 @@ def create_app(config_path: str | Path) -> Any:
         combine(cfg.metadata, scope)
 
     def authenticate(credentials: Any = Depends(security)) -> None:
-        if not hmac.compare_digest(credentials.credentials, expected_key):
+        if not hmac.compare_digest(credentials.credentials.encode(), expected_key.encode()):
             raise HTTPException(401, "Invalid API credentials")
 
     runtime = None
@@ -78,7 +78,7 @@ def create_app(config_path: str | Path) -> Any:
 
     app = FastAPI(
         title="Configurable RAG",
-        version="0.4.0",
+        version="0.4.1",
         lifespan=lifespan,
         dependencies=[Depends(authenticate)],
         docs_url=None,

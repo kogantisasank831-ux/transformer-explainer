@@ -51,7 +51,7 @@ class Model(Strict):
     model_env: str | None = None
     api_base_env: str | None = None
     api_key_env: str | None = None
-    temperature: float = Field(0, ge=0, le=2)
+    temperature: float | None = Field(0, ge=0, le=2)  # null: do not send (reasoning models)
     max_tokens: int = Field(1024, ge=1, le=32768)
     deployments: list[Deployment] = Field(default_factory=list)
     guardrails: list[str] = Field(default_factory=list)  # gateway mode only
@@ -353,6 +353,7 @@ class API(Feature):
 class Limits(Strict):
     max_total_model_calls: int = Field(8, ge=1, le=100)
     request_deadline_seconds: float = Field(60, gt=0, le=3600)
+    ingestion_deadline_seconds: float = Field(900, gt=0, le=86400)  # per document
     model_timeout_seconds: float = Field(20, gt=0, le=300)
     max_question_chars: int = Field(16000, ge=1, le=1000000)
 

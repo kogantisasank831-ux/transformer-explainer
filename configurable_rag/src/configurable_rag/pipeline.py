@@ -17,11 +17,19 @@ from pydantic import Field
 from .adapters import create_store
 from .adapters.common import optional
 from .config import Config, Filter, Strict, load_config
-from .errors import AccessDenied, BudgetExceeded, ConfigurationError, FeatureDisabled, IntegrationError
+from .errors import (
+    AccessDenied,
+    BudgetExceeded,
+    ConfigurationError,
+    FeatureDisabled,
+    IntegrationError,
+    RagError,
+)
 from .filters import combine, matches, validate_metadata
 from .guardrails import Rules
 from .ingestion import TextPart, chunk_parts, extract
-from .models import Budget, Embedder, LiteLLMGateway, parse_json
+from .models import Budget, Embedder, LiteLLMGateway, evidence_view, parse_json, prompt_json
+from .output import cited_ids
 from .types import Answer, Assessment, Chunk, Gateway, Hit, Store
 
 logger = logging.getLogger(__name__)
@@ -139,11 +147,25 @@ class Rag:
     def _semantic_check(self, text: str, stage: str, budget: Budget) -> None:
         cfg = self.config.guardrails
         if cfg.enabled and (cfg.injection_detection.enabled or cfg.content_safety.enabled):
+            if (stage, text) in budget.guarded:  # already passed in this request
+                return
             if self._semantic_rules is None:
                 from .guardrails import SemanticRules
 
                 self._semantic_rules = SemanticRules(cfg, self.gateway)
             self._semantic_rules.check(text, stage, budget)
+            budget.guarded.add((stage, text))
+
+    def _storage(self, operation: str, *args: Any, **kwargs: Any) -> Any:
+        """Give every backend the same failure contract instead of leaking SDK exceptions."""
+        try:
+            return getattr(self.store, operation)(*args, **kwargs)
+        except RagError:
+            raise
+        except Exception as exc:
+            name = type(exc).__name__
+            logger.warning("storage_failed", extra={"operation": operation, "error_type": name})
+            raise IntegrationError(f"Search storage {operation} failed ({name})") from exc
 
     def ingest_manifest(self, path: str | Path, *, scope: dict[str, Any] | None = None) -> dict[str, Any]:
         from .batch import ingest_manifest
@@ -165,7 +187,7 @@ class Rag:
     def initialize(self) -> None:
         if not self.config.storage.enabled:
             raise FeatureDisabled("Storage is disabled")
-        self.store.initialize()
+        self._storage("initialize")
 
     def _document_id(self, document_id: str, scope: dict[str, Any]) -> str:
         trusted = {field: scope[field] for field in self.config.metadata.scope_fields}
@@ -198,7 +220,7 @@ class Rag:
         scope = scope or {}
         self._metadata_policy(metadata, scope)  # authorize before remote PDF extraction
         path = Path(path).resolve()
-        budget = Budget.from_config(self.config)
+        budget = Budget.for_ingestion(self.config)
         parts = extract(path, self.config.ingestion, gateway=self.gateway, budget=budget, base=self.base)
         return self._store_parts(parts, document_id or path.name, path.name, metadata, scope, budget)
 
@@ -223,7 +245,7 @@ class Rag:
             source,
             metadata,
             scope or {},
-            Budget.from_config(self.config),
+            Budget.for_ingestion(self.config),
         )
 
     def _store_parts(
@@ -281,7 +303,7 @@ class Rag:
             for i, part in enumerate(chunks)
         ]
         budget.remaining()
-        self.store.replace(doc_id, records, policy)
+        self._storage("replace", doc_id, records, policy)
         logger.info("document_ingested", extra={"document_id": doc_id, "chunk_count": len(records)})
         return {
             "document_id": doc_id,
@@ -297,7 +319,7 @@ class Rag:
             raise FeatureDisabled("Document modification requires ingestion")
         scope = scope or {}
         policy = combine(self.config.metadata, scope)
-        self.store.delete(self._document_id(document_id, scope), policy)
+        self._storage("delete", self._document_id(document_id, scope), policy)
 
     def _question(self, question: str) -> str:
         if not question.strip() or len(question) > self.config.limits.max_question_chars:
@@ -326,11 +348,14 @@ class Rag:
         query = question
         hits: list[Hit] = []
         attempts = cfg.recovery.max_attempts if cfg.recovery.enabled else 0
+        # Candidates need guarding only when a scorer reads them; otherwise guard what is returned.
+        scoring = self.config.retrieval_scoring
+        guard_candidates = scoring.enabled and scoring.method in ("llm_relevance", "custom")
         for attempt in range(attempts + 1):
             budget.remaining()
             vector = self.embedder.encode([query], budget)[0] if cfg.strategy != "keyword" else []
             try:
-                hits = self.store.search(query, vector, policy, cfg.strategy, cfg.candidate_count)
+                hits = self._storage("search", query, vector, policy, cfg.strategy, cfg.candidate_count)
             except Exception:
                 budget.trace.append({"event": "retrieval_error"})
                 raise
@@ -347,8 +372,9 @@ class Rag:
             if cfg.min_score is not None:
                 hits = [h for h in hits if h.score >= cfg.min_score]
             hits = [replace(h, chunk=replace(h.chunk, text=self.rules.apply(h.chunk.text))) for h in hits]
-            for hit in hits:
-                self._semantic_check(hit.chunk.text, "retrieval", budget)
+            if guard_candidates:
+                for hit in hits:
+                    self._semantic_check(hit.chunk.text, "retrieval", budget)
             if self.config.reranking.enabled and hits:
                 if self._reranker is None:
                     sdk = optional("sentence_transformers", "local-models")
@@ -390,8 +416,8 @@ class Rag:
         hits = hits[: cfg.top_k]
         if self.config.parent_expansion.enabled:
             hits = self._expand(hits, policy, budget)
-            for hit in hits:
-                self._semantic_check(hit.chunk.text, "retrieval", budget)
+        for hit in hits:
+            self._semantic_check(hit.chunk.text, "retrieval", budget)
         budget.trace.append({"event": "retrieval_complete", "hit_count": len(hits)})
         return hits
 
@@ -408,7 +434,8 @@ class Rag:
                 continue
             seen.add(key)
             budget.remaining()
-            chunks = self.store.fetch_document(
+            chunks = self._storage(
+                "fetch_document",
                 hit.chunk.document_id,
                 hit.chunk.version,
                 policy,
@@ -517,13 +544,13 @@ class Rag:
                 }
             )
             entry = evidence.pop()
-            if len(json.dumps(entry, default=str)) > remaining:
+            if len(prompt_json(entry)) > remaining:
                 entry["truncated"] = True
                 low, high = 0, len(text)
                 while low < high:
                     middle = (low + high + 1) // 2
                     entry["text"] = text[:middle]
-                    if len(json.dumps(entry, default=str)) <= remaining:
+                    if len(prompt_json(entry)) <= remaining:
                         low = middle
                     else:
                         high = middle - 1
@@ -531,9 +558,9 @@ class Rag:
                     continue
                 entry["text"] = text[:low]
             evidence.append(entry)
-            remaining -= len(json.dumps(entry, default=str))
+            remaining -= len(prompt_json(entry))
         for result in live:
-            text = self.rules.apply(json.dumps(result, default=str))
+            text = self.rules.apply(prompt_json(result))
             original_ref = None
             if self.config.tool_result_summary.enabled:
                 from .summarisation import compress
@@ -553,7 +580,7 @@ class Rag:
                     **({"compressed": True, "original_ref": original_ref} if original_ref else {}),
                 }
             )
-            size = len(json.dumps(evidence[-1], default=str))
+            size = len(prompt_json(evidence[-1]))
             if size > remaining:
                 raise IntegrationError("Live result and provenance exceed context budget; narrow the query")
             remaining -= size
@@ -589,8 +616,8 @@ class Rag:
                     },
                     {
                         "role": "user",
-                        "content": json.dumps(
-                            {"question": question, "answer": answer, "evidence": evidence}, default=str
+                        "content": prompt_json(
+                            {"question": question, "answer": answer, "evidence": evidence_view(evidence)}
                         ),
                     },
                 ],
@@ -827,7 +854,7 @@ class Rag:
                     else []
                 )
                 for result in live_results:
-                    self._semantic_check(json.dumps(result, default=str), "tool", budget)
+                    self._semantic_check(prompt_json(result), "tool", budget)
                 evidence = self._evidence(hits, live_results, question, budget)
             if not evidence:
                 return Answer(
@@ -861,9 +888,12 @@ class Rag:
                     {"role": "system", "content": system},
                     {
                         "role": "user",
-                        "content": json.dumps(
-                            {"question": question, "evidence": evidence, "revision_feedback": feedback},
-                            default=str,
+                        "content": prompt_json(
+                            {
+                                "question": question,
+                                "evidence": evidence_view(evidence),
+                                "revision_feedback": feedback,
+                            }
                         ),
                     },
                 ]
@@ -893,7 +923,7 @@ class Rag:
                             trace=tuple(budget.trace),
                             model_calls=budget.calls,
                         )
-                citations = set(re.findall(r"\[(S\d+)\]", answer))
+                citations = cited_ids(answer)
                 allowed = {e["id"] for e in evidence}
                 citations_ok = not self.config.generation.require_citations or (
                     bool(citations) and citations <= allowed

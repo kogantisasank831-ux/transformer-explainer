@@ -7,6 +7,7 @@ budget. LiteLLM Router performs each individual model dispatch.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import time
 from dataclasses import dataclass, field
@@ -17,6 +18,8 @@ from .config import Config
 from .errors import BudgetExceeded, ConfigurationError, GuardrailBlocked, IntegrationError
 from .types import CallResult
 
+logger = logging.getLogger(__name__)
+
 
 @dataclass
 class Budget:
@@ -26,11 +29,23 @@ class Budget:
     trace: list[dict[str, Any]] = field(default_factory=list)
     compression_cache: dict[str, str] = field(default_factory=dict)
     originals: dict[str, str] = field(default_factory=dict)
+    guarded: set[tuple[str, str]] = field(default_factory=set)
+    meter_embeddings: bool = True
 
     @classmethod
     def from_config(cls, config: Config) -> Budget:
         return cls(
             config.limits.max_total_model_calls, time.monotonic() + config.limits.request_deadline_seconds
+        )
+
+    @classmethod
+    def for_ingestion(cls, config: Config) -> Budget:
+        # Embedding batches grow with the document, which max_file_bytes already bounds; other model
+        # calls keep the shared limit.
+        return cls(
+            config.limits.max_total_model_calls,
+            time.monotonic() + config.limits.ingestion_deadline_seconds,
+            meter_embeddings=False,
         )
 
     def remaining(self) -> float:
@@ -47,6 +62,26 @@ class Budget:
         self.trace.append(
             {"event": "model_dispatch", "alias": alias, "operation": operation, "attempt": self.calls}
         )
+
+
+def prompt_json(value: Any) -> str:
+    """JSON for a model: real characters, not \\uXXXX escapes that cost about six times as much."""
+    text = json.dumps(value, default=str, ensure_ascii=False)
+    return text.encode("utf-8", "replace").decode("utf-8")  # PDFs can yield unencodable surrogates
+
+
+# Hashes, scores and settings are for the caller; the model needs content and provenance only.
+MODEL_FIELDS = ("id", "kind", "text", "source", "page", "section", "metadata", "fetched_at")
+
+
+def evidence_view(evidence: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        {
+            **{key: entry[key] for key in MODEL_FIELDS if entry.get(key) not in (None, {})},
+            **{key: True for key in ("truncated", "compressed") if entry.get(key)},
+        }
+        for entry in evidence
+    ]
 
 
 class LiteLLMGateway:
@@ -117,7 +152,9 @@ class LiteLLMGateway:
                 model_config = self.config.models[chosen]
                 extra = dict(kwargs)
                 if operation == "completion":
-                    extra.update(temperature=model_config.temperature, max_tokens=model_config.max_tokens)
+                    extra["max_tokens"] = model_config.max_tokens
+                    if model_config.temperature is not None:
+                        extra["temperature"] = model_config.temperature
                     if self.config.guardrails.enabled and self.config.guardrails.mode == "litellm_proxy":
                         if not model_config.guardrails:
                             raise ConfigurationError("Every dispatched gateway model needs guardrails")
@@ -149,6 +186,10 @@ class LiteLLMGateway:
                 except Exception as exc:
                     # Only availability failures can use another model. Never fail open on policy errors.
                     content_error = getattr(self.sdk, "ContentPolicyViolationError", ())
+                    status = getattr(exc, "status_code", None)
+                    # Type and status only: provider messages can contain prompts or credentials.
+                    failure = {"alias": chosen, "error_type": type(exc).__name__, "status_code": status}
+                    logger.warning("model_call_failed", extra=failure)
                     if content_error and isinstance(exc, content_error):
                         raise GuardrailBlocked("Model/gateway policy rejected the request") from None
                     retry_types = tuple(
@@ -162,8 +203,8 @@ class LiteLLMGateway:
                         )
                         if isinstance(getattr(self.sdk, name, None), type)
                     )
-                    status = getattr(exc, "status_code", None)
                     if status in (401, 403) or not isinstance(exc, retry_types):
+                        budget.trace.append({"event": "model_error", **failure})
                         raise IntegrationError(
                             "Model call failed; no availability fallback applied"
                         ) from None
@@ -202,7 +243,9 @@ class LiteLLMGateway:
         content = response.choices[0].message.content
         if not isinstance(content, str):
             raise IntegrationError("Model returned no structured content")
-        return CallResult(content, chosen)
+        return CallResult(
+            content, chosen, response.usage.model_dump() if getattr(response, "usage", None) else {}
+        )
 
     def embed(self, alias: str, texts: list[str], budget: Budget) -> list[list[float]]:
         response, _ = self._dispatch(alias, "embedding", budget, input=texts)
@@ -228,6 +271,9 @@ class Embedder:
         for start in range(0, len(texts), cfg.batch_size):
             batch = texts[start : start + cfg.batch_size]
             budget.remaining()
+            before, limit = budget.calls, budget.max_calls
+            if not budget.meter_embeddings:
+                budget.max_calls += 1 + (self.config.retry.attempts if self.config.retry.enabled else 0)
             if cfg.provider == "litellm":
                 vectors = self.gateway.embed(cfg.model, batch, budget)
             else:
@@ -242,6 +288,8 @@ class Embedder:
             ):
                 raise IntegrationError("Embedding count, dimension, or numeric values are invalid")
             result.extend(vectors)
+            if not budget.meter_embeddings:
+                budget.max_calls = limit + budget.calls - before
             budget.remaining()
         return result
 

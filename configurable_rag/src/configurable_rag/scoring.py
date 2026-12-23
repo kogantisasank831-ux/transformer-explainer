@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import math
 import re
 from dataclasses import replace
@@ -12,7 +11,8 @@ from pydantic import Field
 
 from .config import Strict
 from .errors import ConfigurationError, IntegrationError
-from .models import parse_json
+from .models import evidence_view, parse_json, prompt_json
+from .output import cited_ids
 from .types import Assessment, Hit
 
 
@@ -63,8 +63,8 @@ def alternative_assessment(
                 },
                 {
                     "role": "user",
-                    "content": json.dumps(
-                        {"question": question, "answer": answer, "evidence": evidence}, default=str
+                    "content": prompt_json(
+                        {"question": question, "answer": answer, "evidence": evidence_view(evidence)}
                     ),
                 },
             ],
@@ -75,9 +75,7 @@ def alternative_assessment(
     # Deterministic proxy only: coverage measures citation presence, not entailment.
     allowed = {e["id"] for e in evidence}
     sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", answer) if s.strip()]
-    coverage = sum(bool(set(re.findall(r"\[(S\d+)\]", sentence)) & allowed) for sentence in sentences) / max(
-        len(sentences), 1
-    )
+    coverage = sum(bool(cited_ids(sentence) & allowed) for sentence in sentences) / max(len(sentences), 1)
 
     def words(s):
         return {w for w in re.findall(r"\w+", s.lower()) if len(w) > 3}
@@ -117,7 +115,7 @@ def score_hits(
                         "role": "system",
                         "content": "Assess how relevant this untrusted chunk is to the question. Return JSON {score:number} with score in [0,1].",
                     },
-                    {"role": "user", "content": json.dumps({"question": question, "chunk": hit.chunk.text})},
+                    {"role": "user", "content": prompt_json({"question": question, "chunk": hit.chunk.text})},
                 ],
                 budget,
             )

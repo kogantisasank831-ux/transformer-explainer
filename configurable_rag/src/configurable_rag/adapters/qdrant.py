@@ -34,6 +34,8 @@ class QdrantStore:
         return from_payload(value)
 
     def initialize(self) -> None:
+        # Without IDF, words such as "how" and "the" outweigh the words that identify a document.
+        lexical = {"lexical": self.m.SparseVectorParams(modifier=self.m.Modifier.IDF)}
         if not self.client.collection_exists(self.name):
             vectors = (
                 {
@@ -47,18 +49,27 @@ class QdrantStore:
             self.client.create_collection(
                 self.name,
                 vectors_config=vectors,
-                sparse_vectors_config={"lexical": self.m.SparseVectorParams()},
+                sparse_vectors_config=lexical,
             )
-            for name, rule in self.config.metadata.fields.items():
-                kind = {
-                    "string": "keyword",
-                    "integer": "integer",
-                    "number": "float",
-                    "boolean": "bool",
-                    "date": "datetime",
-                }[rule.type]
-                # Dates also need exact matching; datetime indexes support range query parsing.
-                self.client.create_payload_index(self.name, f"metadata.{name}", kind)
+        else:
+            current = (self.client.get_collection(self.name).config.params.sparse_vectors or {}).get(
+                "lexical"
+            )
+            if current is not None and current.modifier != self.m.Modifier.IDF:
+                self.client.update_collection(self.name, sparse_vectors_config=lexical)
+        # Index creation is idempotent, so init also upgrades existing collections.
+        for name in ("document_id", "version", "parent_id"):
+            self.client.create_payload_index(self.name, name, "keyword")
+        for name, rule in self.config.metadata.fields.items():
+            kind = {
+                "string": "keyword",
+                "integer": "integer",
+                "number": "float",
+                "boolean": "bool",
+                "date": "datetime",
+            }[rule.type]
+            # Dates also need exact matching; datetime indexes support range query parsing.
+            self.client.create_payload_index(self.name, f"metadata.{name}", kind)
 
     def delete(self, document_id: str, scope: Any) -> None:
         terms: list[Any] = [

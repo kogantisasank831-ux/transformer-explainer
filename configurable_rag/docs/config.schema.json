@@ -1198,6 +1198,13 @@
           "title": "Request Deadline Seconds",
           "type": "number"
         },
+        "ingestion_deadline_seconds": {
+          "default": 900,
+          "exclusiveMinimum": 0,
+          "maximum": 86400,
+          "title": "Ingestion Deadline Seconds",
+          "type": "number"
+        },
         "model_timeout_seconds": {
           "default": 20,
           "exclusiveMinimum": 0,
@@ -1354,11 +1361,18 @@
           "title": "Api Key Env"
         },
         "temperature": {
+          "anyOf": [
+            {
+              "maximum": 2,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": 0,
-          "maximum": 2,
-          "minimum": 0,
-          "title": "Temperature",
-          "type": "number"
+          "title": "Temperature"
         },
         "max_tokens": {
           "default": 1024,

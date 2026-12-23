@@ -110,6 +110,13 @@ def test_search_backend(backend: str, tmp_path: Path) -> None:
             )
         hits = rag.retrieve("leave", scope={"tenant": "A"})
         assert len(hits) == 1 and "25 days" in hits[0].chunk.text and "20 days" not in hits[0].chunk.text
+        # A natural question matches chunks that contain only some of its words.
+        keyword = cfg.model_dump()
+        keyword["retrieval"]["strategy"] = "keyword"
+        question = Rag(Config.model_validate(keyword), tmp_path, store=store, gateway=DeterministicVectors())
+        hits = question.retrieve("How many days of annual leave do we get?", scope={"tenant": "A"})
+        assert hits and "25 days" in hits[0].chunk.text
+        rag.initialize()  # repeated init is safe
         rag.delete("policy", scope={"tenant": "A"})
         assert not rag.retrieve("leave", scope={"tenant": "A"})
         assert "99 days" in rag.retrieve("leave", scope={"tenant": "B"})[0].chunk.text
@@ -164,6 +171,10 @@ def test_live_sql(dialect: str, tmp_path: Path) -> None:
             "SELECT pg_sleep(2)"
             if family == "postgresql"
             else f"SELECT SLEEP(2) AS elapsed FROM {name} LIMIT 1"
+            if dialect == "mariadb"
+            # MySQL's SLEEP returns 1 when interrupted instead of failing, so use real work.
+            else "SELECT COUNT(*) AS n FROM information_schema.collations a, information_schema.collations b, "
+            "information_schema.collations c, information_schema.collations d"
         )
         config = Config.model_validate(
             {

@@ -1,12 +1,20 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 from .adapters.common import optional
 from .errors import ConfigurationError, IntegrationError
 from .models import parse_json
+
+CITATION = re.compile(r"\[\s*S\d+(?:\s*[,;]\s*S\d+)*\s*\]")
+
+
+def cited_ids(text: str) -> set[str]:
+    """Source IDs in [S1], [S1][S2] or [S1, S2] form."""
+    return {identity for group in CITATION.findall(text) for identity in re.findall(r"S\d+", group)}
 
 
 def load_schema(path: Path) -> dict[str, Any]:

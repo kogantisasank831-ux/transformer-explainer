@@ -244,9 +244,10 @@ They use no paid LLM API. The live SQL fixture uses SQLite. See the validation r
 
 ## Operational boundaries
 
+- See [CHANGELOG.md](CHANGELOG.md) for 0.4.1 fixes and the upgrade step.
 - This is a functional 0.4 package, not a claim of production certification or universal connector compatibility.
 - PostgreSQL vector search is exact initially; its lexical path uses PostgreSQL full-text ranking. Elasticsearch uses BM25.
-  Qdrant uses deterministic hashed sparse lexical weights, **not BM25**. Scores are not comparable across engines;
+  Qdrant uses deterministic hashed sparse lexical weights with inverse document frequency, **not BM25**. Scores are not comparable across engines;
   hybrid fusion combines ranks rather than adding raw scores. The Qdrant sparse hash can theoretically collide.
 - All branches enforce scope before search results leave the adapter, with a second check in the pipeline.
   Document scope-derived IDs prevent cross-tenant replacement. Live SQL templates must explicitly apply the trusted

@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import math
 import os
-import re
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -17,6 +16,7 @@ from .batch import read_jsonl
 from .config import Strict
 from .errors import ConfigurationError, FeatureDisabled, IntegrationError
 from .models import Budget
+from .output import CITATION
 
 if TYPE_CHECKING:
     from .pipeline import Rag
@@ -30,7 +30,7 @@ class EvaluationCase(Strict):
 
 
 def normalize(text: str) -> str:
-    return " ".join(re.sub(r"\[S\d+\]", "", text).casefold().split())
+    return " ".join(CITATION.sub("", text).casefold().split())
 
 
 def ragas_scores(

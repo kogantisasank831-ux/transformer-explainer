@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import time
 from datetime import datetime, timezone
@@ -13,6 +14,8 @@ from .config import Config
 from .errors import AccessDenied, ConfigurationError, IntegrationError
 from .filters import typed
 from .models import Budget
+
+logger = logging.getLogger(__name__)
 
 
 def validate_query(sql: str) -> None:
@@ -33,7 +36,8 @@ class LiveTools:
         for name, tool in config.live_data.tools.items():
             sql = (base / tool.query_file).read_text(encoding="utf-8")
             validate_query(sql)
-            binds = set(re.findall(r"(?<!:):([a-zA-Z_][a-zA-Z0-9_]*)", sql))
+            # Same rule as SQLAlchemy text(): a literal colon is written as \: in the template.
+            binds = set(re.findall(r"(?<![:\w\\]):(\w+)(?!:)", sql))
             if binds != set(tool.parameters):
                 raise ConfigurationError(f"SQL bind parameters differ from declared parameters: {name}")
             self.templates[name] = sql
@@ -110,8 +114,9 @@ class LiveTools:
                     finally:
                         if cfg.dialect == "sqlite":
                             con.connection.driver_connection.set_progress_handler(None, 0)
-        except Exception:
-            budget.trace.append({"event": "tool_error", "name": name})
+        except Exception as exc:
+            logger.warning("tool_failed", extra={"tool": name, "error_type": type(exc).__name__})
+            budget.trace.append({"event": "tool_error", "name": name, "error_type": type(exc).__name__})
             raise IntegrationError(f"Live query failed for tool {name}; current data unavailable") from None
         budget.remaining()
         budget.trace.append(

@@ -134,6 +134,30 @@ def recursive_split(text: str, size: int, overlap: int) -> list[str]:
     return result
 
 
+HEADING = re.compile(r"#{1,6}\s+")
+FENCE = re.compile(r" {0,3}(```|~~~)")
+
+
+def split_sections(text: str) -> list[str]:
+    """Split at Markdown headings, ignoring # comments inside closed code fences."""
+    lines = text.splitlines(keepends=True)
+    fences = [(i, match[1]) for i, line in enumerate(lines) if (match := FENCE.match(line))]
+    code: set[int] = set()
+    opened: tuple[int, str] | None = None
+    for index, marker in fences:
+        if opened is None:
+            opened = (index, marker)
+        elif marker == opened[1]:
+            code.update(range(opened[0], index + 1))
+            opened = None
+    sections = [""]
+    for index, line in enumerate(lines):
+        if index not in code and HEADING.match(line):
+            sections.append("")
+        sections[-1] += line
+    return sections
+
+
 def chunk_parts(
     parts: list[TextPart], cfg: Chunking, embedder: Any = None, budget: Any = None
 ) -> list[TextPart]:
@@ -147,15 +171,16 @@ def chunk_parts(
             ids = tokenizer.encode(part.text, add_special_tokens=False)
             pieces = [
                 tokenizer.decode(ids[start : start + cfg.size], skip_special_tokens=True)
-                for start in range(0, len(ids), cfg.size - cfg.overlap)
+                # Stop once a window reaches the end; another would only repeat the overlap.
+                for start in range(0, max(1, len(ids) - cfg.overlap), cfg.size - cfg.overlap)
             ]
             result.extend(TextPart(t, part.page, part.section, part.method) for t in pieces if t.strip())
         elif cfg.strategy == "structure":
             heading: str | None = part.section
-            for section_index, section in enumerate(re.split(r"(?m)(?=^#{1,6}\s+)", part.text)):
+            for section_index, section in enumerate(split_sections(part.text)):
                 if not section.strip():
                     continue
-                if section.startswith("#"):
+                if HEADING.match(section):
                     heading = section.splitlines()[0].lstrip("# ")
                 result.extend(
                     TextPart(t, part.page, heading, part.method, f"{part_index}:{section_index}")

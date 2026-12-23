@@ -13,7 +13,7 @@ from pydantic import Field
 from .config import Filter, Strict
 from .errors import AccessDenied, ConfigurationError, IntegrationError
 from .filters import typed
-from .models import Budget, parse_json
+from .models import Budget, evidence_view, parse_json, prompt_json
 from .types import Hit
 
 if TYPE_CHECKING:
@@ -133,7 +133,7 @@ def plan_question(rag: Rag, question: str, budget: Budget, explicit_tools: bool)
                 "Return JSON only: {requirements:[string],queries:[string],tools:[{name:string,parameters:object}],"
                 "clarification_question:string|null}.",
             },
-            {"role": "user", "content": json.dumps(request)},
+            {"role": "user", "content": prompt_json(request)},
         ],
         budget,
     )
@@ -184,14 +184,13 @@ def review_evidence(
             },
             {
                 "role": "user",
-                "content": json.dumps(
+                "content": prompt_json(
                     {
                         "question": question,
                         "requirements": labelled,
-                        "evidence": evidence,
+                        "evidence": evidence_view(evidence),
                         "max_followup_queries": max_queries,
-                    },
-                    default=str,
+                    }
                 ),
             },
         ],
@@ -297,7 +296,7 @@ def collect_evidence(
         seen_tools.add(key)
         budget.remaining()
         result = rag.live.execute(call.name, call.parameters, scope, budget)
-        rag._semantic_check(json.dumps(result, default=str), "tool", budget)
+        rag._semantic_check(prompt_json(result), "tool", budget)
         live_results.append(result)
         budget.trace.append({"event": "planned_tool", "name": call.name})
 

@@ -77,14 +77,21 @@ class PostgresStore:
         self.replace(document_id, [], scope)
 
     def search(self, query: str, vector: list[float], filters: Any, strategy: str, limit: int) -> list[Hit]:
+        from sqlalchemy.dialects import postgresql
+
         sa, t = self.sa, self.table
         policy = sql_filter(filters, t.c.metadata, self.config.metadata)
         lists: list[list[Hit]] = []
         with self.engine.connect() as con:
             if strategy in ("keyword", "hybrid"):
                 document = sa.func.to_tsvector(sa.literal_column("'simple'"), t.c.text)
-                tsquery = sa.func.plainto_tsquery(sa.literal_column("'simple'"), query)
-                score = sa.func.ts_rank_cd(document, tsquery).label("score")
+                # plainto_tsquery ANDs every word, so a question only matched chunks repeating all of it.
+                # Match any word; ts_rank then favours chunks containing more of the distinct words.
+                every_word = sa.func.plainto_tsquery(sa.literal_column("'simple'"), query)
+                tsquery = sa.cast(
+                    sa.func.replace(sa.cast(every_word, sa.Text), " & ", " | "), postgresql.TSQUERY
+                )
+                score = sa.func.ts_rank(document, tsquery, 1).label("score")
                 stmt = (
                     sa.select(t.c.payload, score)
                     .where(policy, document.op("@@")(tsquery))

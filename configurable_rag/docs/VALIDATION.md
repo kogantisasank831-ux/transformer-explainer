@@ -147,3 +147,12 @@ no-model profile successfully initializes, ingests the sample policy and retriev
 Runtime source matches the previously delivered 0.4.0 package. The scenario README and workflow/code
 guide record implementation boundaries and external validation requirements, with the requirement
 matrix in IMPLEMENTATION_AUDIT.md.
+
+## Release 0.4.1, 23 December 2026
+
+197 local tests pass. The database integration tests ran for the first time against real servers, and all pass:
+PostgreSQL 17 with pgvector (search and live SQL), Qdrant 1.19.0, Elasticsearch 8.19.3, MySQL 8.4 and MariaDB 11.4.
+Scenarios 03, 04 and 05 were run from the command line on those databases, with a stand-in HTTP model server for
+embeddings and answers. A wheel installed with only the core dependencies ran the README quickstart. This replaces
+the "not executed" entries above for those databases. The 10 model, PDF, proxy and evaluation-data cases are still
+not executed.

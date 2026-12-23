@@ -21,7 +21,9 @@ def typed(value: Any, kind: str) -> Any:
         raise ConfigurationError(f"Expected metadata/parameter type {kind}")
     if kind == "date":
         try:
-            date.fromisoformat(value)
+            # fromisoformat also accepts 20260928 and week dates, which do not compare as text.
+            if date.fromisoformat(value).isoformat() != value:
+                raise ValueError("Not YYYY-MM-DD")
         except ValueError as exc:
             raise ConfigurationError("Dates must be ISO YYYY-MM-DD") from exc
     if kind == "number":

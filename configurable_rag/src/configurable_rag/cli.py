@@ -20,7 +20,17 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "event": record.getMessage(),
         }
-        for key in ("document_id", "chunk_count", "model_calls", "model_alias"):
+        for key in (
+            "document_id",
+            "chunk_count",
+            "model_calls",
+            "model_alias",
+            "alias",
+            "tool",
+            "operation",
+            "error_type",
+            "status_code",
+        ):
             if hasattr(record, key):
                 value[key] = getattr(record, key)
         return json.dumps(value)
