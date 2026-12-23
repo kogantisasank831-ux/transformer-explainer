@@ -1,0 +1,50 @@
+# Example profile. Set only the environment variables for the features you keep.
+# Requires [llm,pdf,structured]; uses SQLite keyword retrieval to keep the example simple.
+models:
+  primary:
+    deployments:
+      - {name: region_a, model_env: PRIMARY_MODEL, api_base_env: PRIMARY_URL, api_key_env: PRIMARY_API_KEY, weight: 3.0}
+      - {name: region_b, model_env: BACKUP_MODEL, api_base_env: BACKUP_URL, api_key_env: BACKUP_API_KEY, weight: 1.0}
+  backup: {model_env: BACKUP_MODEL, api_base_env: BACKUP_URL, api_key_env: BACKUP_API_KEY}
+  advanced: {model_env: ADVANCED_MODEL, api_base_env: ADVANCED_URL, api_key_env: ADVANCED_API_KEY}
+  judge: {model_env: JUDGE_MODEL, api_base_env: JUDGE_URL, api_key_env: JUDGE_API_KEY}
+  vision: {model_env: VISION_MODEL, api_base_env: VISION_URL, api_key_env: VISION_API_KEY}
+routing: {enabled: true, strategy: simple-shuffle, cooldown_seconds: 30}
+storage: {enabled: true, backend: sqlite, path: data/advanced.sqlite3}
+ingestion:
+  enabled: true
+  file_types: [md, txt, pdf]
+  vision_model: vision
+  extraction_prompt_file: prompts/extract.txt
+  page_routing: {enabled: true, stages: [native, remote], min_chars: 40}
+  chunking: {strategy: structure, size: 800, overlap: 80}
+retrieval: {enabled: true, strategy: keyword, candidate_count: 10, top_k: 3}
+retrieval_scoring:
+  enabled: true
+  method: llm_relevance
+  model: judge
+  threshold: 0.6
+parent_expansion: {enabled: true, mode: section, max_chunks: 20}
+generation: {enabled: true, model: primary}
+confidence:
+  enabled: true
+  method: llm_rubric
+  evaluator_model: judge
+  aggregation: all
+  min_support_score: 0.85
+  min_completeness_score: 0.8
+escalation: {enabled: true, model: advanced, max_attempts: 1}
+fallback: {enabled: true, models: {primary: [backup]}}
+retry: {enabled: true, attempts: 1}
+guardrails:
+  enabled: true
+  injection_detection: {enabled: true, provider: llm, model: judge}
+  content_safety:
+    enabled: true
+    provider: llm
+    model: judge
+    policies: [credential disclosure]
+structured_output: {enabled: true, schema_file: schemas/answer.json}
+bulk_ingestion: {enabled: true}
+evaluation: {enabled: true, engine: builtin, metrics: [context_precision, context_recall]}
+limits: {max_total_model_calls: 50, request_deadline_seconds: 240, model_timeout_seconds: 30}

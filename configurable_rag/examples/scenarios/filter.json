@@ -1,0 +1,1 @@
+{"op":"and","conditions":[{"field":"department","op":"eq","value":"HR"},{"field":"year","op":"gte","value":2025}]}

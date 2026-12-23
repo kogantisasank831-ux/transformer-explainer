@@ -1,0 +1,47 @@
+# Optional decision workflow. Uses only the existing LiteLLM integration.
+# Set PRIMARY_MODEL/URL/KEY and JUDGE_MODEL/URL/KEY from models.yaml.
+models_file: models.yaml
+storage:
+  enabled: true
+  backend: sqlite
+  path: data/intelligent.sqlite3
+ingestion:
+  enabled: true
+  file_types: [txt, md]
+  chunking: {strategy: structure, size: 1000, overlap: 100}
+retrieval:
+  enabled: true
+  strategy: keyword
+  top_k: 3
+  candidate_count: 10
+metadata:
+  fields:
+    tenant_id: {type: string, required: true}
+    department: {type: string}
+  scope_fields: [tenant_id]
+generation:
+  enabled: true
+  model: primary
+  require_citations: true
+planning:
+  enabled: true
+  model: primary
+  max_requirements: 6
+  max_queries: 3
+  timezone: Asia/Kolkata
+evidence_check:
+  enabled: true
+  model: judge
+followup_retrieval:
+  enabled: true
+  max_rounds: 2
+  max_queries_per_round: 2
+confidence:
+  enabled: true
+  evaluator_model: judge
+limits:
+  max_total_model_calls: 12
+  request_deadline_seconds: 120
+  model_timeout_seconds: 30
+# For live data, add approved live_data sources/tools. Leave live_data.auto_route false:
+# planning now selects those tools. Follow-up rounds only perform document searches.

@@ -1,0 +1,26 @@
+# Only aliases actually used by enabled features require their environment values.
+# Examples: PRIMARY_MODEL=openai/my-vllm-model; PRIMARY_URL=http://localhost:8200/v1
+primary:
+  model_env: PRIMARY_MODEL
+  api_base_env: PRIMARY_URL
+  api_key_env: PRIMARY_KEY
+  max_tokens: 1024
+backup:
+  model_env: BACKUP_MODEL
+  api_base_env: BACKUP_URL
+  api_key_env: BACKUP_KEY
+  max_tokens: 1024
+advanced:
+  model_env: ADVANCED_MODEL
+  api_base_env: ADVANCED_URL
+  api_key_env: ADVANCED_KEY
+  max_tokens: 1536
+judge:
+  model_env: JUDGE_MODEL
+  api_base_env: JUDGE_URL
+  api_key_env: JUDGE_KEY
+  max_tokens: 2048
+embedding:
+  model_env: EMBEDDING_MODEL
+  api_base_env: EMBEDDING_URL
+  api_key_env: EMBEDDING_KEY

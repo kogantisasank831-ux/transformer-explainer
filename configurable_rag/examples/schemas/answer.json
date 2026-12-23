@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "answer": {"type": "string", "description": "Answer with inline [S1] style citations."},
+    "limitations": {"type": "array", "items": {"type": "string"}}
+  },
+  "required": ["answer", "limitations"],
+  "additionalProperties": false
+}

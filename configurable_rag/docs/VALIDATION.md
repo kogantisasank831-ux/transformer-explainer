@@ -1,0 +1,149 @@
+# Validation report
+
+Updated on 2026-09-29 using Python 3.12.14, Linux.
+
+## Executed
+
+**177 tests passed; 16 live-integration cases skipped because their endpoint/model settings were absent.**
+Ruff checks and formatting passed. Skipped tests are not counted as passed.
+
+- No optional integration imports on package import; all absent features stay off.
+- Strict/duplicate-key YAML parsing, dependency validation, invalid settings and disabled operations.
+- Real SQLite ingestion, persistence, BM25 retrieval, metadata filters, tenant separation, replacement/deletion.
+- Failed extraction preserves the previous document; re-ingestion does not duplicate chunks.
+- Real Qdrant embedded-client keyword/vector/hybrid retrieval, date filters, scope and update/delete.
+- Elasticsearch filter construction and PostgreSQL bound-parameter filter compilation.
+- Real LiteLLM Router/OpenAI-compatible HTTP dispatch against a local test server: 429 fallback, exact retry count,
+  no hidden retries when disabled, 401 rejection without fallback, shared attempt budget.
+- Scripted-model tests for grounded answers, citation checks, evaluator parsing, low support/completeness escalation,
+  re-evaluation, missing evidence, guardrail block, retrieval recovery and budget exhaustion.
+- Live SQL templates executed against SQLite with read-only access, scope binding and row-limit/truncation checks.
+- FastAPI authentication, disabled-route absence, trusted scope and request-schema validation.
+- Semantic chunk grouping with deterministic embeddings and embedding-model index separation.
+- All four configured LiteLLM routing strategies dispatch through real Router against a local HTTP server.
+- Provider JSON-schema response format is transmitted; local schema checks reject invalid output and trigger configured escalation.
+- Native PDF text extraction and PDFium PNG rendering executed on a two-page generated PDF; only the unreadable page
+  was routed to a scripted remote vision response, with the custom extraction prompt and original page numbers preserved.
+- Retrieval raw/linear/sigmoid/LLM/custom scoring, weighted/custom/rubric/citation answer scoring, nonfinite rejection.
+- Semantic injection/content checks across stages, segmentation, output blocking and pre-scoring injection rejection;
+  local classifier token-window behavior tested with a deterministic fake, not downloaded model weights.
+- Parent expansion with actual SQLite/Qdrant clients, ordering, bounds, scope rejection and repeated-heading separation.
+- JSONL manifests, metadata prevalidation, continue-on-error reports and disabled operations.
+- Snapshot and incremental ingestion from a real SQLite source: scoped deletion, tied-watermark replay, tombstones,
+  checkpoint retention after failure and rejection of truncated results before writes.
+- Built-in dataset scoring and actual Ragas 0.4.3 metric code driven by a scripted gateway.
+- Every supplied runnable YAML profile validates without network access.
+- Python wheel and source distribution built; packaged CLI smoke-tested with the local example.
+
+Tests intentionally use synthetic documents and local model responses. They do not establish real-model answer quality,
+retrieval recall on a business corpus, safety-classifier effectiveness, concurrency capacity or deployment throughput.
+
+## Not executed here
+
+| Integration | Validation still required |
+|---|---|
+| Elasticsearch | Start an Elasticsearch 8.x server, initialize mapping, ingest and query real data |
+| PostgreSQL/pgvector | Install `vector` extension, exercise actual transactions and vector/full-text queries |
+| MySQL/MariaDB | Exercise read-only grants, server-specific timeout settings and live queries |
+| Qdrant server | Validate server payload indexes and deployment performance; embedded client was tested |
+| Docling native/OCR/VLM | API inspected from pinned 2.130.0 distribution; model weights/conversion not executed |
+| Local embedding/reranking/tokenizer models | Download approved models and validate outputs/dimensions/performance |
+| Remote vision / semantic classifiers | Verify real transcription and blocking quality with your chosen endpoints/models |
+| LiteLLM real providers | Set real endpoints/keys, verify model capabilities, rate limits and data policies |
+| LiteLLM Proxy guardrails | Deploy the gateway and required guardrail integrations; verify actual blocking |
+| Container runtime | Build/run Containerfile on your Podman/Docker host |
+
+The test run reported non-failing warnings for embedded Qdrant payload indexes and Ragas legacy metric APIs.
+Ragas is pinned to 0.4.3 with a tested LangChain compatibility set; its future API migration is not implied by this release.
+No warning was treated as proof of server functionality. Redis-backed distributed routing was not exercised.
+
+## Suggested deployment acceptance checks
+
+1. Run the local quickstart and tests first.
+2. Use a separate test namespace for your chosen external database.
+3. Verify two tenant scopes cannot retrieve or replace each other's documents.
+4. Test a tiny known document and known SQL result against your real model endpoints.
+5. Simulate primary endpoint failure; check attempt counts in the returned trace.
+6. Use labelled questions with expected evidence to tune thresholds; verify unknown questions abstain.
+7. Measure latency, memory and concurrency on your own data before selecting production limits.
+
+The full executed Python dependency snapshot is `constraints-tested.txt`. It is not a compatibility guarantee
+for unexecuted ML extras. Docling is pinned separately; local model stacks need their own hardware-tested lockfile.
+
+## Release checks
+
+The combined tested extras resolved successfully with pip. Wheel and source distribution contain the new modules;
+the installed-wheel CLI runs the batch ingestion/evaluation quickstart. The shipped examples and schema are current.
+Ragas adds optional LangChain dependencies; the default builtin evaluator does not import or require them.
+
+## Integration-test follow-up (2026-09-28)
+
+The 91-test local suite was rerun successfully. A separate opt-in suite now contains 14 cases for real
+Elasticsearch, Qdrant, pgvector, PostgreSQL/MySQL/MariaDB live SQL, hosted generation, remote embeddings,
+LiteLLM Proxy rejection, four PDF extraction modes, and local embedding/reranking/tokenizer models.
+All 14 were skipped in this environment because their explicit service/model settings were absent.
+The strict integration runner fails if a selected target is unconfigured; it cannot turn missing settings into a pass.
+
+Execution blockers observed here:
+
+- No Docker/Podman executable, GPU, database endpoint settings, or model API credentials were available.
+- Direct access attempts to Elastic artifacts, GitHub releases and Hugging Face timed out.
+- A standalone PostgreSQL distribution downloaded through pip, but the environment cannot switch from its root
+  process to the non-root user PostgreSQL requires. No PostgreSQL instance was started and no system users were created.
+
+The service Compose file and new live-integration test bodies remain unexecuted against live services.
+Do not treat their presence as completed deployment validation. Follow `integration/README.md` to execute them on
+an appropriately configured server. These tests create only uniquely named disposable fixtures, then remove them.
+Container builds, Redis-distributed routing, load tests and representative model-quality evaluation remain pending.
+
+The short feature inventory is `docs/FEATURE_LIST.md`.
+
+## Intelligent retrieval release (0.3.0)
+
+The complete suite now passes 134 tests (91 existing + 43 decision-workflow tests), with the same 14
+unconfigured live-integration cases skipped. No additional external service was claimed as verified.
+
+New tests cover structured question planning, pre-search clarification, exact requirement/source validation,
+missing-evidence recovery, unchanged tenant/user filters in follow-up searches, conflict abstention,
+planner omissions, repeated-query suppression, round limits, shared model-call budgets, output guardrails,
+prevalidation of every SQL argument before execution, real SQLite live queries, explicit tool-call precedence,
+independent disabled features, FastAPI behavior, and existing answer-confidence escalation after evidence passes.
+
+The intelligent example validates without contacting models. Schema, wheel and source distribution are updated.
+An installed-wheel scripted-model smoke check verifies the new workflow is packaged and callable. Real planner and
+checker quality needs evaluation against representative questions with your chosen hosted models. This release
+adds no conversation memory, source-priority engine, arbitrary calculations, or autonomous follow-up SQL execution.
+
+
+## Context and operations release (0.4.0)
+
+Adds 43 local tests covering exact-passage and complete-row compression, invalid model output, shared
+model budgets, request-local compression reuse, original evidence retention, checker integration,
+persistent sessions, user isolation, scope validation, TTL expiry, busy/stale session leases, rolling
+summary failures/rollback, history limits, worker reuse/parallelism/cancellation/shutdown, authenticated
+API routes, persisted usage metrics, feedback scoping/retention/review/export, freshness selection,
+serialized evidence bounds and evaluation gates. No new dependency was added.
+
+Two additional optional integration cases cover hosted-model compression/multi-turn summaries and an
+operator-provided reviewed dataset against a real model/corpus. These are prepared, not executed here.
+The original 14 service/model integration cases also remain unexecuted without configuration.
+No production-scale load test or live summarisation-quality claim is made.
+
+The historical 0.3 limitations above describe that release; 0.4 adds session memory and candidate-level
+source-priority rules as described in CONTEXT_AND_OPERATIONS.md.
+
+Installed-package smoke: built the 0.4.0 wheel/sdist, installed the wheel into an isolated target, and
+confirmed imports came from that wheel. A scripted gateway exercised retrieved-text compression, two
+persistent conversation turns, a rolling summary, six shared model calls, stored usage/count metrics,
+and reviewed feedback export. This checks packaging and local orchestration, not live-model quality.
+
+
+## Documentation and requirements review 29 September 2026
+
+The full suite was rerun unchanged: 177 passed, 16 skipped, 7 non-failing warnings.
+Added 15 complete scenario profiles and companion scope/filter/parameter/metadata/evaluation files.
+All profiles validate through the actual loader, their referenced SQL/schema files exist, and the
+no-model profile successfully initializes, ingests the sample policy and retrieves annual-leave text.
+Runtime source matches the previously delivered 0.4.0 package. The scenario README and workflow/code
+guide record implementation boundaries and external validation requirements, with the requirement
+matrix in IMPLEMENTATION_AUDIT.md.

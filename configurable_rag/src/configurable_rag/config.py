@@ -1,0 +1,812 @@
+"""Strict configuration: absent or disabled optional sections never execute."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Annotated, Any, Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .errors import ConfigurationError
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+
+class Feature(Strict):
+    enabled: bool = False
+
+
+class Deployment(Strict):
+    name: str
+    model: str | None = None
+    model_env: str | None = None
+    api_base_env: str | None = None
+    api_key_env: str | None = None
+    weight: float = Field(1.0, gt=0)
+    rpm: int | None = Field(None, ge=1)
+    tpm: int | None = Field(None, ge=1)
+
+    @model_validator(mode="after")
+    def check(self) -> Deployment:
+        if bool(self.model) == bool(self.model_env):
+            raise ValueError("Deployment requires exactly one of model or model_env")
+        return self
+
+
+class Routing(Feature):
+    strategy: Literal["simple-shuffle", "least-busy", "latency-based-routing", "usage-based-routing"] = (
+        "simple-shuffle"
+    )
+    cooldown_seconds: float = Field(30, ge=0)
+    allowed_failures: int = Field(1, ge=0)
+    redis_url_env: str | None = None
+
+
+class Model(Strict):
+    model: str | None = None
+    model_env: str | None = None
+    api_base_env: str | None = None
+    api_key_env: str | None = None
+    temperature: float = Field(0, ge=0, le=2)
+    max_tokens: int = Field(1024, ge=1, le=32768)
+    deployments: list[Deployment] = Field(default_factory=list)
+    guardrails: list[str] = Field(default_factory=list)  # gateway mode only
+
+    @model_validator(mode="after")
+    def check(self) -> Model:
+        if self.deployments:
+            if self.model or self.model_env or self.api_base_env or self.api_key_env:
+                raise ValueError("Use deployments or a single model endpoint, not both")
+            if len({d.name for d in self.deployments}) != len(self.deployments):
+                raise ValueError("Deployment names must be unique")
+        elif bool(self.model) == bool(self.model_env):
+            raise ValueError("Specify exactly one of model or model_env")
+        return self
+
+
+class Embeddings(Feature):
+    provider: Literal["litellm", "sentence_transformers"] = "litellm"
+    model: str | None = None
+    dimensions: int = Field(384, ge=1, le=65536)
+    batch_size: int = Field(32, ge=1, le=256)
+    revision: str = "default"  # increment when model behind an endpoint changes
+
+
+class Chunking(Strict):
+    strategy: Literal["recursive", "token", "structure", "semantic"] = "recursive"
+    size: int = Field(1200, ge=16, le=100000)
+    overlap: int = Field(120, ge=0)
+    tokenizer: str | None = None
+    semantic_threshold: float = Field(0.65, ge=-1, le=1)
+
+    @model_validator(mode="after")
+    def check(self) -> Chunking:
+        if self.overlap >= self.size:
+            raise ValueError("chunk overlap must be less than size")
+        if self.strategy == "semantic" and self.overlap != 0:
+            raise ValueError("semantic chunking requires overlap: 0")
+        if self.strategy == "token" and not self.tokenizer:
+            raise ValueError("token chunking requires tokenizer")
+        return self
+
+
+class PageRouting(Feature):
+    stages: list[Literal["native", "ocr", "vlm", "remote"]] = ["native", "ocr"]
+    min_chars: int = Field(40, ge=1)
+    min_alphanumeric_ratio: float = Field(0.35, ge=0, le=1)
+    max_replacement_ratio: float = Field(0.02, ge=0, le=1)
+    on_low_quality: Literal["error", "keep"] = "error"
+
+    @model_validator(mode="after")
+    def check(self) -> PageRouting:
+        if not self.stages or len(set(self.stages)) != len(self.stages):
+            raise ValueError("PDF stages must be nonempty and unique")
+        return self
+
+
+class Ingestion(Feature):
+    file_types: list[Literal["txt", "md", "pdf", "docx", "pptx", "html", "csv", "xlsx", "png", "jpg"]] = [
+        "txt",
+        "md",
+    ]
+    extractor: Literal["auto", "text", "docling"] = "auto"
+    pdf_mode: Literal["native", "ocr", "vlm", "remote"] = "native"
+    pdf_fallback: Literal["ocr", "vlm", "remote"] | None = None
+    page_routing: PageRouting = Field(default_factory=PageRouting)
+    vision_model: str | None = None
+    extraction_prompt_file: str | None = None
+    render_scale: float = Field(1.5, ge=0.5, le=3)
+    max_image_pixels: int = Field(16000000, ge=10000)
+    min_extracted_chars: int = Field(40, ge=1)
+    max_pages: int = Field(200, ge=1, le=10000)
+    vlm_model: Literal["smoldocling", "granite_docling"] = "granite_docling"
+    max_file_bytes: int = Field(20 * 1024 * 1024, ge=1, le=1024 * 1024 * 1024)
+    chunking: Chunking = Field(default_factory=Chunking)
+
+
+class FieldRule(Strict):
+    type: Literal["string", "integer", "number", "boolean", "date"]
+    required: bool = False
+    operators: list[Literal["eq", "in", "gt", "gte", "lt", "lte"]] = ["eq", "in"]
+
+
+class Condition(Strict):
+    field: str
+    op: Literal["eq", "in", "gt", "gte", "lt", "lte"] = "eq"
+    value: Any
+
+
+class Group(Strict):
+    op: Literal["and", "or"]
+    conditions: list[Condition | Group] = Field(min_length=1, max_length=100)
+
+
+Filter = Condition | Group
+
+
+class Metadata(Strict):
+    fields: dict[str, FieldRule] = Field(default_factory=dict)
+    mandatory_filter: Filter | None = None
+    # These values MUST be supplied by the trusted caller, never by the LLM.
+    scope_fields: list[str] = Field(default_factory=list)
+
+
+class Storage(Feature):
+    backend: Literal["sqlite", "qdrant", "pgvector", "elasticsearch"] = "sqlite"
+    connection_env: str | None = None
+    api_key_env: str | None = None
+    path: str = "data/rag.sqlite3"
+    namespace: str = "rag_chunks"
+    timeout_seconds: float = Field(10, gt=0, le=120)
+
+    @model_validator(mode="after")
+    def check(self) -> Storage:
+        if not re.fullmatch(r"[a-z][a-z0-9_]{0,39}", self.namespace):
+            raise ValueError("namespace must be a lowercase SQL-safe identifier, at most 40 characters")
+        if self.enabled and self.backend != "sqlite" and not self.connection_env:
+            raise ValueError("external storage requires connection_env")
+        return self
+
+
+class Recovery(Feature):
+    model: str | None = None
+    max_attempts: Annotated[int, Field(ge=1, le=2)] = 1
+    min_hits: Annotated[int, Field(ge=1, le=20)] = 1
+
+
+class Retrieval(Feature):
+    strategy: Literal["vector", "keyword", "hybrid"] = "keyword"
+    candidate_count: int = Field(20, ge=1, le=1000)
+    top_k: int = Field(5, ge=1, le=100)
+    min_score: float | None = None
+    min_rerank_score: float | None = None
+    recovery: Recovery = Field(default_factory=Recovery)
+
+    @model_validator(mode="after")
+    def check(self) -> Retrieval:
+        if self.top_k > self.candidate_count:
+            raise ValueError("top_k cannot exceed candidate_count")
+        if self.recovery.enabled and not self.enabled:
+            raise ValueError("retrieval recovery requires retrieval")
+        return self
+
+
+class RetrievalScoring(Feature):
+    method: Literal["raw", "linear", "sigmoid", "llm_relevance", "custom"] = "raw"
+    source: Literal["retrieval", "reranker"] = "retrieval"
+    minimum: float = 0.0
+    maximum: float = 1.0
+    slope: float = Field(1, gt=0)
+    midpoint: float = 0.0
+    model: str | None = None
+    custom_name: str | None = None
+    threshold: float | None = None
+
+
+class ParentExpansion(Feature):
+    mode: Literal["section", "document"] = "section"
+    max_chunks: int = Field(20, ge=1, le=1000)
+    max_chars: int = Field(12000, ge=100, le=1000000)
+
+
+class StructuredOutput(Feature):
+    schema_file: str | None = None
+    provider_enforcement: bool = False
+
+
+class BulkIngestion(Feature):
+    max_records: int = Field(1000, ge=1, le=100000)
+    max_manifest_bytes: int = Field(10485760, ge=1)
+    continue_on_error: bool = False
+
+
+class DBSyncJob(Strict):
+    tool: str
+    id_column: str
+    text_columns: list[str] = Field(min_length=1)
+    metadata_columns: dict[str, str] = Field(default_factory=dict)
+    static_metadata: dict[str, Any] = Field(default_factory=dict)
+    mode: Literal["snapshot", "incremental"] = "snapshot"
+    delete_missing: bool = False
+    watermark_column: str | None = None
+    watermark_parameter: str | None = None
+    initial_watermark: Any = None
+    deleted_column: str | None = None
+
+
+class DBIngestion(Feature):
+    state_path: str = "data/sync_state.sqlite3"
+    jobs: dict[str, DBSyncJob] = Field(default_factory=dict)
+
+
+class EvaluationConfig(Feature):
+    engine: Literal["builtin", "ragas"] = "builtin"
+    metrics: list[Literal["context_precision", "context_recall", "answer_exact_match", "faithfulness"]] = [
+        "context_precision",
+        "context_recall",
+    ]
+    model: str | None = None
+    max_cases: int = Field(100, ge=1, le=10000)
+    minimum_scores: dict[str, float] = Field(default_factory=dict)
+    max_unanswered_rate: float | None = Field(None, ge=0, le=1)
+
+
+class SemanticGuard(Feature):
+    provider: Literal["llm", "transformers"] = "llm"
+    model: str | None = None
+    threshold: float = Field(0.5, ge=0, le=1)
+    blocked_labels: list[str] = ["unsafe"]
+    policies: list[str] = Field(default_factory=list)
+    max_segment_chars: int = Field(2000, ge=100, le=20000)
+    tokenizer_max_tokens: int = Field(256, ge=16, le=2048)
+
+
+class Reranking(Feature):
+    model: str | None = None
+
+
+class Generation(Feature):
+    model: str | None = None
+    require_citations: bool = True
+    prompt_file: str | None = None
+    context_max_chars: int = Field(24000, ge=256, le=1000000)
+
+
+class Confidence(Feature):
+    method: Literal["claim_support", "llm_rubric", "citation_coverage", "custom"] = "claim_support"
+    custom_name: str | None = None
+    aggregation: Literal["all", "weighted"] = "all"
+    support_weight: float = Field(0.5, ge=0, le=1)
+    min_combined_score: float = Field(0.8, ge=0, le=1)
+    evaluator_model: str | None = None
+    min_support_score: float = Field(0.85, ge=0, le=1)
+    min_completeness_score: float = Field(0.8, ge=0, le=1)
+
+
+class Escalation(Feature):
+    model: str | None = None
+    max_attempts: int = Field(1, ge=1, le=2)
+
+
+class Fallback(Feature):
+    models: dict[str, list[str]] = Field(default_factory=dict)
+
+
+class Retry(Feature):
+    attempts: int = Field(1, ge=1, le=3)  # additional attempts per alias
+    backoff_seconds: float = Field(0.25, ge=0, le=5)
+
+
+class Guardrails(Feature):
+    injection_detection: SemanticGuard = Field(default_factory=SemanticGuard)
+    content_safety: SemanticGuard = Field(default_factory=SemanticGuard)
+    mode: Literal["local_rules", "litellm_proxy"] = "local_rules"
+    blocked_patterns: list[str] = Field(default_factory=list)
+    redact_patterns: list[str] = Field(default_factory=list)
+
+
+class ToolParameter(Strict):
+    type: Literal["string", "integer", "number", "boolean", "date"]
+    source: Literal["request", "scope"] = "request"
+
+
+class DataSource(Strict):
+    dialect: Literal["postgresql", "mysql", "sqlite"]
+    connection_env: str
+
+
+class Tool(Strict):
+    source: str
+    description: str
+    query_file: str
+    parameters: dict[str, ToolParameter] = Field(default_factory=dict)
+    max_rows: int = Field(100, ge=1, le=10000)
+    timeout_seconds: int = Field(5, ge=1, le=60)
+
+
+class LiveData(Feature):
+    sources: dict[str, DataSource] = Field(default_factory=dict)
+    tools: dict[str, Tool] = Field(default_factory=dict)
+    # Default is explicit tool invocation; automatic routing is separately opt-in.
+    auto_route: bool = False
+    router_model: str | None = None
+    max_tools: int = Field(2, ge=1, le=5)
+
+
+class Concurrency(Feature):
+    max_requests: int = Field(4, ge=1, le=64)
+
+
+class API(Feature):
+    concurrency: Concurrency = Field(default_factory=Concurrency)
+    api_key_env: str | None = None
+    host: str = "127.0.0.1"
+    port: int = Field(8000, ge=1, le=65535)
+    # API credentials are deployment-level. Dynamic tenant identity is not accepted in request bodies.
+    trusted_scope: dict[str, Any] = Field(default_factory=dict)
+
+
+class Limits(Strict):
+    max_total_model_calls: int = Field(8, ge=1, le=100)
+    request_deadline_seconds: float = Field(60, gt=0, le=3600)
+    model_timeout_seconds: float = Field(20, gt=0, le=300)
+    max_question_chars: int = Field(16000, ge=1, le=1000000)
+
+
+class Planning(Feature):
+    model: str | None = None
+    max_requirements: int = Field(6, ge=1, le=8)
+    max_queries: int = Field(3, ge=1, le=5)
+    timezone: str = "UTC"
+
+    @model_validator(mode="after")
+    def valid_timezone(self) -> Planning:
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        if self.timezone == "UTC":
+            return self
+        try:
+            ZoneInfo(self.timezone)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValueError("planning.timezone must be a valid IANA timezone") from None
+        return self
+
+
+class EvidenceCheck(Feature):
+    model: str | None = None
+
+
+class FollowupRetrieval(Feature):
+    max_rounds: int = Field(2, ge=1, le=2)
+    max_queries_per_round: int = Field(2, ge=1, le=3)
+
+
+class Compression(Feature):
+    model: str | None = None
+    trigger_chars: int = Field(4000, ge=1, le=1000000)
+    max_input_chars: int = Field(60000, ge=256, le=1000000)
+    max_output_chars: int = Field(3000, ge=64, le=100000)
+
+
+class SessionSummarisation(Feature):
+    model: str | None = None
+    max_input_chars: int = Field(60000, ge=256, le=1000000)
+    max_output_chars: int = Field(3000, ge=64, le=100000)
+
+
+class Sessions(Feature):
+    path: str = "sessions.db"
+    scope_fields: list[str] = Field(default_factory=list)
+    rewrite_model: str | None = None
+    ttl_seconds: int = Field(3600, ge=1, le=2592000)
+    recent_turns: int = Field(4, ge=1, le=20)
+    max_history_chars: int = Field(16000, ge=256, le=100000)
+    summarisation: SessionSummarisation = Field(default_factory=SessionSummarisation)
+
+
+class Monitoring(Feature):
+    path: str = "monitoring.db"
+    retention_days: int = Field(30, ge=1, le=365)
+
+
+class Feedback(Monitoring):
+    path: str = "feedback.db"
+
+
+class Freshness(Feature):
+    timestamp_field: str = "updated_at"
+    max_age_days: int | None = Field(None, ge=1, le=36500)
+    document_key_field: str | None = None
+    authority_field: str | None = None
+    authority_order: list[str] = Field(default_factory=list)
+    missing: Literal["exclude", "error"] = "exclude"
+
+
+class Config(Strict):
+    config_version: Literal[1] = 1
+    retrieved_text_summary: Compression = Field(default_factory=Compression)
+    tool_result_summary: Compression = Field(default_factory=Compression)
+    sessions: Sessions = Field(default_factory=Sessions)
+    monitoring: Monitoring = Field(default_factory=Monitoring)
+    feedback: Feedback = Field(default_factory=Feedback)
+    freshness: Freshness = Field(default_factory=Freshness)
+    planning: Planning = Field(default_factory=Planning)
+    evidence_check: EvidenceCheck = Field(default_factory=EvidenceCheck)
+    followup_retrieval: FollowupRetrieval = Field(default_factory=FollowupRetrieval)
+    models: dict[str, Model] = Field(default_factory=dict)
+    routing: Routing = Field(default_factory=Routing)
+    retrieval_scoring: RetrievalScoring = Field(default_factory=RetrievalScoring)
+    parent_expansion: ParentExpansion = Field(default_factory=ParentExpansion)
+    structured_output: StructuredOutput = Field(default_factory=StructuredOutput)
+    bulk_ingestion: BulkIngestion = Field(default_factory=BulkIngestion)
+    db_ingestion: DBIngestion = Field(default_factory=DBIngestion)
+    evaluation: EvaluationConfig = Field(default_factory=EvaluationConfig)
+    models_file: str | None = None
+    metadata_file: str | None = None
+    tools_file: str | None = None
+    metadata: Metadata = Field(default_factory=Metadata)
+    storage: Storage = Field(default_factory=Storage)
+    embeddings: Embeddings = Field(default_factory=Embeddings)
+    ingestion: Ingestion = Field(default_factory=Ingestion)
+    retrieval: Retrieval = Field(default_factory=Retrieval)
+    reranking: Reranking = Field(default_factory=Reranking)
+    generation: Generation = Field(default_factory=Generation)
+    confidence: Confidence = Field(default_factory=Confidence)
+    escalation: Escalation = Field(default_factory=Escalation)
+    fallback: Fallback = Field(default_factory=Fallback)
+    retry: Retry = Field(default_factory=Retry)
+    guardrails: Guardrails = Field(default_factory=Guardrails)
+    live_data: LiveData = Field(default_factory=LiveData)
+    api: API = Field(default_factory=API)
+    limits: Limits = Field(default_factory=Limits)
+
+    @model_validator(mode="after")
+    def dependencies(self) -> Config:
+        def require(condition: bool, message: str) -> None:
+            if not condition:
+                raise ValueError(message)
+
+        def model(alias: str | None) -> None:
+            require(alias is not None and alias in self.models, f"Undefined model alias: {alias}")
+
+        state_paths = [
+            str(Path(feature.path).resolve())
+            for feature in (self.sessions, self.monitoring, self.feedback)
+            if feature.enabled
+        ]
+        require(
+            len(state_paths) == len(set(state_paths)),
+            "sessions, monitoring and feedback require separate state paths",
+        )
+
+        for feature in (self.retrieved_text_summary, self.tool_result_summary):
+            if feature.enabled:
+                require(self.generation.enabled, "summarisation requires generation")
+                require(
+                    feature.max_output_chars < feature.max_input_chars,
+                    "summary output must be smaller than input bound",
+                )
+                model(feature.model)
+        if self.retrieved_text_summary.enabled:
+            require(self.retrieval.enabled, "retrieved_text_summary requires retrieval")
+        if self.tool_result_summary.enabled:
+            require(self.live_data.enabled, "tool_result_summary requires live_data")
+        if self.sessions.enabled:
+            require(self.generation.enabled, "sessions requires generation")
+            require(
+                bool(self.sessions.scope_fields), "sessions requires trusted scope_fields (tenant and user)"
+            )
+            model(self.sessions.rewrite_model)
+        if self.sessions.summarisation.enabled:
+            require(self.sessions.enabled, "session summarisation requires sessions")
+            require(
+                self.sessions.summarisation.max_output_chars < self.sessions.max_history_chars,
+                "session summary must fit history budget",
+            )
+            model(self.sessions.summarisation.model)
+        if self.api.concurrency.enabled:
+            require(self.api.enabled, "concurrency requires API")
+        if self.freshness.enabled:
+            require(self.retrieval.enabled, "freshness requires retrieval")
+            for field in (
+                self.freshness.timestamp_field,
+                self.freshness.document_key_field,
+                self.freshness.authority_field,
+            ):
+                require(
+                    field is None or field in self.metadata.fields,
+                    "freshness fields must be declared metadata",
+                )
+            require(
+                bool(self.freshness.authority_field) == bool(self.freshness.authority_order),
+                "authority_field and authority_order are required together",
+            )
+            require(
+                len(self.freshness.authority_order) == len(set(self.freshness.authority_order)),
+                "duplicate authorities",
+            )
+
+        if self.storage.enabled and self.storage.backend == "qdrant":
+            for rule in self.metadata.fields.values():
+                require(
+                    not (rule.type == "string" and set(rule.operators) - {"eq", "in"}),
+                    "Qdrant does not support string range filters",
+                )
+        if self.ingestion.enabled or self.retrieval.enabled:
+            require(self.storage.enabled, "ingestion/retrieval requires storage.enabled")
+        if self.retrieval.enabled and self.retrieval.strategy != "keyword":
+            require(self.embeddings.enabled, "vector/hybrid retrieval requires embeddings")
+        if self.embeddings.enabled:
+            require(self.storage.enabled, "embeddings requires storage")
+            if self.embeddings.provider == "litellm":
+                model(self.embeddings.model)
+            else:
+                require(bool(self.embeddings.model), "local embeddings requires model")
+        if self.ingestion.enabled and self.ingestion.chunking.strategy == "semantic":
+            require(self.embeddings.enabled, "semantic chunking requires embeddings")
+        if self.retrieval.min_rerank_score is not None:
+            require(self.reranking.enabled, "min_rerank_score requires reranking")
+        if self.reranking.enabled:
+            require(
+                self.retrieval.enabled and bool(self.reranking.model),
+                "reranking requires retrieval and model",
+            )
+        if self.generation.enabled:
+            model(self.generation.model)
+            require(
+                self.retrieval.enabled or self.live_data.enabled, "generation requires an evidence source"
+            )
+        if self.planning.enabled:
+            require(self.generation.enabled, "planning requires generation")
+            require(not self.live_data.auto_route, "planning replaces live_data.auto_route; enable only one")
+            model(self.planning.model)
+        if self.evidence_check.enabled:
+            require(self.generation.enabled, "evidence_check requires generation")
+            model(self.evidence_check.model)
+        if self.followup_retrieval.enabled:
+            require(
+                self.evidence_check.enabled and self.retrieval.enabled,
+                "followup_retrieval requires evidence_check and retrieval",
+            )
+        if self.confidence.enabled:
+            require(self.generation.enabled, "confidence requires generation")
+            if self.confidence.method in ("claim_support", "llm_rubric"):
+                model(self.confidence.evaluator_model)
+            if self.confidence.method == "custom":
+                require(bool(self.confidence.custom_name), "custom confidence requires custom_name")
+        if self.escalation.enabled:
+            require(self.confidence.enabled, "escalation requires confidence")
+            model(self.escalation.model)
+        if self.retrieval.recovery.enabled:
+            model(self.retrieval.recovery.model)
+        if self.fallback.enabled:
+            for source, targets in self.fallback.models.items():
+                model(source)
+                for target in targets:
+                    model(target)
+                require(
+                    source not in targets and len(targets) == len(set(targets)),
+                    "fallback list has a cycle/duplicate",
+                )
+            # Lists are one-level: they are not recursively expanded.
+        if self.live_data.enabled:
+            require(bool(self.live_data.tools), "live_data requires tools")
+            for tool in self.live_data.tools.values():
+                require(tool.source in self.live_data.sources, "tool references undefined source")
+            if self.live_data.auto_route:
+                require(self.generation.enabled, "auto_route requires generation")
+                model(self.live_data.router_model)
+        if self.api.enabled:
+            require(bool(self.api.api_key_env), "API requires api_key_env")
+        for name in self.metadata.fields:
+            require(bool(re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}", name)), "invalid metadata field name")
+        require(
+            set(self.metadata.scope_fields) <= self.metadata.fields.keys(),
+            "scope_fields must be declared metadata",
+        )
+        if any(m.deployments for m in self.models.values()):
+            require(self.routing.enabled, "Multiple deployments require routing.enabled")
+        if self.embeddings.enabled and self.embeddings.provider == "litellm":
+            require(
+                not self.models[self.embeddings.model].deployments,
+                "Embedding aliases must use one explicit embedding space",
+            )
+        if self.retrieval_scoring.enabled:
+            require(self.retrieval.enabled, "retrieval_scoring requires retrieval")
+            if self.retrieval_scoring.source == "reranker":
+                require(self.reranking.enabled, "reranker scoring requires reranking")
+            if self.retrieval_scoring.method == "linear":
+                require(
+                    self.retrieval_scoring.maximum > self.retrieval_scoring.minimum,
+                    "linear scoring maximum must exceed minimum",
+                )
+            if self.retrieval_scoring.method == "llm_relevance":
+                model(self.retrieval_scoring.model)
+            if self.retrieval_scoring.method == "custom":
+                require(bool(self.retrieval_scoring.custom_name), "custom scoring requires custom_name")
+        if self.parent_expansion.enabled:
+            require(self.retrieval.enabled, "parent expansion requires retrieval")
+        if self.structured_output.enabled:
+            require(
+                self.generation.enabled and bool(self.structured_output.schema_file),
+                "structured output requires generation and schema_file",
+            )
+        if self.bulk_ingestion.enabled:
+            require(self.ingestion.enabled, "bulk ingestion requires ingestion")
+        if self.db_ingestion.enabled:
+            require(
+                self.ingestion.enabled and self.live_data.enabled,
+                "DB ingestion requires ingestion and live data",
+            )
+            require(bool(self.db_ingestion.jobs), "DB ingestion requires jobs")
+            for job in self.db_ingestion.jobs.values():
+                require(job.tool in self.live_data.tools, "sync job tool is undefined")
+                require(
+                    set(job.metadata_columns) <= self.metadata.fields.keys(), "unknown mapped metadata field"
+                )
+                if job.mode == "incremental":
+                    require(
+                        bool(job.watermark_column and job.watermark_parameter)
+                        and job.initial_watermark is not None,
+                        "incremental sync requires watermark settings",
+                    )
+                    tool = self.live_data.tools[job.tool]
+                    require(
+                        job.watermark_parameter in tool.parameters
+                        and tool.parameters[job.watermark_parameter].source == "request",
+                        "watermark parameter must be a declared request parameter",
+                    )
+                    require(not job.delete_missing, "incremental sync cannot delete_missing; use tombstones")
+        if self.evaluation.enabled:
+            require(self.retrieval.enabled, "evaluation requires retrieval")
+            require(bool(self.evaluation.metrics), "evaluation requires metrics")
+            require(
+                set(self.evaluation.minimum_scores) <= set(self.evaluation.metrics),
+                "minimum_scores must reference selected metrics",
+            )
+            require(
+                all(0 <= score <= 1 for score in self.evaluation.minimum_scores.values()),
+                "minimum scores must be in [0,1]",
+            )
+            if self.evaluation.max_unanswered_rate is not None:
+                require(
+                    bool({"answer_exact_match", "faithfulness"} & set(self.evaluation.metrics)),
+                    "max_unanswered_rate requires answer evaluation",
+                )
+            if "answer_exact_match" in self.evaluation.metrics or "faithfulness" in self.evaluation.metrics:
+                require(self.generation.enabled, "answer evaluation requires generation")
+            if "faithfulness" in self.evaluation.metrics and self.evaluation.engine == "builtin":
+                require(
+                    self.confidence.enabled and self.confidence.method == "claim_support",
+                    "builtin faithfulness requires claim_support confidence",
+                )
+            if self.evaluation.engine == "ragas":
+                model(self.evaluation.model)
+        if self.ingestion.enabled:
+            modes = {self.ingestion.pdf_mode, self.ingestion.pdf_fallback}
+            if self.ingestion.page_routing.enabled:
+                modes.update(self.ingestion.page_routing.stages)
+            if "remote" in modes:
+                model(self.ingestion.vision_model)
+            require(
+                not (self.ingestion.page_routing.enabled and self.ingestion.pdf_fallback),
+                "page_routing and whole-document pdf_fallback are mutually exclusive",
+            )
+        for semantic in (self.guardrails.injection_detection, self.guardrails.content_safety):
+            if semantic.enabled:
+                require(self.guardrails.enabled, "semantic guards require guardrails.enabled")
+                require(bool(semantic.model), "semantic guard requires model")
+                if semantic.provider == "llm":
+                    model(semantic.model)
+        if self.guardrails.enabled:
+            for pattern in self.guardrails.blocked_patterns + self.guardrails.redact_patterns:
+                re.compile(pattern)
+            if self.guardrails.mode == "litellm_proxy":
+                require(
+                    not self.guardrails.blocked_patterns and not self.guardrails.redact_patterns,
+                    "proxy mode uses gateway policies; local patterns require local_rules",
+                )
+                active = []
+                for feature in (
+                    self.retrieved_text_summary,
+                    self.tool_result_summary,
+                    self.sessions.summarisation,
+                ):
+                    if feature.enabled:
+                        active.append(feature.model)
+                if self.sessions.enabled:
+                    active.append(self.sessions.rewrite_model)
+                if self.planning.enabled:
+                    active.append(self.planning.model)
+                if self.evidence_check.enabled:
+                    active.append(self.evidence_check.model)
+                if self.generation.enabled:
+                    active.append(self.generation.model)
+                if self.confidence.enabled and self.confidence.evaluator_model:
+                    active.append(self.confidence.evaluator_model)
+                if self.escalation.enabled:
+                    active.append(self.escalation.model)
+                if self.retrieval.recovery.enabled:
+                    active.append(self.retrieval.recovery.model)
+                if self.live_data.enabled and self.live_data.auto_route:
+                    active.append(self.live_data.router_model)
+                if self.retrieval_scoring.enabled and self.retrieval_scoring.method == "llm_relevance":
+                    active.append(self.retrieval_scoring.model)
+                if self.ingestion.enabled and self.ingestion.vision_model:
+                    active.append(self.ingestion.vision_model)
+                if self.evaluation.enabled and self.evaluation.engine == "ragas":
+                    active.append(self.evaluation.model)
+                for semantic in (self.guardrails.injection_detection, self.guardrails.content_safety):
+                    if semantic.enabled and semantic.provider == "llm":
+                        active.append(semantic.model)
+                if self.fallback.enabled:
+                    active.extend(x for values in self.fallback.models.values() for x in values)
+                for alias in filter(None, active):
+                    require(bool(self.models[alias].guardrails), "proxy mode requires model guardrails")
+        return self
+
+
+class UniqueLoader(yaml.SafeLoader):
+    """Reject duplicate YAML keys rather than silently overriding a policy."""
+
+
+def _mapping(loader: UniqueLoader, node: yaml.MappingNode, deep: bool = False) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key_node, value_node in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        if not isinstance(key, str) or key in result:
+            raise ConfigurationError("YAML keys must be unique strings")
+        result[key] = loader.construct_object(value_node, deep=deep)
+    return result
+
+
+UniqueLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _mapping)
+
+
+def read_yaml(path: Path) -> dict[str, Any]:
+    try:
+        if path.stat().st_size > 1024 * 1024:
+            raise ConfigurationError("Configuration file exceeds 1 MiB")
+        value = yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueLoader)
+        if not isinstance(value, dict):
+            raise ConfigurationError("Configuration must be a mapping")
+        return value
+    except (OSError, yaml.YAMLError, RecursionError) as exc:
+        raise ConfigurationError(f"Cannot read configuration: {path.name}") from exc
+
+
+def load_config(path: str | Path) -> Config:
+    path = Path(path).resolve()
+    data = read_yaml(path)
+    for key, target in [
+        ("models_file", "models"),
+        ("metadata_file", "metadata"),
+        ("tools_file", "live_data"),
+    ]:
+        if data.get(key) is not None:
+            if not isinstance(data[key], str):
+                raise ConfigurationError(f"{key} must be a path string")
+            # Do not read tools for a disabled live-data section.
+            if key == "tools_file" and not data.get("live_data", {}).get("enabled", False):
+                continue
+            extra = read_yaml(path.parent / data[key])
+            if target in data and target != "live_data":
+                raise ConfigurationError(f"Use either {key} or inline {target}")
+            if target == "live_data":
+                conflicts = set(extra) & (set(data.get(target, {})) - {"enabled"})
+                if conflicts:
+                    raise ConfigurationError("Duplicate live_data settings across files")
+                extra = {**extra, **data.get(target, {})}
+            data[target] = extra
+    try:
+        return Config.model_validate(data)
+    except (ValueError, RecursionError) as exc:
+        # Pydantic messages can include input values. Keep public exception secret-free.
+        details = (
+            "; ".join(str(e["msg"]) for e in exc.errors()) if hasattr(exc, "errors") else "Invalid settings"
+        )
+        raise ConfigurationError(details) from None

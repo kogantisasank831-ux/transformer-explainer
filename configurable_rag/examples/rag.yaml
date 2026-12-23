@@ -1,0 +1,69 @@
+# Full working configuration template. Remove/disable sections you do not need.
+config_version: 1
+models_file: models.yaml
+metadata_file: metadata.yaml
+storage:
+  enabled: true
+  backend: elasticsearch      # qdrant | pgvector | sqlite | elasticsearch
+  connection_env: SEARCH_URL
+  namespace: knowledge
+  timeout_seconds: 10
+embeddings:
+  enabled: true
+  provider: litellm
+  model: embedding
+  dimensions: 384              # MUST match the endpoint's embedding size
+  batch_size: 32
+  revision: v1                 # change this when an endpoint's model changes
+ingestion:
+  enabled: true
+  file_types: [pdf, docx, txt, md]
+  extractor: auto
+  pdf_mode: native
+  # pdf_fallback: ocr          # no OCR/VLM fallback when omitted
+  chunking:
+    strategy: recursive
+    size: 1200                 # characters, not tokens
+    overlap: 120
+retrieval:
+  enabled: true
+  strategy: hybrid
+  candidate_count: 20
+  top_k: 5
+  # min_score is a BACKEND-SPECIFIC raw threshold, not a probability.
+  recovery:
+    enabled: true
+    model: primary
+    min_hits: 1
+    max_attempts: 1
+generation:
+  enabled: true
+  model: primary
+  require_citations: true
+  context_max_chars: 20000
+confidence:
+  enabled: true
+  evaluator_model: judge
+  min_support_score: 0.85
+  min_completeness_score: 0.80
+escalation:
+  enabled: true
+  model: advanced
+  max_attempts: 1
+fallback:
+  enabled: true
+  models:
+    primary: [backup]
+retry:
+  enabled: true
+  attempts: 1
+  backoff_seconds: 0.25
+guardrails:
+  enabled: true
+  mode: local_rules
+  redact_patterns: ['\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b']
+limits:
+  request_deadline_seconds: 90
+  model_timeout_seconds: 20
+  max_total_model_calls: 10
+# API, reranking and live SQL are OFF because their sections are absent.

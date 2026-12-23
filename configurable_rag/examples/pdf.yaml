@@ -1,0 +1,21 @@
+config_version: 1
+storage:
+  enabled: true
+  backend: sqlite
+  path: data/pdf.sqlite3
+ingestion:
+  enabled: true
+  file_types: [pdf, docx, pptx, html, csv, xlsx, png, jpg]
+  extractor: docling
+  pdf_mode: native
+  pdf_fallback: vlm
+  min_extracted_chars: 40
+  max_pages: 100
+  vlm_model: granite_docling
+  chunking:
+    strategy: structure
+    size: 1500
+    overlap: 100
+retrieval:
+  enabled: true
+  strategy: keyword

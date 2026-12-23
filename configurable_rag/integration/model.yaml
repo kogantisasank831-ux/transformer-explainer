@@ -1,0 +1,12 @@
+# Set the referenced environment variables; this profile uses synthetic test documents.
+# pip install '.[llm,structured]'
+models:
+  primary: {model_env: RAG_TEST_LLM_MODEL, api_base_env: RAG_TEST_LLM_URL, api_key_env: RAG_TEST_LLM_KEY}
+  judge: {model_env: RAG_TEST_LLM_MODEL, api_base_env: RAG_TEST_LLM_URL, api_key_env: RAG_TEST_LLM_KEY}
+storage: {enabled: true, backend: sqlite, path: data/model-test.sqlite3}
+ingestion: {enabled: true}
+retrieval: {enabled: true, strategy: keyword}
+generation: {enabled: true, model: primary}
+confidence: {enabled: true, evaluator_model: judge}
+structured_output: {enabled: true, schema_file: ../examples/schemas/answer.json}
+limits: {max_total_model_calls: 8, request_deadline_seconds: 120, model_timeout_seconds: 45}

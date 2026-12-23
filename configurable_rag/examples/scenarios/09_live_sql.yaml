@@ -1,0 +1,26 @@
+# Complete configuration. Paths are relative to this YAML unless supplied on the CLI.
+models_file: ../models.yaml
+live_data:
+  enabled: true
+  sources:
+    operations:
+      dialect: postgresql
+      connection_env: OPERATIONS_DB_URL
+  tools:
+    production:
+      source: operations
+      description: Get daily production for a supplied plant and date
+      query_file: ../queries/production.sql
+      max_rows: 100
+      timeout_seconds: 5
+      parameters:
+        plant_id:
+          type: integer
+        production_date:
+          type: date
+        tenant_id:
+          type: string
+          source: scope
+generation:
+  enabled: true
+  model: primary

@@ -1,0 +1,48 @@
+# Requires [live]. Set SOURCE_DB_URL to a read-only SQLite database URL.
+# Expected table: articles(id INTEGER, tenant TEXT, body TEXT, change_seq INTEGER, deleted INTEGER).
+storage: {enabled: true, backend: sqlite, path: data/synced.sqlite3}
+ingestion: {enabled: true}
+retrieval: {enabled: true, strategy: keyword}
+metadata:
+  fields:
+    tenant: {type: string, required: true}
+  scope_fields: [tenant]
+live_data:
+  enabled: true
+  sources:
+    source: {dialect: sqlite, connection_env: SOURCE_DB_URL}
+  tools:
+    snapshot:
+      source: source
+      description: Complete current articles for the authenticated tenant
+      query_file: queries/articles-snapshot.sql
+      parameters: {tenant: {type: string, source: scope}}
+      max_rows: 10000
+    changes:
+      source: source
+      description: Current article rows changed at or after the sync watermark
+      query_file: queries/articles-changes.sql
+      parameters:
+        tenant: {type: string, source: scope}
+        after_seq: {type: integer, source: request}
+      max_rows: 10000
+db_ingestion:
+  enabled: true
+  state_path: data/sync-state.sqlite3
+  jobs:
+    articles_snapshot:
+      tool: snapshot
+      id_column: id
+      text_columns: [body]
+      mode: snapshot
+      delete_missing: true
+    articles_changes:
+      tool: changes
+      id_column: id
+      text_columns: [body]
+      mode: incremental
+      watermark_column: change_seq
+      watermark_parameter: after_seq
+      initial_watermark: 0
+      deleted_column: deleted
+# Choose one job for a given corpus; snapshot and changes here use separate document IDs.

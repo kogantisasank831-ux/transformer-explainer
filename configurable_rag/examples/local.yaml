@@ -1,0 +1,26 @@
+# Works without models, API keys, or database servers.
+config_version: 1
+storage:
+  enabled: true
+  backend: sqlite
+  path: data/local.sqlite3
+  namespace: knowledge
+ingestion:
+  enabled: true
+  file_types: [txt, md]
+  chunking:
+    strategy: structure
+    size: 1000                 # characters; strategy: token uses tokens
+    overlap: 100
+retrieval:
+  enabled: true
+  strategy: keyword
+  top_k: 5
+metadata:
+  fields:
+    department:
+      type: string
+      operators: [eq, in]
+    year:
+      type: integer
+      operators: [eq, in, gte, lte]

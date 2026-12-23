@@ -1,0 +1,23 @@
+# Live data only; run `rag --config examples/live.yaml tool production ...`.
+config_version: 1
+live_data:
+  enabled: true
+  sources:
+    operations:
+      dialect: postgresql
+      connection_env: OPERATIONS_DB_URL
+  tools:
+    production:
+      source: operations
+      description: Get daily production for a plant on a supplied date
+      query_file: queries/production.sql
+      max_rows: 100
+      timeout_seconds: 5
+      parameters:
+        plant_id:
+          type: integer
+        production_date:
+          type: date
+        tenant_id:
+          type: string
+          source: scope

@@ -1,0 +1,9 @@
+include README.md pyproject.toml Containerfile constraints-tested.txt
+recursive-include docs *.md *.json *.docx
+recursive-include examples *.yaml *.json *.jsonl *.txt *.md *.sql .env.example
+recursive-include tests *.py
+prune examples/data/__pycache__
+global-exclude *.sqlite3 *.db *.pyc
+
+recursive-include integration *.yaml *.md
+recursive-include scripts *.py

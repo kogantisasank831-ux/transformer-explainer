@@ -1,0 +1,20 @@
+# No models, keys or extra dependencies needed.
+storage:
+  enabled: true
+  backend: sqlite
+  path: data/batch.sqlite3
+ingestion:
+  enabled: true
+  file_types: [txt, md]
+  chunking: {strategy: structure, size: 1000, overlap: 100}
+retrieval: {enabled: true, strategy: keyword}
+metadata:
+  fields:
+    department: {type: string}
+    year: {type: integer}
+bulk_ingestion: {enabled: true}
+parent_expansion: {enabled: true, mode: section}
+evaluation:
+  enabled: true
+  engine: builtin
+  metrics: [context_precision, context_recall]

@@ -1,0 +1,188 @@
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+from .adapters import index_name
+from .config import Condition, Config, Group, load_config
+from .errors import RagError
+from .pipeline import Rag, ToolCall
+
+
+class JsonFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        value: dict[str, Any] = {
+            "level": record.levelname,
+            "logger": record.name,
+            "event": record.getMessage(),
+        }
+        for key in ("document_id", "chunk_count", "model_calls", "model_alias"):
+            if hasattr(record, key):
+                value[key] = getattr(record, key)
+        return json.dumps(value)
+
+
+def json_file(path: str | None) -> dict[str, Any]:
+    if path is None:
+        return {}
+    value = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(value, dict):
+        raise ValueError("JSON file must contain an object")
+    return value
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Configurable RAG: only YAML-enabled features run")
+    parser.add_argument("--config", default="rag.yaml")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("validate")
+    sub.add_parser("schema")
+    sub.add_parser("init")
+    sub.add_parser("serve")
+    ingest = sub.add_parser("ingest")
+    ingest.add_argument("path")
+    ingest.add_argument("--metadata")
+    ingest.add_argument("--scope")
+    ingest.add_argument("--document-id")
+    manifest = sub.add_parser("ingest-manifest")
+    manifest.add_argument("path")
+    manifest.add_argument("--scope")
+    sync = sub.add_parser("sync-db")
+    sync.add_argument("job")
+    sync.add_argument("--parameters")
+    sync.add_argument("--scope")
+    evaluate = sub.add_parser("evaluate")
+    evaluate.add_argument("dataset")
+    evaluate.add_argument("--scope")
+    metrics = sub.add_parser("metrics")
+    metrics.add_argument("--scope")
+    feedback = sub.add_parser("feedback")
+    feedback.add_argument("input", help="JSON feedback file")
+    feedback.add_argument("--scope")
+    approve = sub.add_parser("approve-feedback")
+    approve.add_argument("feedback_id")
+    approve.add_argument("--scope")
+    export = sub.add_parser("export-feedback")
+    export.add_argument("output")
+    export.add_argument("--scope")
+    session = sub.add_parser("delete-session")
+    session.add_argument("session_id")
+    session.add_argument("--scope")
+    delete = sub.add_parser("delete")
+    delete.add_argument("document_id")
+    delete.add_argument("--scope")
+    for name in ("retrieve", "ask"):
+        command = sub.add_parser(name)
+        command.add_argument("question")
+        command.add_argument("--filters")
+        command.add_argument("--scope")
+        if name == "ask":
+            command.add_argument("--session-id")
+            command.add_argument("--tools", help="JSON file: {tools:[{name,parameters}]}")
+    tool = sub.add_parser("tool")
+    tool.add_argument("name")
+    tool.add_argument("--parameters")
+    tool.add_argument("--scope")
+    args = parser.parse_args()
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonFormatter())
+    logging.getLogger("configurable_rag").addHandler(handler)
+    logging.getLogger("configurable_rag").setLevel(logging.INFO)
+    try:
+        if args.command == "schema":
+            print(json.dumps(Config.model_json_schema(), indent=2))
+            return
+        cfg = load_config(args.config)
+        if args.command == "validate":
+            # Validates structure only, deliberately no model calls or DB connections.
+            print(
+                json.dumps(
+                    {
+                        "valid": True,
+                        "index_name": index_name(cfg) if cfg.storage.enabled else None,
+                        "enabled": [
+                            key
+                            for key, value in cfg.model_dump().items()
+                            if isinstance(value, dict) and value.get("enabled") is True
+                        ],
+                    }
+                )
+            )
+            return
+        if args.command == "serve":
+            from .adapters.common import optional
+            from .api import create_app
+
+            optional("uvicorn", "api").run(create_app(args.config), host=cfg.api.host, port=cfg.api.port)
+            return
+        with Rag(cfg, Path(args.config).resolve().parent) as rag:
+            scope = json_file(getattr(args, "scope", None))
+            if args.command == "init":
+                rag.initialize()
+                output: Any = {"initialized": True, "index_name": index_name(cfg)}
+            elif args.command == "ingest":
+                output = rag.ingest(
+                    args.path, metadata=json_file(args.metadata), scope=scope, document_id=args.document_id
+                )
+            elif args.command == "ingest-manifest":
+                output = rag.ingest_manifest(args.path, scope=scope)
+            elif args.command == "sync-db":
+                output = rag.sync_database(args.job, parameters=json_file(args.parameters), scope=scope)
+            elif args.command == "evaluate":
+                output = rag.evaluate(args.dataset, scope=scope)
+            elif args.command == "metrics":
+                output = rag.metrics(scope=scope)
+            elif args.command == "feedback":
+                output = {"feedback_id": rag.submit_feedback(json_file(args.input), scope=scope)}
+            elif args.command == "approve-feedback":
+                rag.approve_feedback(args.feedback_id, scope=scope)
+                output = {"approved": True}
+            elif args.command == "export-feedback":
+                output = {"cases": rag.export_feedback(args.output, scope=scope)}
+            elif args.command == "delete-session":
+                rag.delete_session(args.session_id, scope=scope)
+                output = {"deleted": True}
+            elif args.command == "delete":
+                rag.delete(args.document_id, scope=scope)
+                output = {"deleted": True}
+            elif args.command == "tool":
+                output = rag.query_tool(args.name, json_file(args.parameters), scope=scope)
+            else:
+                raw = json_file(args.filters) if args.filters else None
+                filters = (
+                    (Group.model_validate(raw) if "conditions" in raw else Condition.model_validate(raw))
+                    if raw
+                    else None
+                )
+                if args.command == "retrieve":
+                    output = [
+                        asdict(hit) for hit in rag.retrieve(args.question, filters=filters, scope=scope)
+                    ]
+                else:
+                    calls = (
+                        [ToolCall.model_validate(x) for x in json_file(args.tools).get("tools", [])]
+                        if args.tools
+                        else None
+                    )
+                    output = asdict(
+                        rag.ask(
+                            args.question,
+                            filters=filters,
+                            scope=scope,
+                            tool_calls=calls,
+                            session_id=args.session_id,
+                        )
+                    )
+            print(json.dumps(output, indent=2, default=str))
+            if args.command == "evaluate" and not output["passed"]:
+                parser.exit(1)
+    except (RagError, ValueError, OSError) as exc:
+        parser.exit(2, f"{type(exc).__name__}: {exc}\n")
+
+
+if __name__ == "__main__":
+    main()

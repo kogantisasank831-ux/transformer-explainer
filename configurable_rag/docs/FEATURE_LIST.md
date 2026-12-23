@@ -1,0 +1,48 @@
+# Implemented features — simple list
+
+1. YAML configuration: optional features stay off unless enabled.
+2. Separate files for model settings, metadata rules, SQL templates, prompts and output schemas.
+3. Search databases: Elasticsearch, Qdrant, PostgreSQL/pgvector and SQLite.
+4. Retrieval: keyword, vector and hybrid search.
+5. Metadata filters: field types, AND/OR rules, mandatory filters and tenant separation.
+6. Document extraction: text, Markdown, PDF and supported Office/web/image formats.
+7. PDF extraction: native text, OCR, local vision models and remote vision through LiteLLM.
+8. Page-level extraction routing: try the next configured extractor when text quality is low.
+9. Chunking: recursive, token-based, structure-based and semantic.
+10. Reranking and parent-section/document expansion.
+11. Query rewriting and another retrieval attempt when too few suitable chunks are found.
+12. Retrieved-chunk scoring: raw, linear, sigmoid, LLM-based and registered custom methods.
+13. LLM answer generation with source citations and document/page provenance.
+14. Answer scoring: claim support, completeness, LLM rubric, citation coverage and custom methods.
+15. Stronger-model escalation when answer quality is low, followed by another check.
+16. Model retries and availability fallback through LiteLLM.
+17. Multiple model deployments, routing strategies and cooldowns.
+18. Guardrails: pattern blocking/redaction, semantic injection/content checks and optional LiteLLM Proxy policies.
+19. Live data through approved, parameterized, read-only SQL queries.
+20. Optional model routing between document retrieval and approved SQL tools.
+21. Batch ingestion from JSONL files with per-document metadata.
+22. Database-to-index sync: snapshots, incremental watermarks, checkpoints and deletion handling.
+23. Structured answers validated against a supplied JSON schema.
+24. Dataset evaluation: built-in metrics and optional Ragas.
+25. Python SDK, command-line interface and optional authenticated FastAPI service.
+26. Document replacement/deletion, structured logs, request traces and call/time limits.
+27. Installable wheel, container recipe, examples, unit tests and opt-in live integration tests.
+
+28. Question planning: split questions into requirements and select approved sources/tools.
+29. Pre-answer evidence checking for missing information, conflicts and planner omissions.
+30. Bounded targeted follow-up retrieval, with clarification or abstention when needed.
+
+31. Retrieved-text compression using validated original passages, with original evidence retained.
+32. Tool-result compression using complete selected rows and preserved provenance.
+33. Persistent scoped sessions, follow-up question resolution and optional rolling summaries.
+34. Document freshness and authority selection within retrieved candidates.
+35. Bounded API workers, client reuse and overload responses.
+36. Persistent answer metrics: latency, usage, errors, escalations and abstentions.
+37. Human feedback, explicit reviewer approval and evaluation-dataset export.
+38. Evaluation quality gates, expected answer statuses and a real-data integration runner.
+
+The core has two direct dependencies: Pydantic and PyYAML. Other libraries are installed only for selected features.
+Confidence scores are quality signals, not guarantees of correctness. Custom scoring functions are registered in Python
+and selected by name in YAML. Proxy-specific guardrails require a deployed, configured LiteLLM Proxy.
+
+Implementation is complete for this scope. Live-service validation status is recorded separately in VALIDATION.md.
