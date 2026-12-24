@@ -19,7 +19,7 @@ PYTHON = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 # Browsers do not like names that start with a dot.
 DOWNLOADED = ("env", "env.txt", "_env", "_.env", ".env.txt", "_env.txt")
 # constraints-tested.txt does not cover these.
-UNTESTED = {"documents", "ocr", "vision", "local-models"}
+UNTESTED = {"documents", "vision", "local-models", "tokenizers"}
 
 
 def stop(message: str) -> None:

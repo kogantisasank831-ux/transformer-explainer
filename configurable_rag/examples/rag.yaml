@@ -18,9 +18,8 @@ embeddings:
 ingestion:
   enabled: true
   file_types: [pdf, docx, txt, md]
-  extractor: auto
-  pdf_mode: native
-  # pdf_fallback: ocr          # no OCR/VLM fallback when omitted
+  pdf_method: pypdf            # or pdfplumber, pdfium, docling, ocr, tesseract, vlm, llm
+  # pdf_fallback: ocr          # another method for pages without usable text; none when omitted
   chunking:
     strategy: recursive
     size: 1200                 # characters, not tokens

@@ -29,7 +29,9 @@ section{border-top:2px solid var(--ink);margin-top:36px;padding-top:18px}
 label.name,.name{display:block;font-weight:600;margin-bottom:6px}
 .note{color:var(--soft);font-size:14px}
 input:not([type=checkbox],[type=radio],[type=file]),select{width:100%;height:44px;padding:0 12px;font:16px system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:4px}
-input.bad{border-color:var(--warn);border-width:2px}
+textarea{display:block;width:100%;min-height:92px;padding:10px 12px;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:4px;resize:vertical}
+textarea+.note,.pick+.note{margin-top:8px}
+input.bad,textarea.bad{border-color:var(--warn);border-width:2px}
 :focus-visible{outline:3px solid var(--on);outline-offset:2px}
 .switch{display:grid;grid-template-columns:48px 1fr;gap:14px;align-items:center;min-height:44px;cursor:pointer;font-weight:600}
 .switch input{appearance:none;width:48px;height:28px;margin:0;border-radius:14px;border:2px solid var(--soft);background:var(--bg);position:relative;cursor:pointer}
@@ -155,8 +157,10 @@ function problems(v) {
   const business = ["RAG_MARIADB_ENABLED", "RAG_MYSQL_ENABLED", "RAG_BUSINESS_POSTGRES_ENABLED"].some(n => on(n, v));
   if (on("RAG_AI_ENABLED", v) && !on("RAG_SEARCH_ENABLED", v) && !business) add("RAG_AI_ENABLED", "needs document search or business data to answer from");
   if (has("RAG_AI_CHOOSES_QUERIES", () => v.RAG_AI_CHOOSES_QUERIES === true) && on("RAG_PLANNING_ENABLED", v)) add("RAG_AI_CHOOSES_QUERIES", "must be off when questions are split into parts, which does both");
-  const kinds = list(v.RAG_FILE_TYPES), images = kinds.includes("png") || kinds.includes("jpg");
-  if (has("RAG_PDF_MODE", t => images && t !== "ocr" && t !== "vlm")) add("RAG_PDF_MODE", "must be ocr or vlm to read images");
+  for (const s of ALL) if (/^RAG_OWN_RULE_\d_CHECKS$/.test(s.name) && has(s.name, t => !t)) add(s.name, "needs at least one choice");
+  if (has("RAG_FILE_TYPES", t => !t)) add("RAG_FILE_TYPES", "needs at least one choice");
+  if (has("RAG_SPLIT_METHOD", t => t === "semantic") && !on("RAG_EMBEDDING_ENABLED", v)) add("RAG_SPLIT_METHOD", "needs search by meaning");
+  if (has("RAG_SPLIT_OVERLAP", t => t && Number(t) >= Number(v.RAG_SPLIT_SIZE || BY.RAG_SPLIT_SIZE.default))) add("RAG_SPLIT_OVERLAP", "must be smaller than the longest passage");
   if (has("RAG_API_ENABLED", () => v.RAG_API_ENABLED === true) && on("RAG_CHAT_ENABLED", v)) {
     const given = list(v.RAG_API_SCOPE).map(p => p.split("=")[0].trim());
     const missing = list(v.RAG_CHAT_SCOPE_FIELDS).filter(f => !given.includes(f));
@@ -208,6 +212,10 @@ function read(text, password) {
   const profiles = list(found.COMPOSE_PROFILES);
   for (const n in DOCKER) v.docker[n] = profiles.includes(DOCKER[n].profile) || !found[n] && n !== "RAG_POSTGRES_URL";
   if (!Object.keys(found).some(n => BY[n])) return null;
+  for (const [old, [name, meaning]] of Object.entries(DATA.earlier)) {
+    found[name] ||= meaning[found[old]?.toLowerCase()];
+    v.other = v.other.filter(line => line.split("=")[0].trim() !== old);
+  }
   for (const s of ALL) {
     const t = found[s.name];
     if (s.name === "RAG_AI_ENABLED" && !t) v[s.name] = Boolean(found.RAG_AI_MODEL);
@@ -229,7 +237,7 @@ const PROVIDERS = [
 ];
 const TITLES = {
   RAG_ELASTICSEARCH_KEY: "API key, if it needs one", RAG_QDRANT_KEY: "API key, if it needs one",
-  RAG_EMBEDDING_DIMENSIONS: "Length of the model's vectors (dimensions)", RAG_PDF_MODE: "How to read PDFs and images",
+  RAG_EMBEDDING_DIMENSIONS: "Length of the model's vectors (dimensions)", RAG_PDF_METHOD: "How to read PDFs",
   RAG_FILE_TYPES: "File types", RAG_AI_ENABLED: "Write answers with an AI model",
   RAG_AI_CHOOSES_QUERIES: "Let the AI pick a query for each question", RAG_SEARCH_METHOD: "Search method",
   RAG_EMBEDDING_PROVIDER: "Where the embedding model runs", RAG_VECTOR_INDEX: "Vector index",
@@ -238,6 +246,13 @@ const TITLES = {
   RAG_API_KEY: "Password for API callers", RAG_CHAT_SCOPE_FIELDS: "What separates one person's chats from another's",
   RAG_API_SCOPE: "Who the API callers are", RAG_FIELDS_FILE: "File with your own document fields",
   RAG_RESUME_HOURS: "Hours in which a stopped question can continue",
+  RAG_PDF_PAGE_CHECK_ENABLED: "Read scanned pages again with another method", RAG_PDF_PAGE_CHECK_METHOD: "Method for scanned pages",
+  RAG_IMAGE_METHOD: "How to read pictures", RAG_OFFICE_METHOD: "How to read Office files, HTML and CSV",
+  RAG_PER_CALL_METHODS: "More reading methods that a single call may ask for", RAG_VISION_MODEL: "AI model that reads the pages",
+  RAG_EXTRACTION_PROMPT: "What the AI should do with each page", RAG_TESSERACT_LANGUAGES: "Languages for Tesseract",
+  RAG_SPLIT_METHOD: "How to split documents into passages", RAG_SPLIT_SIZE: "Longest passage", RAG_SPLIT_OVERLAP: "Overlap",
+  RAG_SPLIT_SEPARATOR: "Your own mark", RAG_SPLIT_TOKENIZER: "Tokenizer on Hugging Face",
+  RAG_DOWNLOAD_HOSTS: "Servers that files may be downloaded from", RAG_API_DOCUMENTS_FOLDER: "Folder on the server for calls with a path",
   RAG_CHECK_MODEL: "Model for the checks. Empty: the AI model",
 };
 const NOTES = {
@@ -247,17 +262,39 @@ const NOTES = {
   RAG_CHAT_SCOPE_FIELDS: "Names of trusted values that your application passes, separated by commas.",
   RAG_API_SCOPE: "Trusted values for every request, as name=value, separated by commas.",
   RAG_RESUME_HOURS: "0 switches it off.",
+  RAG_GUARDRAILS_ENABLED: "Then choose the rules below. Rules judged by the AI add model calls, so answers take longer and cost more.",
+  RAG_HIDE_PERSONAL_DATA: "Found by their form, without AI. Any number of 10 to 12 digits counts as a phone number. In documents the data is removed when you add them.",
+  RAG_TOPIC_PROMPT: "For example: Our travel and expense rules, and how to file a claim.",
+  RAG_INJECTION_PROMPT: "Change it as you like. The AI refuses a text that matches it.",
+  RAG_CONTENT_SAFETY_PROMPT: "Change it as you like. The AI refuses a text that matches it.",
+  RAG_OWN_RULE_1_PROMPT: "For example: Never give the salary of a named person. More settings has room for two more rules.",
+  RAG_PDF_METHOD: "The first three are fast and free, and need text in the file. For scans, choose OCR or a model.",
+  RAG_PDF_PAGE_CHECK_ENABLED: "Pages with usable text keep the method above.",
+  RAG_PER_CALL_METHODS: "The simple ones are always allowed. The others are installed only when chosen here or above.",
+  RAG_EXTRACTION_PROMPT: "Change it to get something else, such as only the invoice number, date and total. One model call for each page.",
+  RAG_TESSERACT_LANGUAGES: "Install Tesseract and these languages yourself. Join several with a plus: eng+deu.",
+  RAG_SPLIT_METHOD: "The default for every document. One call can choose another method, size and overlap.",
+  RAG_SPLIT_SIZE: "In characters. For Tokens it counts tokens; 300 is common there.",
+  RAG_SPLIT_OVERLAP: "How much of a passage the next one repeats. Sentences and Paragraphs repeat whole ones, if they fit.",
+  RAG_SPLIT_SEPARATOR: "For example ---. Write \\n for a new line.",
+  RAG_SPLIT_TOKENIZER: "The one that belongs to your embedding model.",
+  RAG_DOWNLOAD_HOSTS: "For example files.example.com, separated by commas. Empty: no downloads.",
+  RAG_API_DOCUMENTS_ENABLED: "Each call says how it sends the file: path, base64, link, text or upload. See docs/INGESTION.md.",
   RAG_ROUTING_ENABLED: "Needs a rag.yaml file with the deployments.",
 };
 const WORDS = {
   postgresql: "PostgreSQL", mariadb: "MariaDB", elasticsearch: "Elasticsearch", qdrant: "Qdrant", sqlite: "SQLite file, for trying out",
   api: "At a provider", local: "On this computer", keyword: "Words", vector: "Meaning", hybrid: "Both",
-  hnsw: "Fast", exact: "Exact, never misses", native: "Text in the file", ocr: "OCR for scans",
-  vlm: "Local vision model", remote: "Vision model at a provider",
+  hnsw: "Fast", exact: "Exact, never misses", ocr: "OCR for scans",
+  pypdf: "pypdf, simple", pdfplumber: "pdfplumber, keeps tables", pdfium: "PDFium, fastest", docling: "Docling, understands layout",
+  tesseract: "Tesseract OCR", simple: "Simple libraries", recursive: "Automatic, at natural breaks", fixed: "Equal length", sentence: "Sentences",
+  paragraph: "Paragraphs", heading: "Headings", page: "Pages", separator: "Your own mark", token: "Tokens", semantic: "Where the meaning changes", none: "Do not split",
+  email: "Email addresses", phone: "Phone numbers", card: "Card numbers", iban: "Bank accounts (IBAN)",
+  question: "The question", documents: "Documents and data found", answer: "The answer",
+  vlm: "Local vision model", llm: "AI model",
 };
 const SERVERS = {RAG_POSTGRES_URL: "PostgreSQL", RAG_SEARCH_MARIADB_URL: "MariaDB", RAG_ELASTICSEARCH_URL: "Elasticsearch", RAG_QDRANT_URL: "Qdrant"};
 const BASES = {RAG_MARIADB_URL: "MariaDB", RAG_MYSQL_URL: "MySQL", RAG_BUSINESS_POSTGRES_URL: "PostgreSQL"};
-const FILES = ["txt", "md", "pdf", "docx", "pptx", "html", "csv", "xlsx", "png", "jpg"];
 let v = start(), sync = [], saved = false;
 v.password = random(16);
 
@@ -352,6 +389,7 @@ function models(s) {
   box.append(first, make("label", {}, caption, input));
   return box;
 }
+const hint = id => NOTES[id] ? [make("p", {className: "note", textContent: NOTES[id]})] : [];
 const asks = {};  // whether a model's provider needs an address
 
 function control(s) {
@@ -384,23 +422,25 @@ function control(s) {
     const box = choices(id, options, () => v[id], key => set(id, key));
     box.setAttribute("aria-label", title(s));
     row.append(make("span", {className: "name", textContent: title(s)}), box);
-  } else if (id === "RAG_FILE_TYPES") {
-    const box = make("div", {className: "pick"});
-    for (const kind of FILES) {
-      const input = make("input", {type: "checkbox", id: `${id}-${kind}`, onchange: () => set(id, FILES.filter(k => $(`${id}-${k}`).checked).join(","))});
+  } else if (s.choices) {
+    const box = make("div", {className: "pick"}), kinds = s.choices;
+    for (const kind of kinds) {
+      const input = make("input", {type: "checkbox", id: `${id}-${kind}`, onchange: () => set(id, kinds.filter(k => $(`${id}-${k}`).checked).join(","))});
       sync.push(() => { input.checked = list(v[id]).includes(kind); });
-      box.append(make("label", {}, input, kind));
+      box.append(make("label", {}, input, WORDS[kind] ?? kind));
     }
-    const note = make("p", {className: "note", textContent: "Types other than txt and md install large document tools."});
-    note.style.marginTop = "8px";
-    row.append(make("span", {className: "name", textContent: title(s)}), box, note);
+    row.append(make("span", {className: "name", textContent: title(s)}), box);
+  } else if (s.kind === "prompt") {
+    const input = make("textarea", {id, rows: 3, maxLength: 8000, oninput: () => set(id, input.value)});
+    sync.push(() => { if (input !== document.activeElement) input.value = v[id]; });
+    row.append(make("label", {className: "name", htmlFor: id, textContent: title(s)}), input);
   } else {
     const input = (s.kind === "secret" ? secret : field)(id, {oninput: () => set(id, input.value)});
     if (s.kind === "integer" || s.kind === "number") input.inputMode = "decimal";
     sync.push(() => { if (input !== document.activeElement) input.value = v[id]; });
     row.append(make("label", {className: "name", htmlFor: id, textContent: title(s)}), input);
   }
-  if (NOTES[id]) row.append(make("p", {className: "note", textContent: NOTES[id]}));
+  row.append(...hint(id));
   return row;
 }
 function build() {
@@ -460,6 +500,7 @@ function steps() {
   if (documents) step("Add a document. The folder has one to try.", "python3 start.py ingest documents/example.md");
   if (answers) step("Ask a question.", `python3 start.py ask "How much annual leave do I get?"` + (chat ? " --session-id first --scope examples/data/user.json" : ""));
   else if (on("RAG_SEARCH_ENABLED", v)) step("Search.", `python3 start.py retrieve "annual leave"`);
+  if (on("RAG_GUARDRAILS_ENABLED", v)) step("See what the guardrails do with a text.", `python3 start.py guard "What does Ana earn?"`);
   if (on("RAG_API_ENABLED", v)) step("Start the API.", "python3 start.py serve");
   $("steps").replaceChildren(...out);
   const names = extras(v).join(",");

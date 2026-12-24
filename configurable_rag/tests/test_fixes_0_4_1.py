@@ -16,9 +16,9 @@ from configurable_rag import Condition, Config, Rag
 from configurable_rag.config import Chunking
 from configurable_rag.errors import BudgetExceeded, ConfigurationError, IntegrationError
 from configurable_rag.filters import typed
-from configurable_rag.ingestion import TextPart, chunk_parts
 from configurable_rag.live import LiveTools
 from configurable_rag.models import Budget, LiteLLMGateway
+from configurable_rag.splitting import TextPart, chunk_parts
 from configurable_rag.types import CallResult, Chunk
 
 

@@ -37,6 +37,7 @@ You need Python 3.12 or 3.13. Docker is needed only if the databases should run 
 | Read your business data | Write the SQL queries in `queries.yaml` and the `queries` folder. Nothing else can run |
 | Filter by your own fields | Edit `fields.yaml` and set `RAG_FIELDS_FILE=fields.yaml` |
 | Change the code | Edit `src/configurable_rag`. Changes work at once, without installing again |
+| Read PDFs, scans or Office files, or split differently | See [docs/INGESTION.md](docs/INGESTION.md) |
 | Start the HTTP API | Switch it on in `setup.html`, then run `python3 start.py serve` |
 | Stop the databases | `docker compose stop`. Your data stays |
 

@@ -5,10 +5,10 @@
 3. Search databases: Elasticsearch, Qdrant, PostgreSQL/pgvector, MariaDB and SQLite.
 4. Retrieval: keyword, vector and hybrid search.
 5. Metadata filters: field types, AND/OR rules, mandatory filters and tenant separation.
-6. Document extraction: text, Markdown, PDF and supported Office/web/image formats.
-7. PDF extraction: native text, OCR, local vision models and remote vision through LiteLLM.
+6. Documents: text, Markdown, PDF, Word, PowerPoint, Excel, CSV, HTML, PNG and JPG, sent as a path, base64, link, text or upload.
+7. Extraction: pypdf, pdfplumber, PDFium, Docling, RapidOCR, Tesseract, local vision models and AI models with your own prompt.
 8. Page-level extraction routing: try the next configured extractor when text quality is low.
-9. Chunking: recursive, token-based, structure-based and semantic.
+9. Splitting: automatic, equal length, sentence, paragraph, heading, page, own mark, token, semantic or none, for each document.
 10. Reranking and parent-section/document expansion.
 11. Query rewriting and another retrieval attempt when too few suitable chunks are found.
 12. Retrieved-chunk scoring: raw, linear, sigmoid, LLM-based and registered custom methods.
@@ -17,7 +17,7 @@
 15. Stronger-model escalation when answer quality is low, followed by another check.
 16. Model retries and availability fallback through LiteLLM.
 17. Multiple model deployments, routing strategies and cooldowns.
-18. Guardrails: pattern blocking/redaction, semantic injection/content checks and optional LiteLLM Proxy policies.
+18. Guardrails: pattern blocking/redaction, hiding personal data, topic, injection and content checks, your own rules, editable prompts and optional LiteLLM Proxy policies.
 19. Live data through approved, parameterized, read-only SQL queries.
 20. Optional model routing between document retrieval and approved SQL tools.
 21. Batch ingestion from JSONL files with per-document metadata.

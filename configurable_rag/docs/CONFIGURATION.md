@@ -20,7 +20,7 @@ bulk/database ingestion, structured output and offline evaluation.
 | `followup_retrieval` | Optional bounded document searches for evidence gaps; requires evidence_check and retrieval |
 | `storage` | `backend`, connection environment variable, namespace; required for ingestion/retrieval |
 | `embeddings` | `litellm` alias or local `sentence_transformers` model, dimensions, batch size, revision |
-| `ingestion` | File allowlist, extractor, PDF mode/fallback, size/page limits, chunk strategy |
+| `ingestion` | File types, extraction methods, size/page limits, download servers, splitting; see [INGESTION.md](INGESTION.md) |
 | `retrieval` | Keyword/vector/hybrid, candidate count, top_k, optional raw-score filters and query recovery |
 | `reranking` | Local CrossEncoder model; requires retrieval and local-models extra |
 | `generation` | Model alias, citations, prompt file, context character budget; requires an evidence source |
@@ -55,16 +55,12 @@ All referenced files and the SQLite storage path are relative to the main YAML's
 to the shell's working directory. Model secrets are never placed in YAML; `.env` loading is not automatic.
 
 For PDF/image OCR install `[ocr]`; for local VLM conversion install `[vision]`.
-Image files require explicit `pdf_mode: ocr` or `vlm`; native mode does not silently enable OCR.
+PNG and JPG files use `image_method`; a PDF is never sent to OCR or a model unless a setting or the call says so.
 Docling 2.130.0 is pinned and its adapter API was inspected; model conversion was not run in this environment.
 
 ## Chunking
 
-- `recursive`: paragraph/sentence/word-aware windows; `size` and `overlap` are **characters**.
-- `structure`: preserve Markdown heading boundaries and PDF page provenance, then character windows.
-- `token`: actual configured Hugging Face tokenizer; `size` and `overlap` are tokens. Requires `tokenizer` and tokenizers extra.
-- `semantic`: embed paragraphs, split when adjacent cosine similarity is below `semantic_threshold` or the character size
-  limit is reached. Requires embeddings and `overlap: 0`. The semantic threshold is not an answer-confidence score.
+Ten methods, from equal windows to splitting by meaning, are described in [INGESTION.md](INGESTION.md#splitting).
 
 ```yaml
 ingestion:
@@ -115,6 +111,8 @@ and content-policy rejection do not. Each fallback model undergoes the same outp
 causes fallback. Model aliases must be explicitly configured with endpoints approved for the data they will receive.
 
 ## Guardrails
+
+The choices, prompts and `.env` settings are in [GUARDRAILS.md](GUARDRAILS.md).
 
 ```yaml
 guardrails:

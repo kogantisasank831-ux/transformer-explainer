@@ -7,6 +7,17 @@ from typing import Any, Protocol
 
 
 @dataclass(frozen=True)
+class TextPart:
+    """Extracted text, with where it stood in the document."""
+
+    text: str
+    page: int | None = None
+    section: str | None = None
+    method: str = "text"
+    parent_key: str = ""
+
+
+@dataclass(frozen=True)
 class Chunk:
     id: str
     document_id: str

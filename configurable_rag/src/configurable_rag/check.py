@@ -28,13 +28,11 @@ HINTS = {
 
 def extras(config: Config) -> list[str]:
     """The pip extras the configuration needs."""
-    c, files = config, set(config.ingestion.file_types) if config.ingestion.enabled else set()
-    mode, by_page = c.ingestion.pdf_mode, "pdf" in files and c.ingestion.page_routing.enabled
-    pages = by_page or ("pdf" in files and "remote" in (mode, c.ingestion.pdf_fallback))
+    c = config
+    files = set(c.ingestion.file_types) if c.ingestion.enabled else set()
+    methods = c.ingestion.methods_on() if files else set()
     local = c.embeddings.enabled and c.embeddings.provider == "sentence_transformers"
-    semantic = (c.guardrails.injection_detection, c.guardrails.content_safety)
-    scanned = bool(files & {"pdf", "png", "jpg"})
-    docling = bool(files - {"txt", "md", "pdf"}) or ("pdf" in files and mode == "native")
+    semantic = c.guardrails.semantic().values() if c.guardrails.enabled else ()
     reads = {source.dialect for source in c.live_data.sources.values()} if c.live_data.enabled else set()
     needed = {
         "llm": bool(models_in_use(c)),
@@ -43,15 +41,17 @@ def extras(config: Config) -> list[str]:
         "postgres": c.storage.enabled and c.storage.backend == "pgvector" and c.embeddings.enabled,
         "local-models": local
         or c.reranking.enabled
-        or any(guard.enabled and guard.provider == "transformers" for guard in semantic),
+        or any(guard.provider == "transformers" for guard in semantic),
         "mysql": "mysql" in reads or (c.storage.enabled and c.storage.backend == "mariadb"),
         "api": c.api.enabled,
         "structured": c.structured_output.enabled,
         "evaluation": c.evaluation.enabled and c.evaluation.engine == "ragas",
-        "documents": docling,
-        "pdf": pages,
-        "ocr": by_page or (scanned and mode == "ocr"),
-        "vision": scanned and mode == "vlm",
+        "files": bool(files - {"txt", "md"}),
+        "documents": "docling" in methods,
+        "tokenizers": c.ingestion.enabled and c.ingestion.chunking.strategy == "token",
+        "ocr": "ocr" in methods,
+        "tesseract": "tesseract" in methods,
+        "vision": "vlm" in methods,
     }
     return [name for name, on in needed.items() if on]
 
@@ -151,21 +151,43 @@ def check(config: Config, base: Path, *, models: bool = True) -> list[dict[str, 
 
         for source in config.live_data.sources:
             attempt(f"Business data ({source})", query(source))
+    needs = extras(config)
+    if "tesseract" in needs:
+
+        def tesseract() -> str:
+            sdk, wanted = optional("pytesseract", "tesseract"), config.ingestion.tesseract_languages
+            try:
+                missing = set(wanted.split("+")) - set(sdk.get_languages())
+            except sdk.TesseractNotFoundError:
+                raise ValueError("install the program Tesseract on this computer") from None
+            if missing:
+                raise ValueError(f"install the Tesseract languages {', '.join(sorted(missing))}")
+            return "works"
+
+        attempt("Tesseract", tesseract)
     for name, needed, module, extra in (
         ("Reranking", config.reranking.enabled, "sentence_transformers", "local-models"),
         ("JSON answers", config.structured_output.enabled, "jsonschema", "structured"),
-        ("Documents such as PDF or Word", _needs_docling(config), "docling", "documents"),
+        ("PDF, Office and web files", "files" in needs, "pdfplumber", "files"),
+        ("Docling", "documents" in needs, "docling", "documents"),
+        ("OCR", "ocr" in needs, "rapidocr", "ocr"),
+        ("Local vision model", "vision" in needs, "docling", "vision"),
     ):
         if needed:
             attempt(
                 name,
-                lambda module=module, extra=extra: optional(module, extra) and "installed, model not tried",
+                lambda module=module, extra=extra: optional(module, extra) and "installed, not tried",
             )
     if config.api.enabled:
 
         def api() -> str:
             for module in ("fastapi", "uvicorn"):
                 optional(module, "api")
+            if config.api.documents.enabled:
+                optional("python_multipart", "api")
+                folder = base / config.api.documents.folder
+                if not folder.is_dir():
+                    return f"ready to start; calls with a path need the folder {folder}"
             env(config.api.api_key_env)
             return "ready to start"
 
@@ -173,13 +195,6 @@ def check(config: Config, base: Path, *, models: bool = True) -> list[dict[str, 
     if models:
         _check_models(config, attempt)
     return results
-
-
-def _needs_docling(config: Config) -> bool:
-    cfg = config.ingestion
-    if not cfg.enabled or not set(cfg.file_types) - {"txt", "md"}:
-        return False
-    return not (set(cfg.file_types) <= {"txt", "md", "pdf"} and cfg.pdf_mode == "remote")
 
 
 def _check_models(config: Config, attempt: Callable[..., None]) -> None:

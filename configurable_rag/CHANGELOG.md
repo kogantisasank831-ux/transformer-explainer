@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.7.0 (2026-12-24)
+
+Choose how files are read, how they are split and how they are sent, for the whole package or for one document; see
+[docs/INGESTION.md](docs/INGESTION.md).
+
+### Added
+
+- Splitting by equal length, sentence, paragraph, page, own mark or not at all, besides the four earlier methods.
+- PDFs with pypdf, pdfplumber (keeps tables) or PDFium; scans with RapidOCR or Tesseract; pages and pictures with an AI
+  model and your own prompt. `docx`, `pptx`, `xlsx`, `html` and `csv` with small libraries.
+- `rag.ingest_document()` and `POST /documents` take a path, base64, a link or text, and each call names which.
+  `POST /documents/upload` takes a form upload, `DELETE /documents/{id}` deletes. All are off by default.
+- `splitting` and `extraction` for one call, in Python, the API, `rag ingest` and manifests.
+
+### Changed
+
+- PDFs, pictures and Office files no longer need Docling, which stays available as a method. Passages of these files
+  can differ from before; add the files again to get them.
+- `RAG_PDF_MODE` still works: `native` means `docling`, `remote` means `llm`. Use `RAG_PDF_METHOD`. In `rag.yaml`,
+  `pdf_mode` and `extractor` are now `pdf_method` and `office_method`; the error message says so.
+- The splitting method `structure` is now called `heading`. The old name still works.
+- The install extra `pdf` is now `files`. New: `tesseract`. `ocr` no longer installs Docling.
+- With `RAG_PDF_PAGE_CHECK_ENABLED`, an empty page no longer refuses the whole file.
+- A model that reads pages gets one call for each page on top of `RAG_MAX_MODEL_CALLS`. Longer scans used to fail.
+- A damaged or unreadable file gives status 422 instead of 503. Request errors no longer repeat what was sent.
+
+### Fixed
+
+- A page whose extraction failed could be left out of the document without an error.
+- PDFs that are encrypted only to restrict printing were refused.
+
+## 0.6.0 (2026-12-24)
+
+Guardrails can be chosen one by one, with prompts of your own; see [docs/GUARDRAILS.md](docs/GUARDRAILS.md).
+
+### Added
+
+- Refuse questions about other topics, hide personal data without AI, and up to three rules of your own on the setup
+  page. `rag.yaml` takes any number.
+- `prompt` and `applies_to` for every AI guardrail, and a message of your choice for refused questions.
+- `rag guard` and `rag.try_guardrails()` show what the rules do with a text.
+
+### Changed
+
+- Guardrails that share a model share one call per text. Before, each cost one call for every document.
+- With no `policies`, the content check now looks for hate, threats, sexual content, self-harm and crime. It was only
+  told to look for "unsafe".
+- The audit trail names the rule that refused a question.
+- Questions stopped under 0.5.0 cannot be resumed after the upgrade; ask them again.
+
 ## 0.5.0 (2026-12-24)
 
 Answers now run as a LangGraph workflow, and a stopped question can be resumed; see

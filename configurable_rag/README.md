@@ -74,7 +74,7 @@ Original compressed evidence is returned separately for inspection. Live validat
 | Escalation | Low quality triggers the configured model, followed by another quality check |
 | Live data | Named read-only SQL templates; PostgreSQL, MySQL/MariaDB, SQLite; bound parameters and trusted scope |
 | Routing | Explicit tool calls, or separately enabled model selection of approved tools |
-| Guardrails | Pattern rules, LLM/local semantic injection and content checks, optional LiteLLM Proxy |
+| Guardrails | Pattern rules, personal data, topic, injection and content checks, your own rules with [your own prompts](docs/GUARDRAILS.md), optional LiteLLM Proxy |
 | Intelligent decisions | Question decomposition, approved source/tool selection, clarification, evidence coverage/conflict checks and bounded targeted retrieval |
 | Additional options | Parent expansion, JSONL manifests, snapshot/incremental DB ingestion, JSON-schema output, built-in/Ragas evaluation |
 | Interfaces | Python SDK, argparse CLI, authenticated optional FastAPI service |
@@ -210,7 +210,9 @@ rag --config examples/api.yaml serve
 ```
 
 `examples/api.yaml` reads the same SQLite demo index after the local ingestion quickstart. Enabled routes:
-`GET /health`, `POST /retrieve`, `POST /ask`, `POST /requests/{id}/resume`, `POST /tools/{name}`, `GET` and `DELETE /sessions/{id}`. Routes for disabled capabilities do not exist.
+`GET /health`, `POST /retrieve`, `POST /ask`, `POST /requests/{id}/resume`, `POST /tools/{name}`, `GET` and `DELETE /sessions/{id}`. With
+`api.documents.enabled`, also `POST /documents`, `POST /documents/upload` and `DELETE /documents/{id}`; see
+[docs/INGESTION.md](docs/INGESTION.md). Routes for disabled capabilities do not exist.
 All application endpoints require `Authorization: Bearer <key>`.
 
 ```bash
@@ -222,7 +224,7 @@ curl http://127.0.0.1:8000/retrieve \
 
 This initial API uses a deployment-level API key and optional static `api.trusted_scope`. For multiple tenant users,
 embed the SDK behind your existing identity layer and derive scope from verified identity. The API never accepts client
-scope or filesystem paths. Ingestion is through the trusted CLI/SDK. There is no job queue or browser frontend.
+scope, and a path only inside the documents folder. There is no job queue or browser frontend.
 It creates an isolated pipeline per request; use remote model endpoints for efficient API serving. Local model reuse/pooling
 across API requests requires application lifecycle integration.
 
@@ -260,7 +262,7 @@ They use no paid LLM API. The live SQL fixture uses SQLite. See the validation r
 ## Operational boundaries
 
 - See [CHANGELOG.md](CHANGELOG.md) for changes and upgrade steps.
-- This is a functional 0.5 package, not a claim of production certification or universal connector compatibility.
+- This is a functional 0.6 package, not a claim of production certification or universal connector compatibility.
 - PostgreSQL and MariaDB vector search uses an approximate HNSW index above 10,000 permitted rows and an exact comparison below that;
   set `storage.vector_index: exact` to always compare every row. Its lexical path uses PostgreSQL full-text ranking. Elasticsearch uses BM25.
   MariaDB uses the index only while it fits in `mhnsw_max_cache_size`; see [docs/ENV.md](docs/ENV.md#documents-in-mariadb).

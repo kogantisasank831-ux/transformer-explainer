@@ -1,15 +1,17 @@
 # Current work
 
 Status: `active`. Phases 1 (PostgreSQL tracking), 2 (settings from `.env`), 3 (LangGraph workflow), 4 (setup page and
-ZIP) and 5 (MariaDB document search) are complete on pull request 2 as 0.5.0. Next is phase 6: proof and release. Phases and open decisions:
-https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
+ZIP) and 5 (MariaDB document search) were merged with pull request 2 as 0.5.0. Guardrails with own prompts
+(0.6.0) and complete document ingestion (0.7.0: ways to send, read and split) are on branch
+`claude/project-thread-hau574`, pull request 3, not merged. Next is phase 6: proof and release. Phases and open
+decisions: https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 
-Checks on 2026-12-24, Python 3.12: see "Release 0.5.0" in [docs/VALIDATION.md](docs/VALIDATION.md).
+Checks on 2026-12-24, Python 3.12: see "Release 0.7.0" in [docs/VALIDATION.md](docs/VALIDATION.md).
 
 Known gaps:
 
-1. No run with a real LLM or embedding model, and no evaluation set of real questions.
-2. PDF through Docling, OCR and local vision models never run.
+1. No run with a real LLM or embedding model, and no evaluation set of real questions. Guardrail prompts need the same check.
+2. Docling, the local vision model and splitting by tokens never run: they need Hugging Face. AI extraction ran only with a stand-in model.
 3. API has one shared key and one fixed scope, so the audit trail cannot tell its users apart.
 4. No CI for this package; the container image has not been built.
 5. `docs/RAG_Workflow_Code_and_Audit.docx` still describes 0.4 and local SQLite state.

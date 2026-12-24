@@ -391,7 +391,7 @@ def test_pdf_page_routing_remote_vision_prompt_and_page_numbers(tmp_path: Path) 
     from pypdf import PdfWriter
     from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-    from configurable_rag.ingestion import extract
+    from configurable_rag.extraction import extract
 
     path = tmp_path / "mixed.pdf"
     writer = PdfWriter()
@@ -424,7 +424,7 @@ def test_pdf_page_routing_remote_vision_prompt_and_page_numbers(tmp_path: Path) 
                 "file_types": ["pdf"],
                 "vision_model": "vision",
                 "extraction_prompt_file": "extract.txt",
-                "page_routing": {"enabled": True, "stages": ["native", "remote"], "min_chars": 20},
+                "page_routing": {"enabled": True, "stages": ["pypdf", "llm"], "min_chars": 20},
             },
         }
     )
@@ -437,7 +437,7 @@ def test_pdf_page_routing_remote_vision_prompt_and_page_numbers(tmp_path: Path) 
     gateway = Capture(["Remote transcription of the blank test page with enough content."])
     budget = Budget.from_config(cfg)
     parts = extract(path, cfg.ingestion, gateway=gateway, budget=budget, base=tmp_path)
-    assert [(p.page, p.method) for p in parts] == [(1, "pdf_remote"), (2, "pdf_native")]
+    assert [(p.page, p.method) for p in parts] == [(1, "llm"), (2, "pypdf")]
     assert gateway.aliases == ["vision"]
     assert gateway.messages[0]["content"][0]["text"].startswith("Transcribe the page")
     assert gateway.messages[0]["content"][1]["image_url"]["url"].startswith("data:image/png;base64,")

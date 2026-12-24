@@ -5,10 +5,10 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .errors import ConfigurationError
 
@@ -77,12 +77,43 @@ class Embeddings(Feature):
     revision: str = "default"  # increment when model behind an endpoint changes
 
 
+SplitMethod = Literal[
+    "recursive",
+    "fixed",
+    "sentence",
+    "paragraph",
+    "heading",
+    "page",
+    "separator",
+    "token",
+    "semantic",
+    "none",
+]
+PdfMethod = Literal["pypdf", "pdfplumber", "pdfium", "docling", "ocr", "tesseract", "vlm", "llm"]
+ImageMethod = Literal["ocr", "tesseract", "vlm", "llm"]
+OfficeMethod = Literal["simple", "docling"]
+METHODS: dict[str, tuple[str, ...]] = {
+    "pdf": get_args(PdfMethod),
+    "image": get_args(ImageMethod),
+    "office": get_args(OfficeMethod),
+    "text": ("simple",),
+}
+# Small libraries, installed together, so that any call may use them. The others cost money, time or disk space.
+LIGHT_METHODS = {"simple", "pypdf", "pdfplumber", "pdfium"}
+
+
 class Chunking(Strict):
-    strategy: Literal["recursive", "token", "structure", "semantic"] = "recursive"
+    strategy: SplitMethod = "recursive"
     size: int = Field(1200, ge=16, le=100000)
     overlap: int = Field(120, ge=0)
+    separator: str | None = Field(None, min_length=1, max_length=200)
     tokenizer: str | None = None
     semantic_threshold: float = Field(0.65, ge=-1, le=1)
+
+    @field_validator("strategy", mode="before")
+    @classmethod
+    def earlier_name(cls, value: Any) -> Any:
+        return "heading" if value == "structure" else value
 
     @model_validator(mode="after")
     def check(self) -> Chunking:
@@ -92,15 +123,41 @@ class Chunking(Strict):
             raise ValueError("semantic chunking requires overlap: 0")
         if self.strategy == "token" and not self.tokenizer:
             raise ValueError("token chunking requires tokenizer")
+        if self.strategy == "separator" and not self.separator:
+            raise ValueError("splitting at a separator requires separator")
         return self
 
 
+class Splitting(Strict):
+    """What one call may choose. Anything left out comes from the settings."""
+
+    method: SplitMethod | None = None
+    size: int | None = None
+    overlap: int | None = None
+    separator: str | None = None
+
+
+class Extraction(Strict):
+    """What one call may choose. Anything left out comes from the settings."""
+
+    method: PdfMethod | OfficeMethod | None = None
+    prompt: str | None = Field(None, min_length=1, max_length=8000)
+
+
 class PageRouting(Feature):
-    stages: list[Literal["native", "ocr", "vlm", "remote"]] = ["native", "ocr"]
+    stages: list[PdfMethod] = ["pypdf", "ocr"]
     min_chars: int = Field(40, ge=1)
     min_alphanumeric_ratio: float = Field(0.35, ge=0, le=1)
     max_replacement_ratio: float = Field(0.02, ge=0, le=1)
     on_low_quality: Literal["error", "keep"] = "error"
+
+    @field_validator("stages", mode="before")
+    @classmethod
+    def earlier_names(cls, value: Any) -> Any:
+        names = {"native": "pypdf", "remote": "llm"}
+        if not isinstance(value, list):
+            return value
+        return [names.get(v, v) if isinstance(v, str) else v for v in value]
 
     @model_validator(mode="after")
     def check(self) -> PageRouting:
@@ -114,19 +171,48 @@ class Ingestion(Feature):
         "txt",
         "md",
     ]
-    extractor: Literal["auto", "text", "docling"] = "auto"
-    pdf_mode: Literal["native", "ocr", "vlm", "remote"] = "native"
-    pdf_fallback: Literal["ocr", "vlm", "remote"] | None = None
+    pdf_method: PdfMethod = "pypdf"
+    pdf_fallback: Literal["ocr", "tesseract", "vlm", "llm"] | None = None  # for pages with too little text
     page_routing: PageRouting = Field(default_factory=PageRouting)
+    image_method: ImageMethod = "ocr"
+    office_method: OfficeMethod = "simple"  # docx, pptx, xlsx, html and csv
+    # Methods that a single call may name besides the ones above and the small libraries.
+    per_call_methods: list[Literal["docling", "ocr", "tesseract", "vlm", "llm"]] = Field(default_factory=list)
     vision_model: str | None = None
+    extraction_prompt: str | None = Field(None, min_length=1, max_length=8000)
     extraction_prompt_file: str | None = None
+    tesseract_languages: str = Field("eng", pattern=r"^[A-Za-z_]+(\+[A-Za-z_]+)*$")
     render_scale: float = Field(1.5, ge=0.5, le=3)
     max_image_pixels: int = Field(16000000, ge=10000)
     min_extracted_chars: int = Field(40, ge=1)
     max_pages: int = Field(200, ge=1, le=10000)
     vlm_model: Literal["smoldocling", "granite_docling"] = "granite_docling"
     max_file_bytes: int = Field(20 * 1024 * 1024, ge=1, le=1024 * 1024 * 1024)
+    download_hosts: list[str] = Field(default_factory=list)  # servers that files may be downloaded from
     chunking: Chunking = Field(default_factory=Chunking)
+
+    @model_validator(mode="before")
+    @classmethod
+    def renamed(cls, data: Any) -> Any:
+        for old, new in (
+            ("pdf_mode", "pdf_method: pypdf, docling, ocr, vlm or llm (native is docling, remote is llm)"),
+            ("extractor", "office_method: simple or docling"),
+        ):
+            if isinstance(data, dict) and old in data:
+                raise ValueError(f"ingestion.{old} was replaced by {new}")
+        return data
+
+    def methods_on(self) -> set[str]:
+        """Every method that a file can need."""
+        kinds, on = set(self.file_types), {str(method) for method in self.per_call_methods}
+        if "pdf" in kinds:
+            on |= set(self.page_routing.stages) if self.page_routing.enabled else {self.pdf_method}
+            on |= {self.pdf_fallback} if self.pdf_fallback else set()
+        if kinds & {"png", "jpg"}:
+            on.add(self.image_method)
+        if kinds & {"docx", "pptx", "html", "csv", "xlsx"}:
+            on.add(self.office_method)
+        return on
 
 
 class FieldRule(Strict):
@@ -297,6 +383,10 @@ class SemanticGuard(Feature):
     provider: Literal["llm", "transformers"] = "llm"
     model: str | None = None
     threshold: float = Field(0.5, ge=0, le=1)
+    # What to look for, in your own words. The package adds the answer format around it.
+    prompt: str | None = Field(None, min_length=1, max_length=8000)
+    # Empty: the usual places for this guard, see Guardrails.semantic().
+    applies_to: list[Literal["question", "documents", "answer"]] | None = Field(None, min_length=1)
     blocked_labels: list[str] = ["unsafe"]
     policies: list[str] = Field(default_factory=list)
     max_segment_chars: int = Field(2000, ge=100, le=20000)
@@ -342,9 +432,38 @@ class Retry(Feature):
 class Guardrails(Feature):
     injection_detection: SemanticGuard = Field(default_factory=SemanticGuard)
     content_safety: SemanticGuard = Field(default_factory=SemanticGuard)
+    topic: SemanticGuard = Field(default_factory=SemanticGuard)  # prompt: what questions may be about
+    custom: dict[Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,39}$")], SemanticGuard] = Field(
+        default_factory=dict
+    )
     mode: Literal["local_rules", "litellm_proxy"] = "local_rules"
     blocked_patterns: list[str] = Field(default_factory=list)
     redact_patterns: list[str] = Field(default_factory=list)
+    redact_types: list[Literal["email", "phone", "card", "iban"]] = Field(default_factory=list)
+    message: str | None = Field(None, max_length=1000)  # shown to the person whose question is refused
+
+    @model_validator(mode="after")
+    def check(self) -> Guardrails:
+        if reserved := {"injection", "content", "topic"} & set(self.custom):
+            raise ValueError(f"custom guards need another name than {', '.join(sorted(reserved))}")
+        for name, guard in {"topic": self.topic, **self.custom}.items():
+            if guard.enabled and guard.provider == "llm" and not guard.prompt:
+                raise ValueError(f"guard {name} needs a prompt")
+        return self
+
+    def semantic(self) -> dict[str, SemanticGuard]:
+        """The guards that are on, each with the places where it looks."""
+        usual: list[tuple[str, SemanticGuard, list[str]]] = [
+            ("injection", self.injection_detection, ["question", "documents"]),
+            ("content", self.content_safety, ["question", "documents", "answer"]),
+            ("topic", self.topic, ["question"]),
+            *((name, guard, ["question", "answer"]) for name, guard in self.custom.items()),
+        ]
+        return {
+            name: guard.model_copy(update={"applies_to": guard.applies_to or places})
+            for name, guard, places in usual
+            if guard.enabled
+        }
 
 
 class ToolParameter(Strict):
@@ -379,7 +498,14 @@ class Concurrency(Feature):
     max_requests: int = Field(4, ge=1, le=64)
 
 
+class APIDocuments(Feature):
+    """Let API callers add and delete documents."""
+
+    folder: str = Field("documents", min_length=1)  # a path in a call must stay inside it
+
+
 class API(Feature):
+    documents: APIDocuments = Field(default_factory=APIDocuments)
     concurrency: Concurrency = Field(default_factory=Concurrency)
     api_key_env: str | None = None
     host: str = "127.0.0.1"
@@ -544,6 +670,8 @@ class Config(Strict):
             model(self.sessions.summarisation.model)
         if self.api.concurrency.enabled:
             require(self.api.enabled, "concurrency requires API")
+        if self.api.documents.enabled:
+            require(self.api.enabled and self.ingestion.enabled, "API documents require API and ingestion")
         if self.freshness.enabled:
             require(self.retrieval.enabled, "freshness requires retrieval")
             for field in (
@@ -721,27 +849,25 @@ class Config(Strict):
             if self.evaluation.engine == "ragas":
                 model(self.evaluation.model)
         if self.ingestion.enabled:
-            modes = {self.ingestion.pdf_mode, self.ingestion.pdf_fallback}
-            if self.ingestion.page_routing.enabled:
-                modes.update(self.ingestion.page_routing.stages)
-            if "remote" in modes:
+            if "llm" in self.ingestion.methods_on():
                 model(self.ingestion.vision_model)
             require(
                 not (self.ingestion.page_routing.enabled and self.ingestion.pdf_fallback),
-                "page_routing and whole-document pdf_fallback are mutually exclusive",
+                "use either page_routing or pdf_fallback",
             )
-        for semantic in (self.guardrails.injection_detection, self.guardrails.content_safety):
-            if semantic.enabled:
-                require(self.guardrails.enabled, "semantic guards require guardrails.enabled")
-                require(bool(semantic.model), "semantic guard requires model")
-                if semantic.provider == "llm":
-                    model(semantic.model)
+        for semantic in self.guardrails.semantic().values():
+            require(self.guardrails.enabled, "semantic guards require guardrails.enabled")
+            require(bool(semantic.model), "semantic guard requires model")
+            if semantic.provider == "llm":
+                model(semantic.model)
         if self.guardrails.enabled:
             for pattern in self.guardrails.blocked_patterns + self.guardrails.redact_patterns:
                 re.compile(pattern)
             if self.guardrails.mode == "litellm_proxy":
                 require(
-                    not self.guardrails.blocked_patterns and not self.guardrails.redact_patterns,
+                    not self.guardrails.blocked_patterns
+                    and not self.guardrails.redact_patterns
+                    and not self.guardrails.redact_types,
                     "proxy mode uses gateway policies; local patterns require local_rules",
                 )
                 active = []
@@ -774,8 +900,8 @@ class Config(Strict):
                     active.append(self.ingestion.vision_model)
                 if self.evaluation.enabled and self.evaluation.engine == "ragas":
                     active.append(self.evaluation.model)
-                for semantic in (self.guardrails.injection_detection, self.guardrails.content_safety):
-                    if semantic.enabled and semantic.provider == "llm":
+                for semantic in self.guardrails.semantic().values():
+                    if semantic.provider == "llm":
                         active.append(semantic.model)
                 if self.fallback.enabled:
                     active.extend(x for values in self.fallback.models.values() for x in values)
