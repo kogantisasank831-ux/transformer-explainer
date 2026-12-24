@@ -263,6 +263,8 @@ class Tracking(Strict):
     namespace: str = "rag"  # table prefix; give each application sharing a database its own
     retention_days: int = Field(365, ge=1, le=3650)
     store_text: bool = True  # questions, answers and tool parameters
+    # How long a stopped request can be resumed. Until then its evidence is kept too. 0 switches it off.
+    resume_hours: int = Field(1, ge=0, le=168)
     timeout_seconds: float = Field(10, ge=1, le=120)
 
     @model_validator(mode="after")

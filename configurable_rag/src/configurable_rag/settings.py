@@ -62,6 +62,14 @@ SETTINGS: tuple[Setting, ...] = (
         True,
         "tracking.store_text",
     ),
+    Setting(
+        "RAG_RESUME_HOURS",
+        REQUIRED,
+        "Hours in which a stopped request can continue; 0 is off",
+        "integer",
+        1,
+        "tracking.resume_hours",
+    ),
     switch("RAG_SEARCH_ENABLED", SEARCH, "Search documents", "storage.enabled", True),
     Setting(
         "RAG_SEARCH_DATABASE",

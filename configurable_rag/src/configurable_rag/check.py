@@ -89,6 +89,8 @@ def check(config: Config, base: Path, *, models: bool = True) -> list[dict[str, 
         store = create_tracking(config)
         try:
             store.prepare()
+            if config.generation.enabled:
+                store.saver()
         finally:
             store.close()
 

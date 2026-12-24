@@ -39,6 +39,9 @@ Every question, answer, search, live query, ingestion and deletion is recorded i
 ones. Several servers can share the same chats. The tables are created and upgraded automatically.
 See [docs/TRACKING.md](docs/TRACKING.md) for the tables, settings, retention and privacy options.
 
+Answers run as a LangGraph workflow. A question that was stopped by a crash or an outage continues after its last
+finished step with `rag resume`; see [docs/WORKFLOW.md](docs/WORKFLOW.md).
+
 ## Intelligent retrieval (0.3)
 
 Optional question planning, pre-answer evidence checks and bounded follow-up searches are now available.
@@ -205,7 +208,7 @@ rag --config examples/api.yaml serve
 ```
 
 `examples/api.yaml` reads the same SQLite demo index after the local ingestion quickstart. Enabled routes:
-`GET /health`, `POST /retrieve`, `POST /ask`, `POST /tools/{name}`, `GET` and `DELETE /sessions/{id}`. Routes for disabled capabilities do not exist.
+`GET /health`, `POST /retrieve`, `POST /ask`, `POST /requests/{id}/resume`, `POST /tools/{name}`, `GET` and `DELETE /sessions/{id}`. Routes for disabled capabilities do not exist.
 All application endpoints require `Authorization: Bearer <key>`.
 
 ```bash

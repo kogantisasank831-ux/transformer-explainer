@@ -67,7 +67,7 @@ class ScriptedGateway:
         budget.consume(alias, "test_completion")
         self.aliases.append(alias)
         response = self.responses.pop(0)
-        if isinstance(response, Exception):
+        if isinstance(response, BaseException):
             raise response
         return CallResult(response, alias)
 

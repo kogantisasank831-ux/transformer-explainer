@@ -159,9 +159,14 @@ not executed.
 
 ## Release 0.5.0, 24 December 2026
 
-265 local tests pass; they use SQLite in place of PostgreSQL. 15 integration tests pass on real servers: 8 for tracking
-and 3 for search and live SQL on PostgreSQL 17 with pgvector 1.0, and one each on Qdrant 1.19.0, Elasticsearch 8.19.3,
-MySQL 8.4 and MariaDB 11.4. The MySQL test ran before the `.env` work, which did not change the live SQL code.
+298 local tests pass; they use SQLite in place of PostgreSQL. 18 integration tests pass on real servers: 11 for tracking
+and resuming and 3 for search and live SQL on PostgreSQL 17 with pgvector, and one each on Qdrant 1.19.0,
+Elasticsearch 8.19.3, MySQL 8.4 and MariaDB 11.4. The 10 cases that need a real model were skipped.
+
+Resuming was tested by stopping a question at each of its 8 model calls. Every time the resumed question repeated only
+the interrupted call. With real API processes, the first was killed while the model was writing; the second refused the
+question for 35 seconds, then finished it with one model call. Afterwards 150 questions from 8 parallel clients were
+answered, and no saved steps were left behind. Saving the steps added about 22 ms to a question's median time.
 
 With only a `.env` file, a query file and a stand-in model server, `rag check`, `init`, `ingest` and `ask` worked with
 documents in PostgreSQL, Elasticsearch, Qdrant and SQLite, each answering from a document and from MariaDB. Switching

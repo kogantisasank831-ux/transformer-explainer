@@ -8,6 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .adapters.common import env, optional
 from .config import Condition, Group, Strict, load_config, locate
 from .errors import AccessDenied, Busy, ConfigurationError, FeatureDisabled, GuardrailBlocked, RagError
@@ -20,6 +21,7 @@ class QueryRequest(Strict):
     filters: Condition | Group | None = None
     tools: list[ToolCall] | None = None
     session_id: str | None = None
+    request_id: str | None = None
 
 
 class ToolRequest(Strict):
@@ -55,7 +57,10 @@ def create_app(config_path: str | Path | None = None) -> Any:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> Any:
         nonlocal runtime
-        await run_in_threadpool(tracking.prepare)  # do not accept requests that cannot be recorded
+        # Do not accept requests that cannot be recorded.
+        await run_in_threadpool(tracking.prepare)
+        if cfg.generation.enabled:
+            await run_in_threadpool(tracking.saver)
         if cfg.api.concurrency.enabled:
             from .runtime import Runtime
 
@@ -82,7 +87,7 @@ def create_app(config_path: str | Path | None = None) -> Any:
 
     app = FastAPI(
         title="Configurable RAG",
-        version="0.5.0",
+        version=__version__,
         lifespan=lifespan,
         dependencies=[Depends(authenticate)],
         docs_url=None,
@@ -112,6 +117,8 @@ def create_app(config_path: str | Path | None = None) -> Any:
         async def retrieve(request: QueryRequest) -> Any:
             if request.session_id is not None:
                 raise ConfigurationError("Session context is supported by /ask only")
+            if request.request_id is not None:
+                raise ConfigurationError("request_id is supported by /ask only")
             if request.tools:
                 raise ConfigurationError("Use /ask or /tools for live data")
             return await execute(
@@ -133,9 +140,14 @@ def create_app(config_path: str | Path | None = None) -> Any:
                         scope=scope,
                         tool_calls=request.tools,
                         session_id=request.session_id,
+                        request_id=request.request_id,
                     )
                 )
             )
+
+        @app.post("/requests/{request_id}/resume")
+        async def resume(request_id: str) -> Any:
+            return await execute(lambda rag: asdict(rag.resume(request_id, scope=scope)))
 
     if cfg.live_data.enabled:
 

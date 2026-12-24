@@ -12,6 +12,7 @@ tracking:                          # every line is optional; these are the defau
   namespace: rag                   # table prefix; use another one per application in a shared database
   retention_days: 365              # older records are deleted
   store_text: true                 # false: keep no questions, answers or tool parameters
+  resume_hours: 1                  # how long a stopped question can continue; 0 switches it off
   timeout_seconds: 10
 ```
 
@@ -31,6 +32,8 @@ servers start together, one upgrades and the others wait. A server older than it
 | `latency_seconds`, `prompt_tokens`, `completion_tokens`, `model_calls`, and counters | usage |
 
 - A row starts as `started`. If it stays that way, the server stopped before finishing, or could not save the end.
+- `attempts` is above 1 when the question was resumed, and `resume_until` is set while it still can be. See
+  [WORKFLOW.md](WORKFLOW.md) for resuming and for the tables LangGraph adds.
 - Token counts are the ones the model provider reports, for answers and embeddings. They are never estimated.
 - A question refused by a rule or for its size is recorded without its text.
 - Requests refused before they reach the package are not recorded: a wrong API key, invalid JSON, or HTTP 429.
@@ -58,7 +61,7 @@ FROM rag_requests WHERE operation = 'ask' GROUP BY day ORDER BY day;
 `sessions.ttl_seconds` limits how long follow-up questions remember earlier turns. The history itself stays for
 `retention_days`. Only one turn of a chat runs at a time, across all servers; another one gets HTTP 429.
 
-Deleting a chat removes its questions, answers, steps and feedback. The audit rows stay without that text, so the
+Deleting a chat removes its questions, answers, saved steps and feedback. The audit rows stay without that text, so the
 record still shows that the requests happened.
 
 With `store_text: false`, follow-up memory still holds recent turns until `ttl_seconds` passes, because rewriting a

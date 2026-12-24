@@ -2186,6 +2186,13 @@
           "title": "Store Text",
           "type": "boolean"
         },
+        "resume_hours": {
+          "default": 1,
+          "maximum": 168,
+          "minimum": 0,
+          "title": "Resume Hours",
+          "type": "integer"
+        },
         "timeout_seconds": {
           "default": 10,
           "maximum": 120,

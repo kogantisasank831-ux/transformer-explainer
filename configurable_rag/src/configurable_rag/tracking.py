@@ -20,7 +20,7 @@ import sqlalchemy as sa
 from pydantic import Field
 from sqlalchemy.dialects.postgresql import JSONB
 
-from .adapters.common import postgres_engine
+from .adapters.common import connect_args, postgres_engine
 from .config import Config, Strict, Tracking
 from .errors import AccessDenied, Busy, ConfigurationError, IntegrationError
 
@@ -49,7 +49,15 @@ MIGRATIONS: list[tuple[str, ...]] = [
         "CREATE TABLE {ns}_checkpoints (key TEXT PRIMARY KEY, state JSONB NOT NULL, "
         "updated_at TIMESTAMPTZ NOT NULL)",
     ),
+    (
+        "ALTER TABLE {ns}_requests ADD COLUMN attempts INTEGER NOT NULL DEFAULT 1",
+        "ALTER TABLE {ns}_requests ADD COLUMN lease_until TIMESTAMPTZ",
+        "ALTER TABLE {ns}_requests ADD COLUMN resume_until TIMESTAMPTZ",
+        "CREATE INDEX {ns}_requests_resume ON {ns}_requests (resume_until) WHERE resume_until IS NOT NULL",
+    ),
 ]
+# LangGraph creates and upgrades these. Request ids keep the packages that share them apart.
+WORKFLOW_TABLES = ("checkpoint_writes", "checkpoint_blobs", "checkpoints")
 
 COUNTERS = (
     "model_calls",
@@ -128,6 +136,8 @@ class TrackingStore:
     def __init__(self, engine: sa.Engine, config: Tracking) -> None:
         self.engine, self.config = engine, config
         self._lock, self._ready, self._purged = threading.Lock(), False, 0.0
+        self._saver: Any = None
+        self._pool: Any = None
         ns, metadata = config.namespace, sa.MetaData()
         as_json = sa.JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")
         when = sa.DateTime(timezone=True)
@@ -142,7 +152,8 @@ class TrackingStore:
             ),
             *(sa.Column(name, sa.Text) for name in ("question", "resolved_question", "answer")),
             *(sa.Column(name, as_json) for name in ("scope", "sources", "detail", "trace")),
-            *(sa.Column(name, when) for name in ("created_at", "finished_at")),
+            *(sa.Column(name, when) for name in ("created_at", "finished_at", "lease_until", "resume_until")),
+            sa.Column("attempts", sa.Integer),
             *(sa.Column(name, sa.BigInteger) for name in COUNTERS),
             sa.Column("latency_seconds", sa.Double),
             sa.Column("erased", sa.Boolean),
@@ -277,14 +288,130 @@ class TrackingStore:
                         .where(r.c.created_at < now - timedelta(days=self.config.retention_days))
                         .limit(PURGE_BATCH)
                     ).all()
+                    ended = con.scalars(
+                        sa.select(r.c.id)
+                        .where(
+                            r.c.resume_until <= now,
+                            sa.or_(r.c.lease_until.is_(None), r.c.lease_until <= now),
+                        )
+                        .limit(PURGE_BATCH)
+                    ).all()
+                    self._forget_steps(con, [*old, *ended])
                     if old:
                         f = self.feedback_table
                         con.execute(f.delete().where(f.c.request_id.in_(old)))
                         con.execute(r.delete().where(r.c.id.in_(old)))
-                if len(old) < PURGE_BATCH:
+                if max(len(old), len(ended)) < PURGE_BATCH:
                     return
         except IntegrationError:
             logger.warning("tracking_purge_failed")  # retried in an hour; it must not block requests
+
+    # Saved steps of unfinished requests
+
+    @property
+    def resumable(self) -> bool:
+        return self.config.store_text and self.config.resume_hours > 0
+
+    def saver(self) -> Any:
+        """LangGraph's own PostgreSQL store, or None when nothing may be kept."""
+        if not self.resumable:
+            return None
+        self.prepare()
+        with self._lock:
+            if self._saver is None:
+                self._saver = self._postgres_saver() if self._postgres else self._memory_saver()
+            return self._saver
+
+    @staticmethod
+    def _memory_saver() -> Any:
+        from langgraph.checkpoint.memory import InMemorySaver
+
+        return InMemorySaver()
+
+    def _postgres_saver(self) -> Any:
+        import psycopg
+        from langgraph.checkpoint.postgres import PostgresSaver
+        from psycopg.rows import dict_row
+        from psycopg_pool import ConnectionPool
+
+        seconds = self.config.timeout_seconds
+        # LangGraph needs its own connections: it uses psycopg directly and commits every statement.
+        pool = ConnectionPool(
+            self.engine.url.set(drivername="postgresql").render_as_string(hide_password=False),
+            min_size=0,
+            max_size=5,
+            timeout=seconds,
+            check=ConnectionPool.check_connection,
+            open=True,
+            kwargs={
+                "autocommit": True,
+                "prepare_threshold": 0,
+                "row_factory": dict_row,
+                **connect_args(self.engine.url, seconds),
+            },
+        )
+        lock = "SELECT {}(hashtextextended('rag_workflow_tables', 0)) AS done"
+        deadline = time.monotonic() + seconds
+        try:
+            with pool.connection() as con:
+                while not con.execute(lock.format("pg_try_advisory_lock")).fetchone()["done"]:
+                    if time.monotonic() > deadline:
+                        raise IntegrationError("Another server is still creating the workflow tables; retry")
+                    time.sleep(0.1)
+                try:
+                    PostgresSaver(con).setup()
+                finally:
+                    con.execute(lock.format("pg_advisory_unlock"))
+        except BaseException as exc:
+            pool.close()
+            if isinstance(exc, psycopg.Error):
+                name = type(exc).__name__
+                raise IntegrationError(f"Workflow tables could not be created ({name})") from exc
+            raise
+        self._pool = pool
+        return PostgresSaver(pool)
+
+    def _forget_steps(self, con: sa.Connection, ids: list[str]) -> None:
+        """Delete the saved steps in the same transaction as the change that made them useless."""
+        if not ids:
+            return
+        if self._postgres:
+            # Without the saver, the tables may not exist: nothing was ever saved here.
+            if con.execute(sa.text("SELECT to_regclass('checkpoint_writes')")).scalar() is not None:
+                for table in WORKFLOW_TABLES:
+                    con.execute(sa.text(f"DELETE FROM {table} WHERE thread_id = ANY(:ids)"), {"ids": ids})
+        elif self._saver is not None:
+            for identity in ids:
+                self._saver.delete_thread(identity)
+        r = self.requests
+        con.execute(r.update().where(r.c.id.in_(ids)).values(resume_until=None))
+
+    def reopen(self, request_id: str, scope: dict[str, Any], seconds: float) -> dict[str, Any]:
+        """Claim a stopped request for another attempt. Only one server can win."""
+        r = self.requests
+        mine = (r.c.id == request_id, r.c.scope_key == scope_key(scope), r.c.operation == "ask")
+        with self._begin() as con:
+            now = self._now(con)
+            row = con.execute(sa.select(r).where(*mine).with_for_update()).mappings().first()
+            if row is None:
+                raise AccessDenied("Unknown request in this scope")
+            busy = r.c.lease_until > now
+            if con.execute(sa.select(r.c.id).where(*mine, busy)).first():
+                raise Busy("The request is still running")
+            changed = con.execute(
+                r.update()
+                .where(*mine, r.c.resume_until > now)
+                .values(
+                    status="started",
+                    attempts=r.c.attempts + 1,
+                    lease_until=now + timedelta(seconds=seconds),
+                )
+            ).rowcount
+            if not changed:
+                raise ConfigurationError(
+                    "The request cannot be resumed: it finished, its chat was deleted, or it is too old"
+                )
+        return {**row, "attempts": row["attempts"] + 1}
 
     # Audit trail
 
@@ -297,9 +424,15 @@ class TrackingStore:
         question: str | None = None,
         session_id: str | None = None,
         session_key: str | None = None,
+        lease_seconds: float | None = None,
     ) -> None:
+        """lease_seconds marks a request whose steps are saved, and how long this attempt can take."""
         self._purge()
         with self._begin() as con:
+            now = self._now(con)
+            if con.execute(sa.select(self.requests.c.id).where(self.requests.c.id == request_id)).first():
+                raise ConfigurationError("request_id was already used; resume that request or use a new id")
+            keep = lease_seconds is not None and self.resumable
             con.execute(
                 self.requests.insert().values(
                     id=request_id,
@@ -309,14 +442,26 @@ class TrackingStore:
                     session_id=session_id,
                     session_key=session_key,
                     status="started",
-                    created_at=self._now(con),
+                    created_at=now,
+                    attempts=1,
+                    lease_until=now + timedelta(seconds=lease_seconds) if keep else None,
+                    resume_until=now + timedelta(hours=self.config.resume_hours) if keep else None,
                     question=storable(question) if self.config.store_text else None,
                     erased=False,
                     **dict.fromkeys(COUNTERS, 0),
                 )
             )
 
-    def finish(self, request_id: str, trace: list[dict[str, Any]], values: dict[str, Any]) -> None:
+    def finish(
+        self,
+        request_id: str,
+        trace: list[dict[str, Any]],
+        values: dict[str, Any],
+        *,
+        attempt: int = 1,
+        resumable: bool = False,
+    ) -> None:
+        """Complete the row. The saved steps go too, unless another attempt can use them."""
         values = {key: storable(value) for key, value in values.items()}
         if not self.config.store_text:
             values = {key: value for key, value in values.items() if key not in TEXT_FIELDS}
@@ -326,14 +471,29 @@ class TrackingStore:
             ]
         r, measured = self.requests, measure(trace)
         with self._begin() as con:
-            # The chat may have been deleted between the answer and this write.
-            if con.execute(sa.select(r.c.erased).where(r.c.id == request_id).with_for_update()).scalar():
+            row = con.execute(
+                sa.select(r.c.erased, r.c.attempts, r.c.resume_until)
+                .where(r.c.id == request_id)
+                .with_for_update()
+            ).first()
+            if row is None or row.attempts != attempt:
+                logger.warning("late_attempt_ignored")  # a newer attempt owns the row
+                return
+            if row.erased:  # the chat was deleted between the answer and this write
                 values.update(dict.fromkeys(TEXT_FIELDS))
                 trace = []
+            if row.resume_until is not None and not resumable:
+                self._forget_steps(con, [request_id])
             con.execute(
                 r.update()
                 .where(r.c.id == request_id)
-                .values(finished_at=self._now(con), trace=storable(trace), **measured, **values)
+                .values(
+                    finished_at=self._now(con),
+                    lease_until=None,
+                    trace=storable(trace),
+                    **measured,
+                    **values,
+                )
             )
 
     def audit(
@@ -355,7 +515,7 @@ class TrackingStore:
             query = query.where(r.c.session_key == session_key)
         with self._begin() as con:
             rows = con.execute(query).mappings().all()
-        hidden = ("scope_key", "session_key")
+        hidden = ("scope_key", "session_key", "lease_until")
         return [
             {
                 key: value.isoformat() if isinstance(value, datetime) else value
@@ -466,6 +626,7 @@ class TrackingStore:
             if con.execute(sa.select(s.c.key).where(s.c.key == key)).first():
                 raise Busy("Session is processing another request")
             chat = sa.select(r.c.id).where(r.c.session_key == key)
+            self._forget_steps(con, list(con.scalars(chat.where(r.c.resume_until.is_not(None)))))
             con.execute(f.delete().where(f.c.request_id.in_(chat)))
             con.execute(
                 r.update()
@@ -570,4 +731,7 @@ class TrackingStore:
                 con.execute(c.insert().values(key=key, **values))
 
     def close(self) -> None:
+        if self._pool is not None:
+            self._pool.close()
+            self._pool = self._saver = None
         self.engine.dispose()

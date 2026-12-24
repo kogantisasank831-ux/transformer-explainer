@@ -26,6 +26,15 @@ def env(name: str | None) -> str:
     return os.environ[name]
 
 
+def connect_args(url: Any, timeout: float) -> dict[str, Any]:
+    # These replace the same names in the address, where options can choose a schema.
+    chosen = url.query.get("options", "")
+    return {
+        "connect_timeout": max(1, int(timeout)),
+        "options": f"{chosen} -c statement_timeout={int(timeout * 1000)}".strip(),
+    }
+
+
 def postgres_engine(name: str | None, timeout: float, purpose: str = "PostgreSQL is required") -> Any:
     sa = optional("sqlalchemy", "postgres")
     optional("psycopg", "postgres")
@@ -40,10 +49,7 @@ def postgres_engine(name: str | None, timeout: float, purpose: str = "PostgreSQL
     return sa.create_engine(
         url.set(drivername="postgresql+psycopg"),
         pool_pre_ping=True,
-        connect_args={
-            "connect_timeout": max(1, int(timeout)),
-            "options": f"-c statement_timeout={int(timeout * 1000)}",
-        },
+        connect_args=connect_args(url, timeout),
     )
 
 

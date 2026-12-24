@@ -5,8 +5,8 @@ predates `docs/SERVICE_LAYOUT.md` and was kept. The settings contract is [docs/C
 behavior and limits are in [README.md](README.md). This is not a release candidate.
 
 The owner approved building the plug-and-play plan on 2026-12-24, starting with phase 1, PostgreSQL tracking
-(RAG-007 to RAG-012) and continuing with phase 2, settings from `.env` (RAG-013 to RAG-015). `G1` to `G3` pass for
-those phases only. Plan:
+(RAG-007 to RAG-012) and continuing with phase 2, settings from `.env` (RAG-013 to RAG-015), and phase 3, the
+LangGraph workflow (RAG-016 to RAG-020). `G1` to `G3` pass for those phases only. Plan:
 https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 
 | ID | Behavior | Implementation | Verification |
@@ -25,7 +25,12 @@ https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 | RAG-013 | Every optional part can be switched on and off from `.env` alone; only PostgreSQL is always on (owner, 2026-12-24) | implemented | `tests/test_settings.py`, one case per switch |
 | RAG-014 | Set variables win over `.env`, which wins over `rag.yaml`; mistakes name the setting and never show values | implemented | `tests/test_settings.py` |
 | RAG-015 | `SETTINGS` in `settings.py` is the only list of `.env` settings; the setup page must be built from it | implemented | completeness and template tests |
+| RAG-016 | Every answer runs as a LangGraph workflow whose state is in PostgreSQL (owner, 2026-12-24) | implemented | all answer and access tests run through it |
+| RAG-017 | A stopped or failed question resumes after its last finished step, on any server; finished model calls are not repeated | implemented | `tests/test_workflow.py`, one case per model call; `tests/integration/test_tracking.py`; API process killed and resumed on another |
+| RAG-018 | Resuming needs the same scope, settings and version, and only one attempt runs at a time | implemented | `tests/test_workflow.py`; six concurrent attempts on PostgreSQL |
+| RAG-019 | Saved steps are deleted with the finished question or its chat, otherwise after 1 hour (proposed, not confirmed by the owner) | implemented | `tests/test_workflow.py` |
+| RAG-020 | With `store_text: false` no step is saved | implemented | `tests/test_workflow.py` |
 | RAG-006 | Answer quality with a real model | implemented | not verified: only stand-in models were used |
 
-Change impact: tracking table changes need a new entry in `MIGRATIONS` in `tracking.py`; SQLite search table layout changes need a migration in `adapters/sqlite.py`; metadata or embedding settings
+Change impact: workflow steps or state fields need a new `__version__`, so that older saved requests are refused; tracking table changes need a new entry in `MIGRATIONS` in `tracking.py`; SQLite search table layout changes need a migration in `adapters/sqlite.py`; metadata or embedding settings
 change the index name and need re-ingestion.

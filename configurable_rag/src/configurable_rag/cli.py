@@ -107,7 +107,11 @@ def main() -> None:
         command.add_argument("--scope")
         if name == "ask":
             command.add_argument("--session-id")
+            command.add_argument("--request-id", help="Your own id, to resume the question after a crash")
             command.add_argument("--tools", help="JSON file: {tools:[{name,parameters}]}")
+    resume = sub.add_parser("resume", help="Continue a stopped or failed question")
+    resume.add_argument("request_id")
+    resume.add_argument("--scope")
     tool = sub.add_parser("tool")
     tool.add_argument("name")
     tool.add_argument("--parameters")
@@ -188,6 +192,8 @@ def main() -> None:
                 output = {"approved": True}
             elif args.command == "export-feedback":
                 output = {"cases": rag.export_feedback(args.output, scope=scope)}
+            elif args.command == "resume":
+                output = asdict(rag.resume(args.request_id, scope=scope))
             elif args.command == "delete-session":
                 rag.delete_session(args.session_id, scope=scope)
                 output = {"deleted": True}
@@ -220,6 +226,7 @@ def main() -> None:
                             scope=scope,
                             tool_calls=calls,
                             session_id=args.session_id,
+                            request_id=args.request_id,
                         )
                     )
             print(json.dumps(output, indent=2, default=str))

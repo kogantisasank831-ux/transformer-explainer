@@ -2,7 +2,8 @@
 
 ## 0.5.0 (2026-12-24)
 
-Every part can now be switched on or off in a `.env` file; see [docs/ENV.md](docs/ENV.md). PostgreSQL is now
+Answers now run as a LangGraph workflow, and a stopped question can be resumed; see
+[docs/WORKFLOW.md](docs/WORKFLOW.md). Every part can now be switched on or off in a `.env` file; see [docs/ENV.md](docs/ENV.md). PostgreSQL is now
 required. It keeps the chat history, token counts, response times, feedback and a full audit trail.
 See [docs/TRACKING.md](docs/TRACKING.md).
 
@@ -18,6 +19,10 @@ database import starts from the beginning, and cannot know which rows were delet
 
 ### Added
 
+- LangGraph workflow with its state in PostgreSQL. `rag.resume()`, `rag resume` and `POST /requests/{id}/resume`
+  continue a stopped or failed question after its last finished step, on any server.
+- `request_id` for `ask`, chosen by the caller, so that a question can be resumed after a crash.
+- `tracking.resume_hours` and `RAG_RESUME_HOURS`.
 - `.env` is loaded automatically and is enough by itself. Without `rag.yaml`, documents are stored in PostgreSQL.
 - `rag env` prints every setting, `rag check` tests every connection, and `Rag.from_folder()` uses a folder.
 - A `jobs` section in the tools file, for database imports.
@@ -37,7 +42,11 @@ database import starts from the beginning, and cannot know which rows were delet
 - PostgreSQL keyword search works without the pgvector client or extension.
 - Every answer has a `request_id`. `monitoring` only switches the usage totals; recording does not depend on it.
 - `delete_session` also removes the chat's text and feedback from the record.
-- SQLAlchemy and psycopg are core dependencies.
+- SQLAlchemy, psycopg, LangGraph and its PostgreSQL store are core dependencies.
+- The `evaluation` extra uses the current langchain-core, so it can be installed next to LangGraph. It pins
+  langchain-community 0.4.1, because Ragas 0.4.3 cannot be imported with 0.4.2.
+- `source_unavailable` answers always have the same message. A live query planned twice runs once.
+- `options` in a PostgreSQL address, for example to choose a schema, are no longer ignored.
 - `rag init` works without document storage, to prepare the tracking tables.
 
 ### Measured

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -11,7 +12,7 @@ from typing import Any, Iterator
 
 import pytest
 import sqlalchemy as sa
-from conftest import ScriptedGateway
+from conftest import ScriptedGateway, evaluation
 
 import configurable_rag.tracking as tracking
 from configurable_rag import Config, Rag
@@ -41,6 +42,8 @@ def settings() -> Iterator[dict[str, Any]]:
     yield values
     store = tracking.create_tracking(Config.model_validate(values))
     with store.engine.begin() as con:
+        if sa.inspect(con).has_table(store.requests.name):
+            store._forget_steps(con, list(con.scalars(sa.select(store.requests.c.id))))
         for table in ("feedback", "requests", "sessions", "checkpoints", "schema_version"):
             con.execute(sa.text(f"DROP TABLE IF EXISTS {values['tracking']['namespace']}_{table}"))
     store.close()
@@ -215,3 +218,71 @@ def test_two_api_servers_share_a_chat(settings: dict[str, Any], tmp_path: Path, 
         assert first.json()["status"] == second.json()["status"] == "answered", second.text
         assert len(one.get("/sessions/chat").json()["turns"]) == 2
         assert two.get("/metrics").json()["requests"] == 2
+
+
+def test_another_server_resumes_a_stopped_request(settings: dict[str, Any], tmp_path: Path) -> None:
+    class Crash(BaseException):
+        pass
+
+    config = Config.model_validate(settings)
+    store = tracking.create_tracking(config)
+    judged = {"confidence": {"enabled": True, "evaluator_model": "judge"}}
+    settings = {**settings, **judged}
+    with server(settings, tmp_path / "one", ["20 days\ud800 [S1]", Crash()]) as one:
+        with pytest.raises(Crash):
+            one.ask("How much annual leave?", scope=SCOPE, session_id="chat", request_id="crash-0001")
+    with store.engine.begin() as con:
+        con.execute(store.requests.update().values(status="started", trace=None))  # as after a real crash
+
+    steps = sa.text("SELECT count(*) FROM checkpoints WHERE thread_id = 'crash-0001'")
+    with server(settings, tmp_path / "two", [evaluation("20 days? [S1]")]) as two:
+        with store.engine.connect() as con:
+            assert con.execute(steps).scalar() > 0
+        # The answer was already written, so only the check runs.
+        answer = two.resume("crash-0001", scope=SCOPE)
+        assert answer.status == "answered" and two._gateway.aliases == ["judge"]
+        assert answer.model_calls == 2 and answer.model == "primary"
+        assert [turn["answer"] for turn in two.history("chat", scope=SCOPE)] == [answer.answer]
+        with store.engine.connect() as con:
+            assert con.execute(steps).scalar() == 0
+    store.close()
+
+
+def test_only_one_server_resumes(settings: dict[str, Any], tmp_path: Path) -> None:
+    down = IntegrationError("Model down")
+    with server(settings, tmp_path / "one", [down, *["20 days [S1]"] * 6]) as one:
+        failed = one.ask("How much annual leave?", scope=SCOPE)
+
+        def attempt(_: int) -> str:
+            try:
+                return one.resume(failed.request_id, scope=SCOPE).status
+            except (Busy, ConfigurationError) as exc:
+                return type(exc).__name__
+
+        with ThreadPoolExecutor(6) as pool:
+            outcomes = list(pool.map(attempt, range(6)))
+        assert outcomes.count("answered") == 1 and len(one._gateway.aliases) == 2
+
+
+def test_servers_create_the_workflow_tables_together(settings: dict[str, Any], monkeypatch: Any) -> None:
+    """In a schema of its own, which also proves that the address can choose one."""
+    config, schema = Config.model_validate(settings), "it_" + uuid.uuid4().hex[:12]
+    owner = tracking.create_tracking(config)
+    with owner.engine.begin() as con:
+        con.execute(sa.text(f"CREATE SCHEMA {schema}"))
+    address = os.environ["RAG_TEST_POSTGRES_URL"]
+    with monkeypatch.context() as patch:
+        patch.setenv("RAG_TEST_POSTGRES_URL", f"{address}?options=-csearch_path%3D{schema}")
+        stores = [tracking.create_tracking(config) for _ in range(6)]
+    try:
+        with ThreadPoolExecutor(6) as pool:
+            assert all(pool.map(lambda store: store.saver() is not None, stores))
+        with owner.engine.connect() as con:
+            tables = sa.inspect(con).get_table_names(schema=schema)
+        assert "checkpoints" in tables and settings["tracking"]["namespace"] + "_requests" in tables
+    finally:
+        for store in stores:
+            store.close()
+        with owner.engine.begin() as con:
+            con.execute(sa.text(f"DROP SCHEMA {schema} CASCADE"))
+        owner.close()
