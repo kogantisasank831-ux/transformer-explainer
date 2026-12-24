@@ -1,6 +1,11 @@
 # Settings in .env
 
-Put a file named `.env` in a folder, together with your query files if you use business data. That folder is all the
+The easiest way is the setup page: open [setup.html](../setup.html) in a browser, choose the parts, and download the
+file. The page works offline and sends nothing anywhere. It shows what is still missing, the commands that follow,
+and can load an existing `.env` to change it. `rag setup` writes the page again after you add a setting of your own to
+`SETTINGS` in `src/configurable_rag/settings.py`; how the page shows it is set in `setup_page.py`.
+
+To write it by hand, put a file named `.env` in a folder, together with your query files if you use business data. That folder is all the
 package needs; `rag.yaml` is optional.
 
 ```bash
@@ -12,7 +17,7 @@ rag ingest handbook.md
 rag ask "How much annual leave do I get?"
 ```
 
-Only `RAG_POSTGRES_URL` is required. `rag check` names the `pip install` extra when a chosen part needs one. Add `RAG_AI_MODEL` to get answers instead of search results. The complete list is
+Only `RAG_POSTGRES_URL` is required. `rag check` names the `pip install` extra when a chosen part needs one, and `rag extras` lists all of them. Add `RAG_AI_MODEL` to get answers instead of search results. The complete list is
 in [examples/starter/.env.example](../examples/starter/.env.example), next to example query and field files.
 
 ## Choosing parts
@@ -28,6 +33,12 @@ in [examples/starter/.env.example](../examples/starter/.env.example), next to ex
 Set a switch to `false`, or leave its line empty, to turn the part off. Connection details of a part that is off are
 ignored, so you can switch back without typing them again. Changing the search database does not move documents:
 run `rag init` and ingest them again.
+
+## Databases on your own computer
+
+With "Start one here with Docker", the page adds `COMPOSE_PROFILES` and `LOCAL_POSTGRES_PASSWORD` to the file, and
+`docker compose up -d --wait` starts PostgreSQL, Elasticsearch or Qdrant from `compose.yaml`. They accept connections
+from that computer only. For production, use your own servers.
 
 ## Rules
 

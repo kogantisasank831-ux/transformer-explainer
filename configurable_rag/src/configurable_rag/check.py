@@ -26,6 +26,36 @@ HINTS = {
 }
 
 
+def extras(config: Config) -> list[str]:
+    """The pip extras the configuration needs."""
+    c, files = config, set(config.ingestion.file_types) if config.ingestion.enabled else set()
+    mode, by_page = c.ingestion.pdf_mode, "pdf" in files and c.ingestion.page_routing.enabled
+    pages = by_page or ("pdf" in files and "remote" in (mode, c.ingestion.pdf_fallback))
+    local = c.embeddings.enabled and c.embeddings.provider == "sentence_transformers"
+    semantic = (c.guardrails.injection_detection, c.guardrails.content_safety)
+    scanned = bool(files & {"pdf", "png", "jpg"})
+    docling = bool(files - {"txt", "md", "pdf"}) or ("pdf" in files and mode == "native")
+    reads = {source.dialect for source in c.live_data.sources.values()} if c.live_data.enabled else set()
+    needed = {
+        "llm": bool(models_in_use(c)),
+        "elasticsearch": c.storage.enabled and c.storage.backend == "elasticsearch",
+        "qdrant": c.storage.enabled and c.storage.backend == "qdrant",
+        "postgres": c.storage.enabled and c.storage.backend == "pgvector" and c.embeddings.enabled,
+        "local-models": local
+        or c.reranking.enabled
+        or any(guard.enabled and guard.provider == "transformers" for guard in semantic),
+        "mysql": "mysql" in reads,
+        "api": c.api.enabled,
+        "structured": c.structured_output.enabled,
+        "evaluation": c.evaluation.enabled and c.evaluation.engine == "ragas",
+        "documents": docling,
+        "pdf": pages,
+        "ocr": by_page or (scanned and mode == "ocr"),
+        "vision": scanned and mode == "vlm",
+    }
+    return [name for name, on in needed.items() if on]
+
+
 def secrets(config: Config) -> set[str]:
     """Values that must not be printed: every variable the configuration names, and passwords in addresses."""
     found: set[str] = set()

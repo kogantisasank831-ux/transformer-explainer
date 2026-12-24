@@ -19,6 +19,11 @@ database import starts from the beginning, and cannot know which rows were delet
 
 ### Added
 
+- Setup page `setup.html`: choose the parts in a browser and download the `.env` file. It works offline and has no
+  network access. `rag setup` creates it from the package's own list of settings.
+- `start.py` installs what `.env` needs, starts the chosen databases with Docker, tests every connection and creates the
+  tables. `START_HERE.md` is the guide, and `scripts/build_download.py` builds the ZIP.
+- `rag extras` prints the pip extras that the settings need.
 - LangGraph workflow with its state in PostgreSQL. `rag.resume()`, `rag resume` and `POST /requests/{id}/resume`
   continue a stopped or failed question after its last finished step, on any server.
 - `request_id` for `ask`, chosen by the caller, so that a question can be resumed after a crash.
@@ -36,6 +41,8 @@ database import starts from the beginning, and cannot know which rows were delet
 
 ### Changed
 
+- Settings that cannot work together are refused earlier: AI answers without anything to search, png and jpg without
+  OCR, and database import without a job.
 - A `.env` file next to an existing `rag.yaml` is now read, and its values win. Unknown `RAG_` names in it are errors.
 - `--config` also accepts a folder. The container starts with the folder `/config`.
 - Self-hosted models no longer need a made-up key.

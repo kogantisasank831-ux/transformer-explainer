@@ -159,7 +159,7 @@ not executed.
 
 ## Release 0.5.0, 24 December 2026
 
-298 local tests pass; they use SQLite in place of PostgreSQL. 18 integration tests pass on real servers: 11 for tracking
+310 local tests pass; they use SQLite in place of PostgreSQL. 18 integration tests pass on real servers: 11 for tracking
 and resuming and 3 for search and live SQL on PostgreSQL 17 with pgvector, and one each on Qdrant 1.19.0,
 Elasticsearch 8.19.3, MySQL 8.4 and MariaDB 11.4. The 10 cases that need a real model were skipped.
 
@@ -167,6 +167,12 @@ Resuming was tested by stopping a question at each of its 8 model calls. Every t
 the interrupted call. With real API processes, the first was killed while the model was writing; the second refused the
 question for 35 seconds, then finished it with one model call. Afterwards 150 questions from 8 parallel clients were
 answered, and no saved steps were left behind. Saving the steps added about 22 ms to a question's median time.
+
+The setup page and the package were compared on 400 random combinations: every file the page called complete loaded, and
+every other one was refused. In Chromium every switch was clicked, and a file was downloaded and loaded again unchanged.
+Starting from the ZIP, with a file made on the page, `start.py` took 25 seconds to a working setup with PostgreSQL in
+Docker, and the example question was answered with a stand-in model. The same was done with Qdrant. With Elasticsearch,
+MariaDB, chat and the API, every connection check and an API search passed. This ran on Linux only.
 
 With only a `.env` file, a query file and a stand-in model server, `rag check`, `init`, `ingest` and `ask` worked with
 documents in PostgreSQL, Elasticsearch, Qdrant and SQLite, each answering from a document and from MariaDB. Switching

@@ -1,0 +1,54 @@
+# Databases on this computer, for the choices "Start one here with Docker" on the setup page.
+# The page writes COMPOSE_PROFILES and LOCAL_POSTGRES_PASSWORD into .env. Start them with: docker compose up -d --wait
+# They accept connections from this computer only. Data stays in Docker volumes; `docker compose down -v` deletes it.
+name: configurable-rag  # the same in every version, so a new download finds the data of the old one
+
+services:
+  postgresql:
+    profiles: [postgresql]
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_DB: rag
+      POSTGRES_PASSWORD: ${LOCAL_POSTGRES_PASSWORD:-}
+    ports: ["127.0.0.1:5433:5432"]
+    volumes:
+      - postgresql:/var/lib/postgresql/data
+      - ./docker/vector.sql:/docker-entrypoint-initdb.d/vector.sql:ro
+    healthcheck:
+      # Over TCP, because the first start also runs a temporary server that listens only on a socket.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, rag, -d, rag]
+      interval: 2s
+      retries: 60
+
+  elasticsearch:
+    profiles: [elasticsearch]
+    image: elasticsearch:8.19.3
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports: ["127.0.0.1:9200:9200"]
+    volumes: [elasticsearch:/usr/share/elasticsearch/data]
+    healthcheck:
+      test: [CMD-SHELL, "curl -fs 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=1s'"]
+      interval: 3s
+      retries: 60
+
+  qdrant:
+    profiles: [qdrant]
+    image: qdrant/qdrant:v1.19.0
+    restart: unless-stopped
+    ports: ["127.0.0.1:6333:6333"]
+    volumes: [qdrant:/qdrant/storage]
+    healthcheck:
+      test: [CMD, bash, -c, "exec 3<>/dev/tcp/127.0.0.1/6333"]
+      interval: 2s
+      retries: 60
+
+volumes:
+  postgresql:
+  elasticsearch:
+  qdrant:

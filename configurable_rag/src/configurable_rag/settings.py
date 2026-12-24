@@ -626,6 +626,12 @@ def apply(
             put(data, "api.trusted_scope", {name.strip(): value.strip() for name, _, value in pairs})
         else:
             problems.append("RAG_API_SCOPE must look like name=value, separated by commas")
+    images = {"png", "jpg"} & set(given.get("RAG_FILE_TYPES", ()))
+    if images and get(data, "ingestion.enabled") and get(data, "ingestion.pdf_mode") not in ("ocr", "vlm"):
+        problems.append("RAG_PDF_MODE must be ocr or vlm to read png and jpg files")
+    sources = get(data, "retrieval.enabled") or get(data, "live_data.enabled")
+    if starter and values.get("RAG_AI_ENABLED") and not sources and not problems:
+        problems.append("RAG_AI_ENABLED needs RAG_SEARCH_ENABLED or a business database to answer from")
     if problems:
         raise ConfigurationError("; ".join(problems))
     return data
@@ -782,6 +788,10 @@ def _business_data(
     for name in ("RAG_DATA_SUMMARY_ENABLED", "RAG_DATABASE_IMPORT_ENABLED"):
         if given.get(name) and not live["enabled"]:
             problems.append(f"{name} needs a business database to be on")
+    if given.get("RAG_DATABASE_IMPORT_ENABLED") and live["enabled"] and not get(data, "db_ingestion.jobs"):
+        problems.append(
+            "RAG_DATABASE_IMPORT_ENABLED needs a job in the queries file, for a query on a database that is on"
+        )
     if "RAG_AI_CHOOSES_QUERIES" not in given and starter:
         live["auto_route"] = bool(
             live["enabled"] and get(data, "generation.enabled") and not get(data, "planning.enabled")

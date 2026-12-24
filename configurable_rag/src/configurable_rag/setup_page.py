@@ -1,0 +1,194 @@
+"""The setup page: one HTML file that turns choices into a .env file, without a server.
+
+Names, labels, defaults and rules come from SETTINGS. This file only adds how the page shows them.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel
+
+from . import __version__
+from .config import Config
+from .settings import SETTINGS, Setting
+
+TEMPLATE = Path(__file__).with_name("setup_page.html")
+MARK = "/*SETTINGS*/null"
+
+# Shown at once. The rest is behind "More settings".
+MAIN = {
+    "RAG_POSTGRES_URL",
+    "RAG_SEARCH_ENABLED",
+    "RAG_SEARCH_DATABASE",
+    "RAG_ELASTICSEARCH_URL",
+    "RAG_ELASTICSEARCH_KEY",
+    "RAG_QDRANT_URL",
+    "RAG_QDRANT_KEY",
+    "RAG_EMBEDDING_ENABLED",
+    "RAG_EMBEDDING_PROVIDER",
+    "RAG_EMBEDDING_MODEL",
+    "RAG_EMBEDDING_URL",
+    "RAG_EMBEDDING_KEY",
+    "RAG_EMBEDDING_DIMENSIONS",
+    "RAG_FILE_TYPES",
+    "RAG_PDF_MODE",
+    "RAG_VISION_MODEL",
+    "RAG_VISION_URL",
+    "RAG_VISION_KEY",
+    "RAG_AI_ENABLED",
+    "RAG_AI_MODEL",
+    "RAG_AI_URL",
+    "RAG_AI_KEY",
+    "RAG_ANSWER_CHECK_ENABLED",
+    "RAG_PLANNING_ENABLED",
+    "RAG_EVIDENCE_CHECK_ENABLED",
+    "RAG_GUARDRAILS_ENABLED",
+    "RAG_BLOCK_PATTERN",
+    "RAG_REDACT_PATTERN",
+    "RAG_INJECTION_CHECK_ENABLED",
+    "RAG_CONTENT_SAFETY_ENABLED",
+    "RAG_CHAT_ENABLED",
+    "RAG_MARIADB_ENABLED",
+    "RAG_MARIADB_URL",
+    "RAG_MYSQL_ENABLED",
+    "RAG_MYSQL_URL",
+    "RAG_BUSINESS_POSTGRES_ENABLED",
+    "RAG_BUSINESS_POSTGRES_URL",
+    "RAG_API_ENABLED",
+    "RAG_API_KEY",
+    "RAG_METRICS_ENABLED",
+    "RAG_FEEDBACK_ENABLED",
+}
+
+BUSINESS = "RAG_MARIADB_ENABLED | RAG_MYSQL_ENABLED | RAG_BUSINESS_POSTGRES_ENABLED"
+CHECKS = (
+    "RAG_ANSWER_CHECK_ENABLED | RAG_EVIDENCE_CHECK_ENABLED"
+    " | RAG_INJECTION_CHECK_ENABLED | RAG_CONTENT_SAFETY_ENABLED"
+)
+# When a setting has a meaning, besides its `needs`. "A & B" is both, "A | B" is either, "A=x" compares a
+# choice, and "A~x" looks in a list.
+WHEN = {
+    "RAG_ELASTICSEARCH_URL": "RAG_SEARCH_DATABASE=elasticsearch",
+    "RAG_ELASTICSEARCH_KEY": "RAG_SEARCH_DATABASE=elasticsearch",
+    "RAG_QDRANT_URL": "RAG_SEARCH_DATABASE=qdrant",
+    "RAG_QDRANT_KEY": "RAG_SEARCH_DATABASE=qdrant",
+    "RAG_SEARCH_METHOD": "RAG_SEARCH_ENABLED",
+    "RAG_SEARCH_RESULTS": "RAG_SEARCH_ENABLED",
+    "RAG_VECTOR_INDEX": "RAG_SEARCH_DATABASE=postgresql & RAG_EMBEDDING_ENABLED",
+    "RAG_EMBEDDING_PROVIDER": "RAG_EMBEDDING_ENABLED",
+    "RAG_EMBEDDING_MODEL": "RAG_EMBEDDING_ENABLED",
+    "RAG_EMBEDDING_URL": "RAG_EMBEDDING_PROVIDER=api",
+    "RAG_EMBEDDING_KEY": "RAG_EMBEDDING_PROVIDER=api",
+    "RAG_EMBEDDING_DIMENSIONS": "RAG_EMBEDDING_ENABLED",
+    "RAG_RERANKING_MODEL": "RAG_RERANKING_ENABLED",
+    "RAG_FRESHNESS_FIELD": "RAG_FRESHNESS_ENABLED",
+    "RAG_FILE_TYPES": "RAG_INGESTION_ENABLED",
+    "RAG_PDF_MODE": "RAG_FILE_TYPES~pdf | RAG_FILE_TYPES~png | RAG_FILE_TYPES~jpg",
+    "RAG_PDF_PAGE_CHECK_ENABLED": "RAG_FILE_TYPES~pdf",
+    "RAG_VISION_MODEL": "RAG_PDF_MODE=remote",
+    "RAG_VISION_URL": "RAG_PDF_MODE=remote",
+    "RAG_VISION_KEY": "RAG_PDF_MODE=remote",
+    "RAG_FIELDS_FILE": "RAG_SEARCH_ENABLED",
+    **dict.fromkeys(("RAG_AI_MODEL", "RAG_AI_URL", "RAG_AI_KEY"), "RAG_AI_ENABLED"),
+    **dict.fromkeys(("RAG_AI_TEMPERATURE", "RAG_AI_MAX_TOKENS", "RAG_REQUIRE_SOURCES"), "RAG_AI_ENABLED"),
+    **dict.fromkeys(("RAG_BACKUP_MODEL", "RAG_BACKUP_URL", "RAG_BACKUP_KEY"), "RAG_BACKUP_ENABLED"),
+    **dict.fromkeys(("RAG_CHECK_MODEL", "RAG_CHECK_URL", "RAG_CHECK_KEY"), CHECKS),
+    **dict.fromkeys(
+        ("RAG_ESCALATION_MODEL", "RAG_ESCALATION_URL", "RAG_ESCALATION_KEY"), "RAG_ESCALATION_ENABLED"
+    ),
+    "RAG_JSON_SCHEMA_FILE": "RAG_JSON_ANSWER_ENABLED",
+    "RAG_BLOCK_PATTERN": "RAG_GUARDRAILS_ENABLED",
+    "RAG_REDACT_PATTERN": "RAG_GUARDRAILS_ENABLED",
+    "RAG_CHAT_SECONDS": "RAG_CHAT_ENABLED",
+    "RAG_CHAT_SCOPE_FIELDS": "RAG_CHAT_ENABLED",
+    "RAG_MARIADB_URL": "RAG_MARIADB_ENABLED",
+    "RAG_MYSQL_URL": "RAG_MYSQL_ENABLED",
+    "RAG_BUSINESS_POSTGRES_URL": "RAG_BUSINESS_POSTGRES_ENABLED",
+    "RAG_QUERIES_FILE": BUSINESS,
+    "RAG_AI_CHOOSES_QUERIES": BUSINESS,
+    "RAG_DATA_SUMMARY_ENABLED": BUSINESS,
+    "RAG_DATABASE_IMPORT_ENABLED": BUSINESS,
+    **dict.fromkeys(("RAG_API_KEY", "RAG_API_HOST", "RAG_API_PORT", "RAG_API_SCOPE"), "RAG_API_ENABLED"),
+}
+# Must be filled in when they are shown, besides the `requires` of a switch.
+REQUIRED = ("RAG_POSTGRES_URL", "RAG_ELASTICSEARCH_URL", "RAG_QDRANT_URL", "RAG_VISION_MODEL")
+# Filled in when a switch that requires them is turned on. The download contains these files.
+SUGGESTED = {
+    "RAG_FIELDS_FILE": "fields.yaml",
+    "RAG_JSON_SCHEMA_FILE": "examples/schemas/answer.json",
+}
+# What to install, as pip extras. check.extras() says the same for a loaded configuration.
+EXTRAS = (
+    ("llm", "RAG_AI_ENABLED | RAG_EMBEDDING_PROVIDER=api | RAG_PDF_MODE=remote"),
+    ("elasticsearch", "RAG_SEARCH_DATABASE=elasticsearch"),
+    ("qdrant", "RAG_SEARCH_DATABASE=qdrant"),
+    ("postgres", "RAG_SEARCH_DATABASE=postgresql & RAG_EMBEDDING_ENABLED"),
+    ("local-models", "RAG_EMBEDDING_PROVIDER=local | RAG_RERANKING_ENABLED"),
+    ("mysql", "RAG_MARIADB_ENABLED | RAG_MYSQL_ENABLED"),
+    ("api", "RAG_API_ENABLED"),
+    ("structured", "RAG_JSON_ANSWER_ENABLED"),
+    (
+        "documents",
+        " | ".join(f"RAG_FILE_TYPES~{kind}" for kind in ("docx", "pptx", "html", "csv", "xlsx", "png", "jpg"))
+        + " | RAG_FILE_TYPES~pdf & RAG_PDF_MODE=native",
+    ),
+    ("pdf", "RAG_FILE_TYPES~pdf & RAG_PDF_MODE=remote | RAG_PDF_PAGE_CHECK_ENABLED"),
+    ("ocr", "RAG_PDF_MODE=ocr | RAG_PDF_PAGE_CHECK_ENABLED"),
+    ("vision", "RAG_PDF_MODE=vlm"),
+)
+
+
+def limits(path: str) -> dict[str, float]:
+    """The smallest and largest value the configuration accepts."""
+    model: Any = Config
+    *parents, last = path.split(".")
+    for key in parents:
+        model = model.model_fields[key].annotation
+        if not (isinstance(model, type) and issubclass(model, BaseModel)):
+            return {}
+    found = {}
+    for rule in model.model_fields[last].metadata:
+        for name in ("ge", "gt", "le"):
+            if getattr(rule, name, None) is not None:
+                found["max" if name == "le" else "min"] = getattr(rule, name)
+    return found
+
+
+def describe(setting: Setting) -> dict[str, Any]:
+    entry = {
+        "name": setting.name,
+        "group": setting.group,
+        "label": setting.label,
+        "kind": setting.kind,
+        "default": ",".join(setting.default) if isinstance(setting.default, list) else setting.default,
+        "choices": setting.choices,
+        "needs": setting.needs,
+        "requires": setting.requires,
+        "when": WHEN.get(setting.name),
+        "main": setting.name in MAIN,
+        "suggested": SUGGESTED.get(setting.name),
+        "start": setting.name == "RAG_AI_ENABLED",  # most people want answers, so the page starts with them
+    }
+    if setting.kind in ("integer", "number") and setting.path:
+        entry.update(limits(setting.path))
+    return {
+        key: value
+        for key, value in entry.items()
+        if value not in (None, (), False) or value is False and key == "default"
+    }
+
+
+def render_page() -> str:
+    data = {
+        "version": __version__,
+        "settings": [describe(setting) for setting in SETTINGS],
+        "required": REQUIRED,
+        "extras": EXTRAS,
+    }
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    page = TEMPLATE.read_text(encoding="utf-8")
+    assert page.count(MARK) == 1
+    return page.replace(MARK, text)

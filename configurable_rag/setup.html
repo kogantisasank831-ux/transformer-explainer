@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<!-- The browser itself blocks every connection, so nothing typed here can leave the page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>RAG setup</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0d0c);--ink:light-dark(#0b0d0c,#f3f6f4);--soft:light-dark(#59625d,#a3ada7);--line:light-dark(#d5dad7,#333a36);--field:light-dark(#b8f5d0,#12291c);--paper:light-dark(#fff,#0b0d0c);--on:light-dark(#0b0d0c,#b8f5d0);--onink:light-dark(#fff,#0b0d0c);--warn:light-dark(#a32a00,#ffb199)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1{font-size:clamp(32px,4.5vw,48px);line-height:1.05;letter-spacing:-.025em;margin:0 0 14px}
+h2{font-size:23px;line-height:1.2;letter-spacing:-.01em;margin:0}
+p{margin:0}a{color:inherit}
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:100vh}
+#form{padding:clamp(24px,4vw,56px) clamp(16px,4vw,56px) 80px}
+#form>p{max-width:60ch;color:var(--soft)}
+aside{background:var(--field)}
+.stick{position:sticky;top:0;max-height:100vh;overflow-y:auto;padding:clamp(24px,3vw,40px) clamp(16px,3vw,40px);display:grid;gap:18px}
+.load{display:inline-block;margin-top:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding-block:8px}
+.load input{position:absolute;opacity:0;width:1px;height:1px}.load:focus-within{outline:3px solid var(--on);outline-offset:3px}
+section{border-top:2px solid var(--ink);margin-top:36px;padding-top:18px}
+.row{padding-block:12px}
+.row+.row{border-top:1px solid var(--line)}
+.sub{padding-left:18px}
+label.name,.name{display:block;font-weight:600;margin-bottom:6px}
+.note{color:var(--soft);font-size:14px}
+input:not([type=checkbox],[type=radio],[type=file]),select{width:100%;height:44px;padding:0 12px;font:16px system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:4px}
+input.bad{border-color:var(--warn);border-width:2px}
+:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+.switch{display:grid;grid-template-columns:48px 1fr;gap:14px;align-items:center;min-height:44px;cursor:pointer;font-weight:600}
+.switch input{appearance:none;width:48px;height:28px;margin:0;border-radius:14px;border:2px solid var(--soft);background:var(--bg);position:relative;cursor:pointer}
+.switch input::after{content:"";position:absolute;inset:3px auto auto 3px;width:18px;height:18px;border-radius:50%;background:var(--soft)}
+.switch input:checked{background:var(--on);border-color:var(--on)}
+.switch input:checked::after{left:23px;background:var(--onink)}
+.switch input:disabled,.switch input:disabled+span{opacity:.5;cursor:default}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pick label{display:flex;align-items:center;min-height:44px;padding:6px 14px;border:1px solid var(--soft);border-radius:4px;cursor:pointer}
+.pick input{position:absolute;opacity:0}
+.pick label:has(:checked){background:var(--on);color:var(--onink);border-color:var(--on)}
+.pick label:has(:focus-visible){outline:3px solid var(--on);outline-offset:2px}
+.parts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:10px}
+.parts label{grid-column:span 3;font-size:14px;color:var(--soft)}.parts .wide{grid-column:span 4}.parts .thin{grid-column:span 2}
+details{border-top:1px solid var(--line);margin-top:6px}
+summary{cursor:pointer;padding-block:12px;font-weight:600}
+button{font:600 16px system-ui,sans-serif;min-height:44px;padding:0 20px;border-radius:4px;border:2px solid var(--on);background:var(--on);color:var(--onink);cursor:pointer}
+button.plain{background:none;color:var(--ink);border-color:var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+pre{margin:0;overflow:auto;background:var(--paper);padding:16px;border-radius:4px;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;max-height:42vh;white-space:pre-wrap;overflow-wrap:anywhere}
+pre i{font-style:normal;color:var(--soft)}
+#left{margin:0;padding:0;list-style:none}
+#left a{color:var(--warn);display:inline-block;padding-block:4px}
+.steps{margin:0;padding-left:22px;display:grid;gap:10px}
+.steps code{display:block;overflow-wrap:anywhere;background:var(--paper);padding:8px 12px;border-radius:4px;margin-top:4px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.steps li>span code,.inline{display:inline;padding:1px 5px}
+#jump{display:none}
+@media(max-width:860px){main{display:block}.stick{position:static;max-height:none}#jump{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;bottom:0;background:var(--field);padding:10px 16px;font-weight:600}#form{padding-bottom:32px}}
+</style>
+</head>
+<body>
+<main>
+<div id="form">
+<h1>Set up your RAG</h1>
+<p>Choose the parts you want. This page writes the <b>.env</b> file that switches them on. Nothing you type leaves this page.</p>
+<label class="load"><input type="file" id="load">Change an existing .env file</label>
+<p class="note" id="loaded" role="status"></p>
+<div id="groups"></div>
+</div>
+<aside id="file"><div class="stick">
+<h2>Your .env file</h2>
+<div><p id="status" role="status"></p><ul id="left"></ul></div>
+<div class="acts"><button id="save">Download .env</button><button id="copy" class="plain">Copy</button></div>
+<pre id="text" tabindex="0" aria-label="Contents of the .env file"></pre>
+<label class="switch"><input type="checkbox" id="show"><span>Show passwords and keys</span></label>
+<h2>Then</h2>
+<ol class="steps" id="steps"></ol>
+<details><summary>Install by hand instead</summary><div class="steps" id="hand"></div></details>
+</div></aside>
+</main>
+<a id="jump" href="#file"><span id="short"></span><span>See the file</span></a>
+<script id="logic">
+"use strict";
+// Rules only, without the page, so that tests can run them. Values are texts and true/false.
+const DATA = {"version":"0.5.0","settings":[{"name":"RAG_POSTGRES_URL","group":"PostgreSQL (required)","label":"postgresql://user:password@host:5432/database","kind":"secret","main":true},{"name":"RAG_TABLE_PREFIX","group":"PostgreSQL (required)","label":"Use another one for each application in a shared database","kind":"text","default":"rag"},{"name":"RAG_HISTORY_DAYS","group":"PostgreSQL (required)","label":"Days to keep records","kind":"integer","default":365,"min":1,"max":3650},{"name":"RAG_SAVE_TEXT","group":"PostgreSQL (required)","label":"Keep questions and answers, not only numbers","kind":"switch","default":true},{"name":"RAG_RESUME_HOURS","group":"PostgreSQL (required)","label":"Hours in which a stopped request can continue; 0 is off","kind":"integer","default":1,"max":168},{"name":"RAG_SEARCH_ENABLED","group":"Document search","label":"Search documents","kind":"switch","default":true,"main":true},{"name":"RAG_SEARCH_DATABASE","group":"Document search","label":"Where documents are stored","kind":"choice","default":"postgresql","choices":["postgresql","elasticsearch","qdrant","sqlite"],"needs":["RAG_SEARCH_ENABLED"],"main":true},{"name":"RAG_ELASTICSEARCH_URL","group":"Document search","label":"Elasticsearch address","kind":"secret","when":"RAG_SEARCH_DATABASE=elasticsearch","main":true},{"name":"RAG_ELASTICSEARCH_KEY","group":"Document search","label":"Elasticsearch API key, if it needs one","kind":"secret","when":"RAG_SEARCH_DATABASE=elasticsearch","main":true},{"name":"RAG_QDRANT_URL","group":"Document search","label":"Qdrant address","kind":"secret","when":"RAG_SEARCH_DATABASE=qdrant","main":true},{"name":"RAG_QDRANT_KEY","group":"Document search","label":"Qdrant API key, if it needs one","kind":"secret","when":"RAG_SEARCH_DATABASE=qdrant","main":true},{"name":"RAG_SEARCH_METHOD","group":"Document search","label":"keyword, or vector and hybrid with embeddings. Empty: hybrid when embeddings are on","kind":"choice","choices":["keyword","vector","hybrid"],"when":"RAG_SEARCH_ENABLED"},{"name":"RAG_SEARCH_RESULTS","group":"Document search","label":"Passages given to the AI","kind":"integer","default":5,"when":"RAG_SEARCH_ENABLED","min":1,"max":100},{"name":"RAG_VECTOR_INDEX","group":"Document search","label":"PostgreSQL only: hnsw is faster, exact never misses","kind":"choice","default":"hnsw","choices":["hnsw","exact"],"when":"RAG_SEARCH_DATABASE=postgresql & RAG_EMBEDDING_ENABLED"},{"name":"RAG_EMBEDDING_ENABLED","group":"Document search","label":"Search by meaning as well as words","kind":"switch","default":false,"needs":["RAG_SEARCH_ENABLED"],"requires":["RAG_EMBEDDING_MODEL","RAG_EMBEDDING_DIMENSIONS"],"main":true},{"name":"RAG_EMBEDDING_PROVIDER","group":"Document search","label":"api, or local to run the model on this computer","kind":"choice","default":"api","choices":["api","local"],"when":"RAG_EMBEDDING_ENABLED","main":true},{"name":"RAG_EMBEDDING_MODEL","group":"Document search","label":"Embedding model, for example openai/your-model","kind":"text","when":"RAG_EMBEDDING_ENABLED","main":true},{"name":"RAG_EMBEDDING_URL","group":"Document search","label":"Address, only for a self-hosted or compatible server","kind":"text","when":"RAG_EMBEDDING_PROVIDER=api","main":true},{"name":"RAG_EMBEDDING_KEY","group":"Document search","label":"Key","kind":"secret","when":"RAG_EMBEDDING_PROVIDER=api","main":true},{"name":"RAG_EMBEDDING_DIMENSIONS","group":"Document search","label":"Length of the model's vectors","kind":"integer","when":"RAG_EMBEDDING_ENABLED","main":true,"min":1,"max":65536},{"name":"RAG_RERANKING_ENABLED","group":"Document search","label":"Sort results again with a local model","kind":"switch","default":false,"needs":["RAG_SEARCH_ENABLED"],"requires":["RAG_RERANKING_MODEL"]},{"name":"RAG_RERANKING_MODEL","group":"Document search","label":"Cross-encoder model name","kind":"text","when":"RAG_RERANKING_ENABLED"},{"name":"RAG_QUERY_REWRITE_ENABLED","group":"Document search","label":"Rephrase the question when nothing is found","kind":"switch","default":false,"needs":["RAG_SEARCH_ENABLED","RAG_AI_ENABLED"]},{"name":"RAG_RELEVANCE_SCORING_ENABLED","group":"Document search","label":"Let the AI score each result","kind":"switch","default":false,"needs":["RAG_SEARCH_ENABLED","RAG_AI_ENABLED"]},{"name":"RAG_PARENT_EXPANSION_ENABLED","group":"Document search","label":"Give the AI the whole section around a result","kind":"switch","default":false,"needs":["RAG_SEARCH_ENABLED"]},{"name":"RAG_FRESHNESS_ENABLED","group":"Document search","label":"Prefer the newest documents","kind":"switch","default":false,"needs":["RAG_SEARCH_ENABLED"],"requires":["RAG_FIELDS_FILE"]},{"name":"RAG_FRESHNESS_FIELD","group":"Document search","label":"Document field with the date","kind":"text","default":"updated_at","when":"RAG_FRESHNESS_ENABLED"},{"name":"RAG_INGESTION_ENABLED","group":"Documents","label":"Add, change and delete documents","kind":"switch","default":true,"needs":["RAG_SEARCH_ENABLED"]},{"name":"RAG_FILE_TYPES","group":"Documents","label":"Any of txt, md, pdf, docx, pptx, html, csv, xlsx, png, jpg","kind":"list","default":"txt,md","when":"RAG_INGESTION_ENABLED","main":true},{"name":"RAG_PDF_MODE","group":"Documents","label":"native text, ocr for scans, vlm (local) or remote AI vision","kind":"choice","default":"native","choices":["native","ocr","vlm","remote"],"when":"RAG_FILE_TYPES~pdf | RAG_FILE_TYPES~png | RAG_FILE_TYPES~jpg","main":true},{"name":"RAG_PDF_PAGE_CHECK_ENABLED","group":"Documents","label":"Try OCR on pages without readable text","kind":"switch","default":false,"needs":["RAG_INGESTION_ENABLED"],"when":"RAG_FILE_TYPES~pdf"},{"name":"RAG_VISION_MODEL","group":"Documents","label":"Vision model for RAG_PDF_MODE=remote, for example openai/your-model","kind":"text","when":"RAG_PDF_MODE=remote","main":true},{"name":"RAG_VISION_URL","group":"Documents","label":"Address, only for a self-hosted or compatible server","kind":"text","when":"RAG_PDF_MODE=remote","main":true},{"name":"RAG_VISION_KEY","group":"Documents","label":"Key","kind":"secret","when":"RAG_PDF_MODE=remote","main":true},{"name":"RAG_BULK_IMPORT_ENABLED","group":"Documents","label":"Import many files from a list","kind":"switch","default":false,"needs":["RAG_INGESTION_ENABLED"]},{"name":"RAG_FIELDS_FILE","group":"Documents","label":"File with your own document fields and access rules","kind":"text","when":"RAG_SEARCH_ENABLED","suggested":"fields.yaml"},{"name":"RAG_AI_ENABLED","group":"AI model","label":"Write answers. Empty: on when RAG_AI_MODEL is filled in","kind":"switch","requires":["RAG_AI_MODEL"],"main":true,"start":true},{"name":"RAG_AI_MODEL","group":"AI model","label":"Model, for example openai/your-model","kind":"text","when":"RAG_AI_ENABLED","main":true},{"name":"RAG_AI_URL","group":"AI model","label":"Address, only for a self-hosted or compatible server","kind":"text","when":"RAG_AI_ENABLED","main":true},{"name":"RAG_AI_KEY","group":"AI model","label":"Key","kind":"secret","when":"RAG_AI_ENABLED","main":true},{"name":"RAG_AI_TEMPERATURE","group":"AI model","label":"0 to 2, or none for reasoning models that refuse it","kind":"text","default":"0","when":"RAG_AI_ENABLED"},{"name":"RAG_AI_MAX_TOKENS","group":"AI model","label":"Longest answer","kind":"integer","default":1024,"when":"RAG_AI_ENABLED"},{"name":"RAG_REQUIRE_SOURCES","group":"AI model","label":"Withhold answers that name no source","kind":"switch","default":true,"when":"RAG_AI_ENABLED"},{"name":"RAG_BACKUP_ENABLED","group":"AI model","label":"Use another model when the first is unavailable","kind":"switch","default":false,"needs":["RAG_AI_ENABLED"],"requires":["RAG_BACKUP_MODEL"]},{"name":"RAG_BACKUP_MODEL","group":"AI model","label":"Backup model, for example openai/your-model","kind":"text","when":"RAG_BACKUP_ENABLED"},{"name":"RAG_BACKUP_URL","group":"AI model","label":"Address, only for a self-hosted or compatible server","kind":"text","when":"RAG_BACKUP_ENABLED"},{"name":"RAG_BACKUP_KEY","group":"AI model","label":"Key","kind":"secret","when":"RAG_BACKUP_ENABLED"},{"name":"RAG_RETRY_ENABLED","group":"AI model","label":"Try a failed model call again","kind":"switch","default":false,"needs":["RAG_AI_ENABLED"]},{"name":"RAG_ROUTING_ENABLED","group":"AI model","label":"Share calls between deployments listed in rag.yaml","kind":"switch","default":false,"needs":["RAG_AI_ENABLED"]},{"name":"RAG_MAX_MODEL_CALLS","group":"AI model","label":"Most model calls for one question","kind":"integer","default":24,"min":1,"max":100},{"name":"RAG_REQUEST_SECONDS","group":"AI model","label":"Longest time for one question","kind":"number","default":120,"max":3600},{"name":"RAG_ANSWER_CHECK_ENABLED","group":"Answer quality","label":"Check each answer against its sources","kind":"switch","default":false,"needs":["RAG_AI_ENABLED"],"main":true},{"name":"RAG_CHECK_MODEL","group":"Answer quality","label":"Model for the checks. Empty: the AI model, for example openai/your-model","kind":"text","when":"RAG_ANSWER_CHECK_ENABLED | RAG_EVIDENCE_CHECK_ENABLED | RAG_INJECTION_CHECK_ENABLED | RAG_CONTENT_SAFETY_ENABLED"},{"name":"RAG_CHECK_URL","group":"Answer quality","label":"Address, only for a self-hosted or compatible server","kind":"text","when":"RAG_ANSWER_CHECK_ENABLED | RAG_EVIDENCE_CHECK_ENABLED | RAG_INJECTION_CHECK_ENABLED | RAG_CONTENT_SAFETY_ENABLED"},{"name":"RAG_CHECK_KEY","group":"Answer quality","label":"Key","kind":"secret","when":"RAG_ANSWER_CHECK_ENABLED | RAG_EVIDENCE_CHECK_ENABLED | RAG_INJECTION_CHECK_ENABLED | RAG_CONTENT_SAFETY_ENABLED"},{"name":"RAG_ESCALATION_ENABLED","group":"Answer quality","label":"Try a stronger model when the check fails","kind":"switch","default":false,"needs":["RAG_ANSWER_CHECK_ENABLED"],"requires":["RAG_ESCALATION_MODEL"]},{"name":"RAG_ESCALATION_MODEL","group":"Answer quality","label":"Stronger model, for example openai/your-model","kind":"text","when":"RAG_ESCALATION_ENABLED"},{"name":"RAG_ESCALATION_URL","group":"Answer quality","label":"Address, only for a self-hosted or compatible server","kind":"text","when":"RAG_ESCALATION_ENABLED"},{"name":"RAG_ESCALATION_KEY","group":"Answer quality","label":"Key","kind":"secret","when":"RAG_ESCALATION_ENABLED"},{"name":"RAG_PLANNING_ENABLED","group":"Answer quality","label":"Split difficult questions into parts","kind":"switch","default":false,"needs":["RAG_AI_ENABLED"],"main":true},{"name":"RAG_EVIDENCE_CHECK_ENABLED","group":"Answer quality","label":"Check that the results cover the question before answering","kind":"switch","default":false,"needs":["RAG_AI_ENABLED"],"main":true},{"name":"RAG_FOLLOWUP_SEARCH_ENABLED","group":"Answer quality","label":"Search again for what is missing","kind":"switch","default":false,"needs":["RAG_EVIDENCE_CHECK_ENABLED","RAG_SEARCH_ENABLED"]},{"name":"RAG_DOCUMENT_SUMMARY_ENABLED","group":"Answer quality","label":"Shorten long passages before answering","kind":"switch","default":false,"needs":["RAG_AI_ENABLED","RAG_SEARCH_ENABLED"]},{"name":"RAG_JSON_ANSWER_ENABLED","group":"Answer quality","label":"Answer in a fixed JSON format","kind":"switch","default":false,"needs":["RAG_AI_ENABLED"],"requires":["RAG_JSON_SCHEMA_FILE"]},{"name":"RAG_JSON_SCHEMA_FILE","group":"Answer quality","label":"JSON Schema file","kind":"text","when":"RAG_JSON_ANSWER_ENABLED","suggested":"examples/schemas/answer.json"},{"name":"RAG_EVALUATION_ENABLED","group":"Answer quality","label":"Score the system on your own questions","kind":"switch","default":false,"needs":["RAG_SEARCH_ENABLED"]},{"name":"RAG_GUARDRAILS_ENABLED","group":"Safety","label":"Apply the safety rules below","kind":"switch","default":false,"main":true},{"name":"RAG_BLOCK_PATTERN","group":"Safety","label":"Refuse text matching this regular expression","kind":"text","when":"RAG_GUARDRAILS_ENABLED","main":true},{"name":"RAG_REDACT_PATTERN","group":"Safety","label":"Hide text matching this regular expression","kind":"text","when":"RAG_GUARDRAILS_ENABLED","main":true},{"name":"RAG_INJECTION_CHECK_ENABLED","group":"Safety","label":"Let the AI look for hidden instructions","kind":"switch","default":false,"needs":["RAG_GUARDRAILS_ENABLED","RAG_AI_ENABLED"],"main":true},{"name":"RAG_CONTENT_SAFETY_ENABLED","group":"Safety","label":"Let the AI look for unsafe content","kind":"switch","default":false,"needs":["RAG_GUARDRAILS_ENABLED","RAG_AI_ENABLED"],"main":true},{"name":"RAG_CHAT_ENABLED","group":"Chat","label":"Understand follow-up questions","kind":"switch","default":false,"needs":["RAG_AI_ENABLED"],"main":true},{"name":"RAG_CHAT_SECONDS","group":"Chat","label":"Seconds a chat is remembered after the last question","kind":"integer","default":3600,"when":"RAG_CHAT_ENABLED","min":1,"max":2592000},{"name":"RAG_CHAT_SCOPE_FIELDS","group":"Chat","label":"Trusted values that separate one person's chats from another's","kind":"list","default":"user_id","when":"RAG_CHAT_ENABLED"},{"name":"RAG_CHAT_SUMMARY_ENABLED","group":"Chat","label":"Summarise older turns instead of dropping them","kind":"switch","default":false,"needs":["RAG_CHAT_ENABLED"]},{"name":"RAG_MARIADB_ENABLED","group":"Business data","label":"Read live data from MariaDB","kind":"switch","default":false,"requires":["RAG_MARIADB_URL"],"main":true},{"name":"RAG_MARIADB_URL","group":"Business data","label":"mysql://user:password@host:3306/database","kind":"secret","when":"RAG_MARIADB_ENABLED","main":true},{"name":"RAG_MYSQL_ENABLED","group":"Business data","label":"Read live data from MySQL","kind":"switch","default":false,"requires":["RAG_MYSQL_URL"],"main":true},{"name":"RAG_MYSQL_URL","group":"Business data","label":"mysql://user:password@host:3306/database","kind":"secret","when":"RAG_MYSQL_ENABLED","main":true},{"name":"RAG_BUSINESS_POSTGRES_ENABLED","group":"Business data","label":"Read live data from a PostgreSQL database","kind":"switch","default":false,"requires":["RAG_BUSINESS_POSTGRES_URL"],"main":true},{"name":"RAG_BUSINESS_POSTGRES_URL","group":"Business data","label":"postgresql://user:password@host:5432/database","kind":"secret","when":"RAG_BUSINESS_POSTGRES_ENABLED","main":true},{"name":"RAG_QUERIES_FILE","group":"Business data","label":"File with the SQL queries that may run","kind":"text","default":"queries.yaml","when":"RAG_MARIADB_ENABLED | RAG_MYSQL_ENABLED | RAG_BUSINESS_POSTGRES_ENABLED"},{"name":"RAG_AI_CHOOSES_QUERIES","group":"Business data","label":"Let the AI pick a query for each question. Empty: on when an AI model is on and planning is off","kind":"switch","needs":["RAG_AI_ENABLED"],"when":"RAG_MARIADB_ENABLED | RAG_MYSQL_ENABLED | RAG_BUSINESS_POSTGRES_ENABLED"},{"name":"RAG_DATA_SUMMARY_ENABLED","group":"Business data","label":"Keep only the rows that matter from long results","kind":"switch","default":false,"needs":["RAG_AI_ENABLED"],"when":"RAG_MARIADB_ENABLED | RAG_MYSQL_ENABLED | RAG_BUSINESS_POSTGRES_ENABLED"},{"name":"RAG_DATABASE_IMPORT_ENABLED","group":"Business data","label":"Copy query results into the document search","kind":"switch","default":false,"needs":["RAG_INGESTION_ENABLED"],"when":"RAG_MARIADB_ENABLED | RAG_MYSQL_ENABLED | RAG_BUSINESS_POSTGRES_ENABLED"},{"name":"RAG_METRICS_ENABLED","group":"Running it","label":"Show usage totals","kind":"switch","default":false,"main":true},{"name":"RAG_FEEDBACK_ENABLED","group":"Running it","label":"Collect ratings and corrections","kind":"switch","default":false,"needs":["RAG_SAVE_TEXT"],"main":true},{"name":"RAG_API_ENABLED","group":"Running it","label":"Offer an HTTP API","kind":"switch","default":false,"requires":["RAG_API_KEY"],"main":true},{"name":"RAG_API_KEY","group":"Running it","label":"A long random password that API callers must send","kind":"secret","when":"RAG_API_ENABLED","main":true},{"name":"RAG_API_HOST","group":"Running it","label":"0.0.0.0 accepts other computers","kind":"text","default":"127.0.0.1","when":"RAG_API_ENABLED"},{"name":"RAG_API_PORT","group":"Running it","label":"Port","kind":"integer","default":8000,"when":"RAG_API_ENABLED","min":1,"max":65535},{"name":"RAG_API_SCOPE","group":"Running it","label":"Trusted values for every API request, as name=value","kind":"list","default":"user_id=api","when":"RAG_API_ENABLED"},{"name":"RAG_API_PARALLEL_ENABLED","group":"Running it","label":"Keep connections open between API requests","kind":"switch","default":false,"needs":["RAG_API_ENABLED"]}],"required":["RAG_POSTGRES_URL","RAG_ELASTICSEARCH_URL","RAG_QDRANT_URL","RAG_VISION_MODEL"],"extras":[["llm","RAG_AI_ENABLED | RAG_EMBEDDING_PROVIDER=api | RAG_PDF_MODE=remote"],["elasticsearch","RAG_SEARCH_DATABASE=elasticsearch"],["qdrant","RAG_SEARCH_DATABASE=qdrant"],["postgres","RAG_SEARCH_DATABASE=postgresql & RAG_EMBEDDING_ENABLED"],["local-models","RAG_EMBEDDING_PROVIDER=local | RAG_RERANKING_ENABLED"],["mysql","RAG_MARIADB_ENABLED | RAG_MYSQL_ENABLED"],["api","RAG_API_ENABLED"],["structured","RAG_JSON_ANSWER_ENABLED"],["documents","RAG_FILE_TYPES~docx | RAG_FILE_TYPES~pptx | RAG_FILE_TYPES~html | RAG_FILE_TYPES~csv | RAG_FILE_TYPES~xlsx | RAG_FILE_TYPES~png | RAG_FILE_TYPES~jpg | RAG_FILE_TYPES~pdf & RAG_PDF_MODE=native"],["pdf","RAG_FILE_TYPES~pdf & RAG_PDF_MODE=remote | RAG_PDF_PAGE_CHECK_ENABLED"],["ocr","RAG_PDF_MODE=ocr | RAG_PDF_PAGE_CHECK_ENABLED"],["vision","RAG_PDF_MODE=vlm"]]};
+const ALL = DATA.settings, BY = Object.fromEntries(ALL.map(s => [s.name, s]));
+const DATABASES = {
+  RAG_POSTGRES_URL: {scheme: "postgresql", port: "5432"},
+  RAG_BUSINESS_POSTGRES_URL: {scheme: "postgresql", port: "5432"},
+  RAG_MARIADB_URL: {scheme: "mysql", port: "3306"},
+  RAG_MYSQL_URL: {scheme: "mysql", port: "3306"},
+};
+// Servers that compose.yaml in the download can start. Port 5433 avoids a PostgreSQL that is already there.
+const DOCKER = {
+  RAG_POSTGRES_URL: {profile: "postgresql", url: p => `postgresql://rag:${p}@localhost:5433/rag`},
+  RAG_ELASTICSEARCH_URL: {profile: "elasticsearch", url: () => "http://localhost:9200"},
+  RAG_QDRANT_URL: {profile: "qdrant", url: () => "http://localhost:6333"},
+};
+const EMPTY_PASSWORD = "CHANGE_ME";
+
+const list = text => String(text ?? "").split(",").map(x => x.trim()).filter(Boolean);
+const shown = s => s.default === undefined ? "" : String(s.default);
+
+function start() {
+  const v = {docker: {RAG_POSTGRES_URL: true, RAG_ELASTICSEARCH_URL: true, RAG_QDRANT_URL: true}, password: "", other: []};
+  for (const s of ALL) v[s.name] = s.start ?? s.default ?? "";
+  return v;
+}
+function test(rule, v) {
+  return rule.split(" | ").some(all => all.split(" & ").every(one => {
+    const [, name, sign, want] = one.match(/^(\w+)(?:([=~])(.+))?$/);
+    if (!active(BY[name], v)) return false;
+    return !sign ? v[name] === true : sign === "=" ? v[name] === want : list(v[name]).includes(want);
+  }));
+}
+const active = (s, v) => (s.needs ?? []).every(n => test(n, v)) && (!s.when || test(s.when, v));
+const on = (name, v) => test(name, v);
+const docker = (name, v) => Boolean(DOCKER[name] && v.docker[name]);
+const value = (name, v) => docker(name, v) ? DOCKER[name].url(v.password) : v[name];
+
+function address({scheme}, p) {
+  const e = encodeURIComponent;
+  return p.host && p.database && p.user ? `${scheme}://${e(p.user)}:${e(p.password || EMPTY_PASSWORD)}@${p.host}:${p.port}/${e(p.database)}${p.query || ""}` : "";
+}
+function split(text, port) {
+  const m = String(text).trim().match(/^\w+(?:\+\w+)?:\/\/(?:([^:@\/]*)(?::(.*))?@)?(\[[^\]]+\]|[^:\/?]+)(?::(\d+))?(?:\/([^?]*))?(\?.*)?$/);
+  if (!m) return null;
+  const d = x => { try { return decodeURIComponent(x ?? ""); } catch { return x; } };
+  return {user: d(m[1]), password: d(m[2]) === EMPTY_PASSWORD ? "" : d(m[2]), host: m[3], port: m[4] || port, database: d(m[5]), query: m[6] || ""};
+}
+
+function problems(v) {
+  const found = [], add = (name, text) => found.push({name, text});
+  const must = new Set(DATA.required);
+  for (const s of ALL) if (s.kind === "switch" && active(s, v) && v[s.name] === true) (s.requires ?? []).forEach(n => must.add(n));
+  for (const s of ALL) {
+    if (!active(s, v)) continue;
+    const text = String(value(s.name, v) ?? "").trim();
+    if (!text) { if (must.has(s.name)) add(s.name, "is empty"); continue; }
+    if (s.kind === "integer" || s.kind === "number") {
+      const n = Number(text);
+      if (!(s.kind === "integer" ? /^-?\d+$/.test(text) : Number.isFinite(n)) || n < (s.min ?? -Infinity) || n > (s.max ?? Infinity))
+        add(s.name, s.max === undefined ? "must be a number" + (s.min === undefined ? "" : ` from ${s.min}`) : `must be a number from ${s.min ?? 0} to ${s.max}`);
+    }
+  }
+  const has = (name, test) => active(BY[name], v) && test(String(v[name] ?? "").trim());
+  if (has("RAG_AI_TEMPERATURE", t => t && t.toLowerCase() !== "none" && !(Number(t) >= 0 && Number(t) <= 2))) add("RAG_AI_TEMPERATURE", "must be 0 to 2, or none");
+  if (has("RAG_TABLE_PREFIX", t => t && !/^[a-z][a-z0-9_]{0,39}$/.test(t))) add("RAG_TABLE_PREFIX", "needs small letters, digits and _ only");
+  if (has("RAG_API_SCOPE", t => t && !list(t).every(p => /^[^=]*[^=\s][^=]*=.*\S/.test(p)))) add("RAG_API_SCOPE", "must look like name=value");
+  if (has("RAG_SEARCH_METHOD", t => t === "vector" || t === "hybrid") && !on("RAG_EMBEDDING_ENABLED", v)) add("RAG_SEARCH_METHOD", "needs search by meaning");
+  const business = ["RAG_MARIADB_ENABLED", "RAG_MYSQL_ENABLED", "RAG_BUSINESS_POSTGRES_ENABLED"].some(n => on(n, v));
+  if (on("RAG_AI_ENABLED", v) && !on("RAG_SEARCH_ENABLED", v) && !business) add("RAG_AI_ENABLED", "needs document search or business data to answer from");
+  if (has("RAG_AI_CHOOSES_QUERIES", () => v.RAG_AI_CHOOSES_QUERIES === true) && on("RAG_PLANNING_ENABLED", v)) add("RAG_AI_CHOOSES_QUERIES", "must be off when questions are split into parts, which does both");
+  const kinds = list(v.RAG_FILE_TYPES), images = kinds.includes("png") || kinds.includes("jpg");
+  if (has("RAG_PDF_MODE", t => images && t !== "ocr" && t !== "vlm")) add("RAG_PDF_MODE", "must be ocr or vlm to read images");
+  if (has("RAG_API_ENABLED", () => v.RAG_API_ENABLED === true) && on("RAG_CHAT_ENABLED", v)) {
+    const given = list(v.RAG_API_SCOPE).map(p => p.split("=")[0].trim());
+    const missing = list(v.RAG_CHAT_SCOPE_FIELDS).filter(f => !given.includes(f));
+    if (missing.length) add("RAG_API_SCOPE", `needs ${missing.join(" and ")} to separate the chats`);
+  }
+  return found;
+}
+
+const quoted = t => /^[\p{L}\p{N}\-_./:@,=+*?&%]*$/u.test(t) ? t : "'" + t.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
+
+// Lines as {text, name}: comments and blank lines have no name.
+function lines(v) {
+  const out = [{text: "# Settings for Configurable RAG. Keep this file private: it can contain passwords."}];
+  let group = "";
+  for (const s of ALL) {
+    if (!active(s, v)) continue;
+    const text = String(value(s.name, v) ?? "").trim().replace(/[\r\n]+/g, " ");
+    if (text === "" || (!s.main && text === shown(s))) continue;
+    if (s.group !== group) out.push({text: ""}, {text: "# " + (group = s.group)});
+    out.push({text: `${s.name}=${quoted(text)}`, name: s.name});
+  }
+  const local = Object.keys(DOCKER).filter(n => docker(n, v) && active(BY[n], v));
+  if (local.length) {
+    out.push({text: ""}, {text: "# Databases on this computer, started with Docker by compose.yaml"});
+    out.push({text: "COMPOSE_PROFILES=" + local.map(n => DOCKER[n].profile).join(","), name: "COMPOSE_PROFILES"});
+    if (local.includes("RAG_POSTGRES_URL")) out.push({text: "LOCAL_POSTGRES_PASSWORD=" + v.password, name: "LOCAL_POSTGRES_PASSWORD"});
+  }
+  if (v.other.length) out.push({text: ""}, {text: "# Kept from your earlier file"}, ...v.other.map(text => ({text, name: text.split("=")[0]})));
+  out.push({text: ""}, {text: "# Every other setting keeps its default. To see them all: rag env"});
+  return out;
+}
+const file = v => lines(v).map(l => l.text).join("\n") + "\n";
+const extras = v => DATA.extras.filter(([, rule]) => test(rule, v)).map(([name]) => name);
+
+function read(text, password) {
+  const v = start(), found = {};
+  for (const line of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const m = line.match(/^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=\s*(.*?)\s*$/);
+    if (!m) continue;
+    let t = m[2];
+    if (/^'.*'/.test(t)) t = t.match(/^'((?:\\.|[^'\\])*)'/)?.[1].replace(/\\(['\\])/g, "$1") ?? t;
+    else if (/^".*"/.test(t)) t = t.match(/^"((?:\\.|[^"\\])*)"/)?.[1].replace(/\\(["\\])/g, "$1") ?? t;
+    else t = t.replace(/\s+#.*$/, "");
+    found[m[1]] = t;
+    if (!BY[m[1]] && !["COMPOSE_PROFILES", "LOCAL_POSTGRES_PASSWORD"].includes(m[1])) v.other.push(line.trim());
+  }
+  v.password = found.LOCAL_POSTGRES_PASSWORD || password;
+  const profiles = list(found.COMPOSE_PROFILES);
+  for (const n in DOCKER) v.docker[n] = profiles.includes(DOCKER[n].profile) || !found[n] && n !== "RAG_POSTGRES_URL";
+  if (!Object.keys(found).some(n => BY[n])) return null;
+  for (const s of ALL) {
+    const t = found[s.name];
+    if (s.name === "RAG_AI_ENABLED" && !t) v[s.name] = Boolean(found.RAG_AI_MODEL);
+    else if (!t) v[s.name] = s.default ?? "";
+    else v[s.name] = s.kind === "switch" ? /^(true|yes|on|1)$/i.test(t) : s.kind === "choice" ? t.toLowerCase() : t;
+  }
+  return v;
+}
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const random = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, "0")).join("");
+const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const PROVIDERS = [
+  ["openai/", "OpenAI"], ["anthropic/", "Anthropic"], ["gemini/", "Google Gemini"], ["mistral/", "Mistral"],
+  ["ollama_chat/", "Ollama, on your computer", "http://localhost:11434"],
+  ["server", "Your own OpenAI-compatible server", "http://localhost:8000/v1"], ["other", "Another provider"],
+];
+const TITLES = {
+  RAG_ELASTICSEARCH_KEY: "API key, if it needs one", RAG_QDRANT_KEY: "API key, if it needs one",
+  RAG_EMBEDDING_DIMENSIONS: "Length of the model's vectors (dimensions)", RAG_PDF_MODE: "How to read PDFs and images",
+  RAG_FILE_TYPES: "File types", RAG_AI_ENABLED: "Write answers with an AI model",
+  RAG_AI_CHOOSES_QUERIES: "Let the AI pick a query for each question", RAG_SEARCH_METHOD: "Search method",
+  RAG_EMBEDDING_PROVIDER: "Where the embedding model runs", RAG_VECTOR_INDEX: "Vector index",
+  RAG_TABLE_PREFIX: "Table name prefix", RAG_AI_TEMPERATURE: "Temperature", RAG_AI_MAX_TOKENS: "Longest answer, in tokens",
+  RAG_REQUEST_SECONDS: "Longest time for one question, in seconds", RAG_API_HOST: "Address the API listens on",
+  RAG_API_KEY: "Password for API callers", RAG_CHAT_SCOPE_FIELDS: "What separates one person's chats from another's",
+  RAG_API_SCOPE: "Who the API callers are", RAG_FIELDS_FILE: "File with your own document fields",
+  RAG_RESUME_HOURS: "Hours in which a stopped question can continue",
+  RAG_CHECK_MODEL: "Model for the checks. Empty: the AI model",
+};
+const NOTES = {
+  RAG_TABLE_PREFIX: "Use another one for each application in a shared database.",
+  RAG_AI_TEMPERATURE: "0 to 2, or none for reasoning models that refuse it.",
+  RAG_API_HOST: "127.0.0.1 accepts only this computer, 0.0.0.0 also others.",
+  RAG_CHAT_SCOPE_FIELDS: "Names of trusted values that your application passes, separated by commas.",
+  RAG_API_SCOPE: "Trusted values for every request, as name=value, separated by commas.",
+  RAG_RESUME_HOURS: "0 switches it off.",
+  RAG_ROUTING_ENABLED: "Needs a rag.yaml file with the deployments.",
+};
+const WORDS = {
+  postgresql: "PostgreSQL", elasticsearch: "Elasticsearch", qdrant: "Qdrant", sqlite: "SQLite file, for trying out",
+  api: "At a provider", local: "On this computer", keyword: "Words", vector: "Meaning", hybrid: "Both",
+  hnsw: "Fast", exact: "Exact, never misses", native: "Text in the file", ocr: "OCR for scans",
+  vlm: "Local vision model", remote: "Vision model at a provider",
+};
+const SERVERS = {RAG_POSTGRES_URL: "PostgreSQL", RAG_ELASTICSEARCH_URL: "Elasticsearch", RAG_QDRANT_URL: "Qdrant"};
+const BASES = {RAG_MARIADB_URL: "MariaDB", RAG_MYSQL_URL: "MySQL", RAG_BUSINESS_POSTGRES_URL: "PostgreSQL"};
+const FILES = ["txt", "md", "pdf", "docx", "pptx", "html", "csv", "xlsx", "png", "jpg"];
+let v = start(), sync = [], saved = false;
+v.password = random(16);
+
+const title = s => TITLES[s.name] ?? s.label.replace(/, for example .*/, "");
+const set = (name, x) => { v[name] = x; update(); };
+const field = (id, props) => make("input", {id, autocomplete: "off", spellcheck: false, ...props});
+const secret = (id, props) => field(id, {type: "password", autocomplete: "new-password", ...props});
+
+function choices(id, options, current, pick) {
+  const box = make("div", {className: "pick", role: "radiogroup"});
+  for (const [key, text] of options) {
+    const input = make("input", {type: "radio", name: id, id: `${id}-${key}`, onchange: () => pick(key)});
+    sync.push(() => { input.checked = current() === key; });
+    box.append(make("label", {}, input, text));
+  }
+  return box;
+}
+function server(s) {
+  const base = DATABASES[s.name], box = make("div"), own = make("div");
+  if (DOCKER[s.name]) {
+    const choice = choices(s.name + "-where", [["docker", "Start one here with Docker"], ["own", "Use my own server"]],
+      () => v.docker[s.name] ? "docker" : "own", key => { v.docker[s.name] = key === "docker"; update(); });
+    choice.setAttribute("aria-label", SERVERS[s.name] + " server");
+    const note = make("p", {className: "note", textContent: "Needs Docker on this computer. The password is made for you."});
+    if (!base) note.textContent = "Needs Docker on this computer. Meant for trying out: it has no password and accepts only this computer.";
+    note.style.marginTop = "8px";
+    box.append(choice, note);
+    sync.push(() => { own.hidden = v.docker[s.name]; note.hidden = !v.docker[s.name]; });
+  }
+  if (!base) {
+    const input = field(s.name, {type: "url", placeholder: "https://server:port", oninput: () => set(s.name, input.value)});
+    input.setAttribute("aria-label", s.label);
+    input.style.marginTop = "10px";
+    sync.push(() => { if (input !== document.activeElement) input.value = v[s.name]; });
+    own.append(input);
+  } else {
+    const parts = {host: "", port: base.port, database: "", user: "", password: ""}, inputs = {};
+    const grid = make("div", {className: "parts"});
+    for (const [key, text, size] of [["host", "Server, or paste a complete address", "wide"], ["port", "Port", "thin"], ["database", "Database", "thin"], ["user", "User", "thin"], ["password", "Password", "thin"]]) {
+      const id = key === "host" ? s.name : `${s.name}-${key}`;
+      const input = (key === "password" ? secret : field)(id, {oninput: () => {
+        const whole = key === "host" && input.value.includes("://") && split(input.value, base.port);
+        if (whole) { Object.assign(parts, whole); for (const k in inputs) inputs[k].value = parts[k]; }
+        else parts[key] = key === "password" ? input.value : input.value.trim();
+        v[s.name] = address(base, parts);
+        update();
+      }});
+      inputs[key] = input;
+      grid.append(make("label", {className: size}, text, input));
+    }
+    let last = null;
+    sync.push(() => {
+      if (v[s.name] === last || address(base, parts) === v[s.name]) return;
+      last = v[s.name];
+      Object.assign(parts, {host: "", port: base.port, database: "", user: "", password: "", query: ""}, split(v[s.name], base.port));
+      for (const k in inputs) inputs[k].value = parts[k];
+    });
+    own.append(grid);
+    if (s.name !== "RAG_POSTGRES_URL") own.append(make("p", {className: "note", textContent: "Use a database user that may only read. On this computer, the server is localhost."}));
+  }
+  box.append(own);
+  return box;
+}
+function models(s) {
+  // Provider and model name together make the name the package needs, such as openai/name.
+  const url = s.name.replace(/_MODEL$/, "_URL"), embedding = s.name === "RAG_EMBEDDING_MODEL";
+  const list = PROVIDERS.filter(([key]) => !embedding || key !== "anthropic/").map(p => embedding && p[0] === "ollama_chat/" ? ["ollama/", ...p.slice(1)] : p);
+  const box = make("div", {className: "parts"}), select = make("select", {id: s.name + "-provider"});
+  for (const [key, text] of list) select.append(make("option", {value: key, textContent: text}));
+  const input = field(s.name), local = () => embedding && v.RAG_EMBEDDING_PROVIDER === "local";
+  const first = make("label", {}, "Provider", select), caption = make("span");
+  const chosen = () => list.find(p => p[0] === select.value);
+  const write = () => {
+    const name = input.value.trim(), key = select.value;
+    v[s.name] = !name || local() || key === "other" ? name : (key === "server" ? "openai/" : key) + name;
+    update();
+  };
+  select.onchange = () => { v[url] = chosen()[2] ?? ""; write(); };
+  input.oninput = write;
+  sync.push(() => {
+    const full = v[s.name];
+    if (full && input !== document.activeElement && select !== document.activeElement) {
+      const known = list.find(p => p[0].endsWith("/") && full.startsWith(p[0]));
+      select.value = local() ? select.value : !known ? "other" : known[0] === "openai/" && v[url] ? "server" : known[0];
+      input.value = local() || !known ? full : full.slice(known[0].length);
+    }
+    first.hidden = local();
+    caption.textContent = local() ? "Model name on Hugging Face" : select.value === "other" ? "Full LiteLLM name, provider/model" : "Model name, as your provider writes it";
+    asks[s.name] = !local() && (select.value === "server" || select.value.startsWith("ollama") || select.value === "other");
+  });
+  box.append(first, make("label", {}, caption, input));
+  return box;
+}
+const asks = {};  // whether a model's provider needs an address
+
+function control(s) {
+  const row = make("div", {className: "row"}), id = s.name;
+  if (s.kind === "switch" && s.default === undefined && s.name !== "RAG_AI_ENABLED") {
+    row.append(make("span", {className: "name", textContent: title(s)}), choices(id, [["auto", "Automatic"], ["on", "On"], ["off", "Off"]],
+      () => v[id] === "" ? "auto" : v[id] ? "on" : "off", key => set(id, key === "auto" ? "" : key === "on")));
+  } else if (s.kind === "switch") {
+    const input = make("input", {type: "checkbox", id, onchange: () => {
+      if (id === "RAG_API_ENABLED" && input.checked && !v.RAG_API_KEY) v.RAG_API_KEY = random(24);
+      if (input.checked) for (const n of s.requires ?? []) v[n] = v[n] || (BY[n].suggested ?? "");
+      set(id, input.checked);
+    }});
+    const why = make("p", {className: "note"});
+    row.append(make("label", {className: "switch"}, input, make("span", {textContent: title(s)})), why);
+    sync.push(() => {
+      const usable = active(s, v), missing = (s.needs ?? []).filter(n => !on(n, v));
+      input.disabled = !usable;
+      input.checked = usable && v[id] === true;
+      why.hidden = !missing.length;
+      why.textContent = "Needs: " + missing.map(n => title(BY[n])).join(", ");
+    });
+  } else if (DATABASES[id] || DOCKER[id]) {
+    row.append(make("span", {className: "name", textContent: BASES[id] ? BASES[id] + " connection" : SERVERS[id] + " server"}), server(s));
+  } else if (id.endsWith("_MODEL") && id !== "RAG_RERANKING_MODEL") {
+    row.append(make("span", {className: "name", textContent: title(s)}), models(s));
+  } else if (s.kind === "choice") {
+    const options = s.choices.map(c => [c, WORDS[c] ?? c]);
+    if (s.default === undefined) options.unshift(["", "Automatic"]);
+    const box = choices(id, options, () => v[id], key => set(id, key));
+    box.setAttribute("aria-label", title(s));
+    row.append(make("span", {className: "name", textContent: title(s)}), box);
+  } else if (id === "RAG_FILE_TYPES") {
+    const box = make("div", {className: "pick"});
+    for (const kind of FILES) {
+      const input = make("input", {type: "checkbox", id: `${id}-${kind}`, onchange: () => set(id, FILES.filter(k => $(`${id}-${k}`).checked).join(","))});
+      sync.push(() => { input.checked = list(v[id]).includes(kind); });
+      box.append(make("label", {}, input, kind));
+    }
+    const note = make("p", {className: "note", textContent: "Types other than txt and md install large document tools."});
+    note.style.marginTop = "8px";
+    row.append(make("span", {className: "name", textContent: title(s)}), box, note);
+  } else {
+    const input = (s.kind === "secret" ? secret : field)(id, {oninput: () => set(id, input.value)});
+    if (s.kind === "integer" || s.kind === "number") input.inputMode = "decimal";
+    sync.push(() => { if (input !== document.activeElement) input.value = v[id]; });
+    row.append(make("label", {className: "name", htmlFor: id, textContent: title(s)}), input);
+  }
+  if (NOTES[id]) row.append(make("p", {className: "note", textContent: NOTES[id]}));
+  return row;
+}
+function build() {
+  const groups = $("groups");
+  for (const name of new Set(ALL.map(s => s.group))) {
+    const own = ALL.filter(s => s.group === name), section = make("section", {}, make("h2", {textContent: name}));
+    const more = make("details", {}, make("summary", {textContent: "More settings"})), hidden = [];
+    for (const s of own) {
+      const row = control(s);
+      if (s.kind !== "switch" && s.when) row.classList.add("sub");
+      (s.main ? section : more).append(row);
+      if (!s.main) hidden.push(s);
+      sync.push(() => {
+        // A switch stays visible and says what it needs; a detail appears with its part.
+        const address = s.name.match(/^(.*)_URL$/), needless = address && BY[address[1] + "_MODEL"] && !asks[address[1] + "_MODEL"] && !v[s.name];
+        row.hidden = (s.kind === "switch" ? Boolean(s.when) && !test(s.when, v) : !active(s, v)) || Boolean(needless);
+      });
+    }
+    if (hidden.length) {
+      section.append(more);
+      sync.push(() => { more.hidden = [...more.querySelectorAll(":scope>.row")].every(r => r.hidden); });
+    }
+    groups.append(section);
+  }
+}
+function update() {
+  // Models first: they decide whether an address is asked for.
+  sync.forEach(f => f()); sync.forEach(f => f());
+  const left = problems(v), text = $("text"), hide = !$("show").checked;
+  $("status").textContent = left.length ? `Still needed: ${left.length}` : "Complete. Save it in the package folder.";
+  $("short").textContent = left.length ? `Still needed: ${left.length}` : "Complete";
+  $("left").replaceChildren(...left.map(p => make("li", {}, make("a", {href: "#" + p.name, onclick: event => {
+    event.preventDefault();
+    const target = $(p.name) ?? document.querySelector(`[id^="${p.name}-"]`);
+    const closed = target?.closest("details");
+    if (closed) closed.open = true;
+    target?.focus(); target?.scrollIntoView({block: "center"});
+  }}, `${BASES[p.name] ?? SERVERS[p.name] ?? BY[p.name].group + ": " + title(BY[p.name])} ${p.text}`))));
+  document.querySelectorAll("input.bad").forEach(e => e.classList.remove("bad"));
+  left.forEach(p => { if ($(p.name)?.value) $(p.name).classList.add("bad"); });
+  text.replaceChildren(...lines(v).map(l => {
+    let shownText = l.text;
+    if (hide && l.name && (BY[l.name]?.kind === "secret" || /PASSWORD|KEY|SECRET|TOKEN/i.test(l.name)))
+      shownText = /:\/\//.test(shownText) ? shownText.replace(/(:\/\/[^:@]*:).*(?=@)/, (m, a) => m.slice(a.length) === EMPTY_PASSWORD ? m : a + "••••••") : shownText.replace(/=.+/, "=••••••");
+    return l.name ? document.createTextNode(shownText + "\n") : make("i", {textContent: shownText + "\n"});
+  }));
+  steps();
+}
+function steps() {
+  const answers = on("RAG_AI_ENABLED", v), business = Object.keys(BASES).filter(n => active(BY[n], v)), chat = on("RAG_CHAT_ENABLED", v);
+  const documents = on("RAG_INGESTION_ENABLED", v), out = [], hand = [];
+  const step = (words, ...codes) => out.push(make("li", {}, words, ...codes.map(c => make("code", {textContent: c}))));
+  step("Put the file in the folder you downloaded, next to start.py. A browser may name it env.txt; that is fine.");
+  if (file(v).includes(EMPTY_PASSWORD)) step(`Open the file and replace ${EMPTY_PASSWORD} with the password.`);
+  if (business.length) step(`Open queries.yaml and write the SQL queries that may run. Each needs its source: ${business.map(n => ({RAG_MARIADB_URL: "mariadb", RAG_MYSQL_URL: "mysql", RAG_BUSINESS_POSTGRES_URL: "postgresql"})[n]).join(", ")}.${on("RAG_DATABASE_IMPORT_ENABLED", v) ? " The import also needs a job there." : ""}`);
+  step("Open a terminal in that folder. This installs everything and tests each connection. On Windows, type py instead of python3.", "python3 start.py");
+  if (documents) step("Add a document. The folder has one to try.", "python3 start.py ingest documents/example.md");
+  if (answers) step("Ask a question.", `python3 start.py ask "How much annual leave do I get?"` + (chat ? " --session-id first --scope examples/data/user.json" : ""));
+  else if (on("RAG_SEARCH_ENABLED", v)) step("Search.", `python3 start.py retrieve "annual leave"`);
+  if (on("RAG_API_ENABLED", v)) step("Start the API.", "python3 start.py serve");
+  $("steps").replaceChildren(...out);
+  const names = extras(v).join(",");
+  if (Object.keys(DOCKER).some(n => docker(n, v) && active(BY[n], v))) hand.push("docker compose up -d --wait");
+  hand.push(`pip install -e "."`.replace(".", names ? `.[${names}]` : "."), "rag check", "rag init");
+  $("hand").replaceChildren(...hand.map(c => make("code", {textContent: c})));
+}
+$("show").onchange = update;
+$("save").onclick = () => {
+  const link = make("a", {download: ".env", href: URL.createObjectURL(new Blob([file(v)], {type: "application/octet-stream"}))});
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  saved = true;
+};
+$("copy").onclick = async () => {
+  let done = true;
+  try { await navigator.clipboard.writeText(file(v)); saved = true; } catch { done = false; $("show").checked = true; update(); getSelection().selectAllChildren($("text")); }
+  $("copy").textContent = done ? "Copied" : "Selected, press Ctrl+C";
+  setTimeout(() => { $("copy").textContent = "Copy"; }, 2500);
+};
+$("load").onchange = async event => {
+  const [chosen] = event.target.files;
+  if (!chosen) return;
+  const next = read(await chosen.text(), v.password);
+  $("loaded").textContent = next ? `Loaded ${chosen.name}. Download it again after your changes.` : `${chosen.name} has no settings of this package.`;
+  if (next) { v = next; update(); }
+  event.target.value = "";
+};
+addEventListener("input", () => { saved = false; });
+addEventListener("beforeunload", event => { if (!saved && v.RAG_AI_KEY) event.preventDefault(); });
+build();
+update();
+}
+</script>
+</body>
+</html>

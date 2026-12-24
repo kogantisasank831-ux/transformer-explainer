@@ -9,10 +9,12 @@ from typing import Any
 
 from .adapters import index_name
 from .check import check as check_connections
+from .check import extras
 from .config import Condition, Config, Group, load_config, locate
 from .errors import RagError
 from .pipeline import Rag, ToolCall
 from .settings import render_env
+from .setup_page import render_page
 
 
 class JsonFormatter(logging.Formatter):
@@ -54,6 +56,9 @@ def main() -> None:
     sub.add_parser("validate")
     sub.add_parser("schema")
     sub.add_parser("env", help="Print a .env file with every setting")
+    setup = sub.add_parser("setup", help="Write the setup page, which creates a .env file in the browser")
+    setup.add_argument("--output", default="setup.html")
+    sub.add_parser("extras", help="Print the pip extras that the settings need")
     check = sub.add_parser("check", help="Test every connection")
     check.add_argument(
         "--skip-models", action="store_true", help="Do not call AI models, which can cost money"
@@ -128,7 +133,14 @@ def main() -> None:
         if args.command == "env":
             print(render_env(), end="")
             return
+        if args.command == "setup":
+            Path(args.output).write_text(render_page(), encoding="utf-8")
+            print(f"Open {args.output} in a browser")
+            return
         cfg, base = load_config(args.config), locate(args.config)[0]
+        if args.command == "extras":
+            print(",".join(extras(cfg)))
+            return
         if args.command == "check":
             logging.getLogger("configurable_rag").setLevel(logging.CRITICAL)  # the list says it better
             results = check_connections(cfg, base, models=not args.skip_models)

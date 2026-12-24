@@ -1,5 +1,7 @@
 # Configurable RAG
 
+**New here? Read [START_HERE.md](START_HERE.md).** Open `setup.html`, choose your parts, download `.env`, run `start.py`.
+
 A reusable Python package where a `.env` file decides which parts run. See [docs/ENV.md](docs/ENV.md).
 A `rag.yaml` file can set finer details: an absent section or `enabled: false` is off.
 

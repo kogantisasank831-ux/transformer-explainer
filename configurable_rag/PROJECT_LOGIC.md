@@ -6,7 +6,7 @@ behavior and limits are in [README.md](README.md). This is not a release candida
 
 The owner approved building the plug-and-play plan on 2026-12-24, starting with phase 1, PostgreSQL tracking
 (RAG-007 to RAG-012) and continuing with phase 2, settings from `.env` (RAG-013 to RAG-015), and phase 3, the
-LangGraph workflow (RAG-016 to RAG-020). `G1` to `G3` pass for those phases only. Plan:
+LangGraph workflow (RAG-016 to RAG-020), and phase 4, the setup page and download (RAG-021 to RAG-024). `G1` to `G3` pass for those phases only. Plan:
 https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 
 | ID | Behavior | Implementation | Verification |
@@ -30,6 +30,10 @@ https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 | RAG-018 | Resuming needs the same scope, settings and version, and only one attempt runs at a time | implemented | `tests/test_workflow.py`; six concurrent attempts on PostgreSQL |
 | RAG-019 | Saved steps are deleted with the finished question or its chat, otherwise after 1 hour (proposed, not confirmed by the owner) | implemented | `tests/test_workflow.py` |
 | RAG-020 | With `store_text: false` no step is saved | implemented | `tests/test_workflow.py` |
+| RAG-021 | An HTML page lets the user choose the parts and creates `.env` (owner, 2026-12-24) | implemented | `tests/test_setup_page.py`; every switch clicked in Chromium |
+| RAG-022 | The page and the package agree: a file the page calls complete loads, and one it rejects does not | implemented | 400 random combinations in `tests/test_setup_page.py` |
+| RAG-023 | Nothing typed on the page is sent anywhere | implemented | content security policy; no request seen in Chromium |
+| RAG-024 | The package is a ZIP that anyone can download, use and edit (owner, 2026-12-24) | implemented | from ZIP to answer on Linux with a stand-in model; Windows and macOS not verified |
 | RAG-006 | Answer quality with a real model | implemented | not verified: only stand-in models were used |
 
 Change impact: workflow steps or state fields need a new `__version__`, so that older saved requests are refused; tracking table changes need a new entry in `MIGRATIONS` in `tracking.py`; SQLite search table layout changes need a migration in `adapters/sqlite.py`; metadata or embedding settings
