@@ -29,7 +29,7 @@ HINTS = {
 def extras(config: Config) -> list[str]:
     """The pip extras the configuration needs."""
     c = config
-    files = set(c.ingestion.file_types) if c.ingestion.enabled else set()
+    files = set(c.ingestion.file_types) if c.reads_files else set()
     methods = c.ingestion.methods_on() if files else set()
     local = c.embeddings.enabled and c.embeddings.provider == "sentence_transformers"
     semantic = c.guardrails.semantic().values() if c.guardrails.enabled else ()
@@ -135,6 +135,10 @@ def check(config: Config, base: Path, *, models: bool = True) -> list[dict[str, 
                 store.close()
 
         attempt(f"Document search ({config.storage.backend})", search)
+    if config.context_files.enabled:
+        from .context_files import state
+
+        attempt("Context files", lambda: state(config, base))
     if config.live_data.enabled:
         from .live import LiveTools
 

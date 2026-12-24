@@ -215,6 +215,13 @@ class Ingestion(Feature):
         return on
 
 
+class ContextFiles(Feature):
+    """Files that go to the model whole, with every question. They need no storage and no ingestion."""
+
+    folder: str = Field("context", min_length=1)
+    max_chars: int = Field(60000, ge=256, le=1000000)  # all files together
+
+
 class FieldRule(Strict):
     type: Literal["string", "integer", "number", "boolean", "date"]
     required: bool = False
@@ -619,6 +626,7 @@ class Config(Strict):
     storage: Storage = Field(default_factory=Storage)
     embeddings: Embeddings = Field(default_factory=Embeddings)
     ingestion: Ingestion = Field(default_factory=Ingestion)
+    context_files: ContextFiles = Field(default_factory=ContextFiles)
     retrieval: Retrieval = Field(default_factory=Retrieval)
     reranking: Reranking = Field(default_factory=Reranking)
     generation: Generation = Field(default_factory=Generation)
@@ -630,6 +638,11 @@ class Config(Strict):
     live_data: LiveData = Field(default_factory=LiveData)
     api: API = Field(default_factory=API)
     limits: Limits = Field(default_factory=Limits)
+
+    @property
+    def reads_files(self) -> bool:
+        """Whether the settings for reading files are used: to ingest them, or to turn them into Markdown."""
+        return self.ingestion.enabled or self.context_files.enabled
 
     @model_validator(mode="after")
     def dependencies(self) -> Config:
@@ -720,8 +733,11 @@ class Config(Strict):
         if self.generation.enabled:
             model(self.generation.model)
             require(
-                self.retrieval.enabled or self.live_data.enabled, "generation requires an evidence source"
+                self.retrieval.enabled or self.live_data.enabled or self.context_files.enabled,
+                "generation requires an evidence source",
             )
+        if self.context_files.enabled:
+            require(self.generation.enabled, "context_files requires generation")
         if self.planning.enabled:
             require(self.generation.enabled, "planning requires generation")
             require(not self.live_data.auto_route, "planning replaces live_data.auto_route; enable only one")
@@ -848,7 +864,7 @@ class Config(Strict):
                 )
             if self.evaluation.engine == "ragas":
                 model(self.evaluation.model)
-        if self.ingestion.enabled:
+        if self.reads_files:
             if "llm" in self.ingestion.methods_on():
                 model(self.ingestion.vision_model)
             require(
@@ -896,7 +912,7 @@ class Config(Strict):
                     active.append(self.live_data.router_model)
                 if self.retrieval_scoring.enabled and self.retrieval_scoring.method == "llm_relevance":
                     active.append(self.retrieval_scoring.model)
-                if self.ingestion.enabled and self.ingestion.vision_model:
+                if self.reads_files and self.ingestion.vision_model:
                     active.append(self.ingestion.vision_model)
                 if self.evaluation.enabled and self.evaluation.engine == "ragas":
                     active.append(self.evaluation.model)

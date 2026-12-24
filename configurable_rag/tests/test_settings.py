@@ -102,7 +102,7 @@ SWITCHES = [setting for setting in SETTINGS if setting.kind == "switch"]
 
 @pytest.mark.parametrize("setting", SWITCHES, ids=lambda setting: setting.name)
 def test_each_switch_works_from_env_alone(setting: Any, tmp_path: Path) -> None:
-    values = dict(FILLED)
+    values = {**FILLED, "RAG_SEARCH_ENABLED": "true"}  # one source to answer from
 
     def turn_on(name: str) -> None:
         values[name] = "true"
@@ -122,18 +122,30 @@ def test_each_switch_works_from_env_alone(setting: Any, tmp_path: Path) -> None:
 
     assert state("true", "on") is True
     if setting.name == "RAG_AI_ENABLED" or setting.name == "RAG_SEARCH_ENABLED":
-        values = {"RAG_POSTGRES_URL": "postgresql://u:p@localhost/x"}  # nothing that depends on it
-        values |= {"RAG_AI_MODEL": "openai/a"} if setting.name == "RAG_AI_ENABLED" else {}
+        # Another source, and nothing that depends on the switch.
+        kept = ("RAG_POSTGRES_URL", "RAG_AI_MODEL", "RAG_MARIADB_URL")
+        values = {name: FILLED[name] for name in kept} | {"RAG_MARIADB_ENABLED": "true"}
     assert state("false", "off") is False
 
 
-def test_the_smallest_env_needs_only_postgresql(tmp_path: Path) -> None:
-    cfg = load_config(folder(tmp_path / "a", RAG_POSTGRES_URL="postgresql://u:p@localhost/x"))
+def test_nothing_is_searched_or_ingested_unless_switched_on(tmp_path: Path) -> None:
+    postgres = {"RAG_POSTGRES_URL": "postgresql://u:p@localhost/x"}
+    for number, more in enumerate(({}, {"RAG_AI_MODEL": "openai/a"})):
+        with pytest.raises(ConfigurationError, match="nothing to answer from.*RAG_CONTEXT_FILES_ENABLED"):
+            load_config(folder(tmp_path / str(number), **postgres, **more))
+    sql = {"RAG_MARIADB_ENABLED": "true", "RAG_MARIADB_URL": "mysql://u:p@localhost/x"}
+    for number, more in enumerate((sql, {**sql, "RAG_AI_MODEL": "openai/a"})):
+        cfg = load_config(folder(tmp_path / f"sql{number}", **postgres, **more))
+        assert cfg.live_data.enabled and cfg.generation.enabled is bool(number)
+        assert not (cfg.storage.enabled or cfg.retrieval.enabled or cfg.ingestion.enabled)
+
+
+def test_document_search_needs_one_switch(tmp_path: Path) -> None:
+    on = {"RAG_POSTGRES_URL": "postgresql://u:p@localhost/x", "RAG_SEARCH_ENABLED": "true"}
+    cfg = load_config(folder(tmp_path / "a", **on))
     assert cfg.storage.backend == "pgvector" and cfg.storage.connection_env == "RAG_POSTGRES_URL"
     assert cfg.retrieval.strategy == "keyword" and cfg.ingestion.enabled and not cfg.generation.enabled
-    cfg = load_config(
-        folder(tmp_path / "b", RAG_POSTGRES_URL="postgresql://u:p@localhost/x", RAG_AI_MODEL="openai/a")
-    )
+    cfg = load_config(folder(tmp_path / "b", **on, RAG_AI_MODEL="openai/a"))
     assert cfg.generation.enabled and cfg.models["ai"].model_env == "RAG_AI_MODEL"
     assert not cfg.live_data.enabled and not cfg.sessions.enabled
 
@@ -164,7 +176,7 @@ def test_switching_a_database_off_hides_its_queries_and_imports(tmp_path: Path) 
     ("values", "message"),
     [
         (
-            {"RAG_SEARCH_DATABASE": "elasticsearch"},
+            {"RAG_SEARCH_ENABLED": "true", "RAG_SEARCH_DATABASE": "elasticsearch"},
             "RAG_SEARCH_DATABASE=elasticsearch needs RAG_ELASTICSEARCH_URL",
         ),
         ({"RAG_SEARCH_DATABASE": "oracle"}, "RAG_SEARCH_DATABASE must be one of: postgresql"),
@@ -204,11 +216,12 @@ def test_env_wins_over_yaml_and_leaves_the_rest(tmp_path: Path) -> None:
 
 def test_passwords_survive_and_variables_that_are_set_win(tmp_path: Path, monkeypatch: Any) -> None:
     password = """p$HOME #1'"\\x=é"""
-    path = folder(tmp_path / "x", RAG_POSTGRES_URL="postgresql://u:p@one/x", RAG_AI_KEY=password)
+    on = {"RAG_SEARCH_ENABLED": "true"}
+    path = folder(tmp_path / "x", RAG_POSTGRES_URL="postgresql://u:p@one/x", RAG_AI_KEY=password, **on)
     load_config(path)
     assert os.environ["RAG_AI_KEY"] == password
     # Another folder must never inherit this folder's database.
-    load_config(folder(tmp_path / "y", RAG_POSTGRES_URL="postgresql://u:p@two/x"))
+    load_config(folder(tmp_path / "y", RAG_POSTGRES_URL="postgresql://u:p@two/x", **on))
     assert os.environ["RAG_POSTGRES_URL"].endswith("two/x") and "RAG_AI_KEY" not in os.environ
     monkeypatch.setenv("RAG_POSTGRES_URL", "postgresql://u:p@server/x")
     load_config(path)
@@ -217,7 +230,8 @@ def test_passwords_survive_and_variables_that_are_set_win(tmp_path: Path, monkey
 
 def test_windows_mistakes(tmp_path: Path) -> None:
     path = folder(tmp_path / "x")
-    (path / ".env").write_bytes("\ufeffRAG_POSTGRES_URL=postgresql://u:p@h/x\r\nRAG_AI_MODEL=\r\n".encode())
+    text = "\ufeffRAG_POSTGRES_URL=postgresql://u:p@h/x\r\nRAG_AI_MODEL=\r\nRAG_SEARCH_ENABLED=true\r\n"
+    (path / ".env").write_bytes(text.encode())
     assert load_config(path).storage.enabled and os.environ["RAG_POSTGRES_URL"] == "postgresql://u:p@h/x"
     (path / ".env").rename(path / ".env.txt")
     with pytest.raises(ConfigurationError, match="Rename .env.txt to .env"):
@@ -229,7 +243,9 @@ def test_windows_mistakes(tmp_path: Path) -> None:
 
 def test_generated_files_are_current(tmp_path: Path) -> None:
     assert (ROOT / "examples/starter/.env.example").read_text(encoding="utf-8") == render_env()
-    (tmp_path / ".env").write_text(render_env({"RAG_POSTGRES_URL": "postgresql://u:p@localhost/x"}))
+    (tmp_path / ".env").write_text(
+        render_env({"RAG_POSTGRES_URL": "postgresql://u:p@localhost/x", "RAG_SEARCH_ENABLED": "true"})
+    )
     assert load_config(tmp_path).storage.backend == "pgvector"
 
 
@@ -237,6 +253,7 @@ def test_check_reports_each_part_without_secrets(tmp_path: Path) -> None:
     path = folder(
         tmp_path / "x",
         RAG_POSTGRES_URL="postgresql://u:hunter22@127.0.0.1:1/x",
+        RAG_SEARCH_ENABLED="true",
         RAG_SEARCH_DATABASE="sqlite",
         RAG_MARIADB_ENABLED="true",
         RAG_MARIADB_URL="mysql://u:hunter22@127.0.0.1:1/x",
@@ -260,7 +277,8 @@ def test_self_hosted_model_needs_no_key(tmp_path: Path, monkeypatch: Any) -> Non
 
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     url = "postgresql://u:p@localhost/x"
-    path = folder(tmp_path / "x", RAG_POSTGRES_URL=url, RAG_AI_MODEL="openai/a", RAG_AI_URL="http://h/v1")
+    values = {"RAG_AI_MODEL": "openai/a", "RAG_AI_URL": "http://h/v1", "RAG_CONTEXT_FILES_ENABLED": "true"}
+    path = folder(tmp_path / "x", RAG_POSTGRES_URL=url, **values)
     router = LiteLLMGateway(load_config(path))._router("ai")
     assert router.model_list[0]["litellm_params"]["api_key"] == "not-needed"
 
@@ -275,7 +293,12 @@ def test_starter_files_work_together(tmp_path: Path) -> None:
     values = {key: value for key, value in FILLED.items() if not key.startswith("RAG_JSON")}
     values |= {
         name: "true"
-        for name in ("RAG_MARIADB_ENABLED", "RAG_FRESHNESS_ENABLED", "RAG_DATABASE_IMPORT_ENABLED")
+        for name in (
+            "RAG_SEARCH_ENABLED",
+            "RAG_MARIADB_ENABLED",
+            "RAG_FRESHNESS_ENABLED",
+            "RAG_DATABASE_IMPORT_ENABLED",
+        )
     }
     (path / ".env").write_text(render_env(values))
     config = load_config(path)
@@ -284,7 +307,10 @@ def test_starter_files_work_together(tmp_path: Path) -> None:
 
 def test_ingest_and_search_from_a_folder(tmp_path: Path) -> None:
     path = folder(
-        tmp_path / "x", RAG_POSTGRES_URL="postgresql://u:p@localhost/x", RAG_SEARCH_DATABASE="sqlite"
+        tmp_path / "x",
+        RAG_POSTGRES_URL="postgresql://u:p@localhost/x",
+        RAG_SEARCH_ENABLED="true",
+        RAG_SEARCH_DATABASE="sqlite",
     )
     with Rag.from_folder(path) as rag:
         rag.initialize()

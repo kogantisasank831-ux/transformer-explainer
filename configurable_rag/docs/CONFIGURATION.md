@@ -21,6 +21,7 @@ bulk/database ingestion, structured output and offline evaluation.
 | `storage` | `backend`, connection environment variable, namespace; required for ingestion/retrieval |
 | `embeddings` | `litellm` alias or local `sentence_transformers` model, dimensions, batch size, revision |
 | `ingestion` | File types, extraction methods, size/page limits, download servers, splitting; see [INGESTION.md](INGESTION.md) |
+| `context_files` | Folder and size limit of files that the model reads whole, without ingestion; requires generation; see [SOURCES.md](SOURCES.md) |
 | `retrieval` | Keyword/vector/hybrid, candidate count, top_k, optional raw-score filters and query recovery |
 | `reranking` | Local CrossEncoder model; requires retrieval and local-models extra |
 | `generation` | Model alias, citations, prompt file, context character budget; requires an evidence source |

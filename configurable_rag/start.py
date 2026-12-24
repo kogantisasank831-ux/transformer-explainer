@@ -88,7 +88,7 @@ def set_up() -> None:
         run("docker", "compose", "up", "-d", "--wait")
     run(PYTHON, "-m", "configurable_rag.cli", "check")
     run(PYTHON, "-m", "configurable_rag.cli", "init")
-    print("\nReady. Next: add a document and ask. The commands are in START_HERE.md.")
+    print("\nReady. Next: add your files if you use any, and ask. The commands are in START_HERE.md.")
 
 
 if __name__ == "__main__":

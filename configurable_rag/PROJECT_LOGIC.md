@@ -6,7 +6,7 @@ behavior and limits are in [README.md](README.md). This is not a release candida
 
 The owner approved building the plug-and-play plan on 2026-12-24, starting with phase 1, PostgreSQL tracking
 (RAG-007 to RAG-012) and continuing with phase 2, settings from `.env` (RAG-013 to RAG-015), and phase 3, the
-LangGraph workflow (RAG-016 to RAG-020), phase 4, the setup page and download (RAG-021 to RAG-024), phase 5, MariaDB document search (RAG-025 to RAG-027), guardrails (RAG-028 to RAG-030) and document ingestion (RAG-031 to RAG-033), both asked for on the same day. `G1` to `G3` pass for those phases only. Plan:
+LangGraph workflow (RAG-016 to RAG-020), phase 4, the setup page and download (RAG-021 to RAG-024), phase 5, MariaDB document search (RAG-025 to RAG-027), guardrails (RAG-028 to RAG-030) and document ingestion (RAG-031 to RAG-033) and optional ingestion (RAG-034 to RAG-036), all asked for on the same day. `G1` to `G3` pass for those phases only. Plan:
 https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 
 | ID | Behavior | Implementation | Verification |
@@ -40,9 +40,12 @@ https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 | RAG-028 | The user chooses each guardrail separately and writes its prompt (owner, 2026-12-24) | implemented | `tests/test_guardrails.py`, `tests/test_setup_page.py`; prompts not verified with a real model |
 | RAG-029 | A guardrail decision that cannot be read refuses the text | implemented | `tests/test_guardrails.py` |
 | RAG-030 | In a chat, topic and own rules judge the completed question; hidden instructions and unsafe content are checked before any other model sees it | implemented | `tests/test_guardrails.py` |
-| RAG-031 | The person who sets up or calls the package chooses how documents are split and read (owner, 2026-12-24) | implemented | `tests/test_ingestion.py`, `tests/test_setup_page.py`; Docling, vlm and token not run |
+| RAG-031 | The person who sets up or calls the package chooses how documents are split and read (owner, 2026-12-24) | implemented | `tests/test_ingestion.py`, `tests/test_setup_page.py`; Docling, vlm and token not run, accepted by the owner on 2026-12-24 |
 | RAG-032 | Every call names how it sends the file: path, base64, url, text or upload (owner, 2026-12-24) | implemented | `tests/test_ingestion.py` |
 | RAG-033 | A call can use a method that costs money or a large installation only if the settings allow it; paths stay in one folder and downloads on listed servers | implemented | `tests/test_ingestion.py` |
+| RAG-034 | Ingestion and document search run only when switched on; a project can use SQL alone (owner, 2026-12-24) | implemented | `tests/test_settings.py`, `tests/test_context_files.py` |
+| RAG-035 | A few files can be turned into Markdown and used directly, without ingestion (owner, 2026-12-24) | implemented | `tests/test_context_files.py`; answer quality not verified with a real model |
+| RAG-036 | Context files are used whole or not at all: too much text or an unconverted file stops the question. The limit of 60,000 characters is proposed, not confirmed by the owner | implemented | `tests/test_context_files.py` |
 | RAG-006 | Answer quality with a real model | implemented | not verified: only stand-in models were used |
 
 Change impact: workflow steps or state fields need a new `__version__`, so that older saved requests are refused; tracking table changes need a new entry in `MIGRATIONS` in `tracking.py`; SQLite search table layout changes need a migration in `adapters/sqlite.py`; metadata or embedding settings

@@ -16,6 +16,7 @@ from .models import Budget, evidence_view, parse_json, prompt_json
 if TYPE_CHECKING:
     from .pipeline import Rag
 
+FILES_GIVEN = "The files in files_always_given reach the answer in full; plan no queries or tools for them. "
 ShortText = Annotated[str, Field(min_length=1, max_length=2000)]
 
 
@@ -96,7 +97,9 @@ def plan_question(rag: Rag, question: str, budget: Budget, explicit_tools: bool)
             for name, tool in rag.config.live_data.tools.items()
         }
     )
+    files = rag.context_file_names()
     request = {
+        **({"files_always_given": files} if files else {}),
         "question": question,
         "documents_enabled": rag.config.retrieval.enabled,
         "allowed_tools": tools,
@@ -120,6 +123,7 @@ def plan_question(rag: Rag, question: str, budget: Budget, explicit_tools: bool)
                 "Resolve relative dates only using the supplied reference time/timezone. If required information is missing "
                 "or ambiguous, ask one clarification_question and return no queries/tools. Explicit tools are controlled "
                 "by the caller; when supplied, return no tools. Do not create SQL, filters, code or scope. "
+                f"{FILES_GIVEN if files else ''}"
                 "Return JSON only: {requirements:[string],queries:[string],tools:[{name:string,parameters:object}],"
                 "clarification_question:string|null}.",
             },
