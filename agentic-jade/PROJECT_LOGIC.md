@@ -1,0 +1,23 @@
+# Project logic: agentic-jade
+
+Owner: Sasank. Last reviewed: 2026-12-24. Rule text lives in `business_rules/`; this file only tracks status.
+
+## Gates
+
+| Gate | Outcome | Evidence and limits |
+|---|---|---|
+| `G0_CONTEXT_BOUNDARY` | PASS | New component; nothing else in the repository changes |
+| `G1_SRS_LOGIC` | CONDITIONAL | Permitted slice: local library and CLI, as requested on 2026-12-24. Rules marked `proposed` await the owner. Q-001 and Q-002 are open |
+| `G2_ARCHITECTURE_CONTRACTS` | CONDITIONAL | Same slice: `contracts/`, `decisions/` |
+| `G3_PLAN_TEST_STRATEGY` | CONDITIONAL | Same slice: unit, contract (real SDK, fake network), integration, comparison with the paper, benchmark |
+| `G4_IMPLEMENT_LOCAL` | CONDITIONAL | Local tests pass; no call to the real Claude API yet |
+| `G5_EXACT_CANDIDATE` to `G7_OPERATE_LEARN` | BLOCKED | Not released |
+
+## Capabilities
+
+| ID | Capability | Acceptance | Implementation | Verification | Code | Change impact |
+|---|---|---|---|---|---|---|
+| BR-JADE-001..005 | JADE search | 001-003 accepted, rest proposed | implemented | locally_verified, matches the paper | `core/jade.py` | Rerun the paper comparison |
+| BR-ADV-001..004 | LLM and rule advisors | 001 accepted, rest proposed | implemented | locally_verified with a fake network | `core/advisors.py`, `core/limits.py`, `adapters/claude_advisor.py` | Update `contracts/llm_advisor.md` and the ranges in the prompt |
+| BR-WARM-001..004 | Initial population from previous runs | 002 accepted, rest proposed | implemented | locally_verified, benchmarked | `core/warm_start.py` | Rerun `agentic-jade bench` |
+| BR-HIST-001..002 | Run history | 001 accepted, 002 proposed | implemented | locally_verified | `adapters/sqlite_history.py` | Old files must stay readable |

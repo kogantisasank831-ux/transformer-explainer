@@ -1,0 +1,143 @@
+"""Command line: run, history, bench."""
+
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import os
+import sys
+from collections.abc import Callable, Sequence
+from typing import Any
+
+from agentic_jade.adapters.sqlite_history import SqliteHistory
+from agentic_jade.common.errors import AgenticJadeError, InvalidProblem
+from agentic_jade.core.functions import FUNCTIONS
+from agentic_jade.core.models import Decision
+from agentic_jade.entrypoints.api import DEFAULT_HISTORY, minimize
+from agentic_jade.entrypoints.bench import run_benchmark
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    try:
+        args.command(args)
+    except AgenticJadeError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
+def _run(args: argparse.Namespace) -> None:
+    objective, lower, upper, vectorized = _objective(args)
+    result = minimize(
+        objective, lower, upper, name=args.name or args.objective, family=args.family,
+        description=args.description, budget=args.budget, advisor=args.advisor, model=args.model,
+        history=None if args.no_history else args.history, seed=args.seed, reviews=args.reviews,
+        target=args.target, vectorized=vectorized, on_decision=None if args.json else _show)
+    if args.json:
+        print(json.dumps({
+            "best": result.fitness, "x": result.x.tolist(), "evaluations": result.evals,
+            "seeded_points": result.warm_started,
+            "decisions": [vars(d) for d in result.decisions]}, indent=2))
+        return
+    print(f"\nBest value {result.fitness:.6g} after {result.evals} evaluations")
+    print("x =", [float(f"{v:.6g}") for v in result.x])
+
+
+def _show(decision: Decision) -> None:
+    values = ", ".join(f"{k}={v:.3g}" if isinstance(v, float) else f"{k}={v}" for k, v in decision.applied.items())
+    print(f"[{decision.stage} at {decision.evals}] {decision.source}: {values or 'no change'}")
+    print(f"    {decision.reason}")
+    if decision.limited:
+        print(f"    Moved into the allowed range: {', '.join(decision.limited)}")
+
+
+def _objective(args: argparse.Namespace) -> tuple[Callable[..., Any], list[float], list[float], bool]:
+    """A built-in test function, or `module:function` from the current folder."""
+    if args.objective in FUNCTIONS:
+        function, half = FUNCTIONS[args.objective]
+        dim = args.dim or 10
+        lower, upper = args.lower or [-half], args.upper or [half]
+        vectorized = True
+    else:
+        module_name, _, attribute = args.objective.partition(":")
+        if not attribute:
+            raise InvalidProblem(f"{args.objective!r} is not one of {', '.join(FUNCTIONS)} or module:function")
+        if os.getcwd() not in sys.path:
+            sys.path.insert(0, os.getcwd())
+        try:
+            function = getattr(importlib.import_module(module_name), attribute)
+        except (ImportError, AttributeError) as error:
+            raise InvalidProblem(f"cannot load {args.objective}: {error}") from error
+        if not args.lower or not args.upper:
+            raise InvalidProblem("--lower and --upper are needed for your own objective")
+        lower, upper, vectorized = args.lower, args.upper, args.vectorized
+        dim = args.dim or max(len(lower), len(upper))
+    return function, _repeat(lower, dim), _repeat(upper, dim), vectorized
+
+
+def _repeat(values: list[float], dim: int) -> list[float]:
+    if len(values) not in (1, dim):
+        raise InvalidProblem(f"give one bound or {dim} bounds, not {len(values)}")
+    return values * dim if len(values) == 1 else values
+
+
+def _history(args: argparse.Namespace) -> None:
+    if not os.path.exists(args.history):
+        raise InvalidProblem(f"no history at {args.history}")
+    for r in SqliteHistory(args.history).latest(args.limit):
+        print(f"#{r.run_id} {r.created_at} {r.problem} ({r.dim} variables): best {r.best_fitness:.6g} after "
+              f"{r.evals} evaluations, population {r.params.pop_size}, {r.warm_started} seeded, {r.status}")
+
+
+def _bench(args: argparse.Namespace) -> None:
+    unknown = set(args.functions) - set(FUNCTIONS)
+    if unknown:
+        raise InvalidProblem(f"unknown functions: {', '.join(sorted(unknown))}")
+    print(run_benchmark(functions=args.functions, dim=args.dim, budget=args.budget, repeats=args.repeats,
+                        advisor=args.advisor, model=args.model))
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="agentic-jade", description=__doc__)
+    commands = parser.add_subparsers(required=True)
+
+    run = commands.add_parser("run", help="minimize an objective")
+    run.add_argument("objective", help=f"module:function, or a test function: {', '.join(FUNCTIONS)}")
+    run.add_argument("--lower", type=float, nargs="+", help="one value for all variables, or one each")
+    run.add_argument("--upper", type=float, nargs="+")
+    run.add_argument("--dim", type=int, help="number of variables")
+    run.add_argument("--vectorized", action="store_true", help="the objective takes the whole population")
+    run.add_argument("--budget", type=int, required=True, help="objective evaluations allowed")
+    run.add_argument("--name", help="problem name for the history (default: the objective)")
+    run.add_argument("--family", default="", help="group of related problems that may learn from each other")
+    run.add_argument("--description", default="", help="what the advisor should know about the problem")
+    run.add_argument("--advisor", choices=["claude", "rules", "plain"], default="claude")
+    run.add_argument("--model", help="Claude model ID")
+    run.add_argument("--reviews", type=int, default=4, help="advisor reviews during the run")
+    run.add_argument("--target", type=float, help="stop once this value is reached")
+    run.add_argument("--seed", type=int)
+    run.add_argument("--history", default=DEFAULT_HISTORY, help="SQLite file with previous runs")
+    run.add_argument("--no-history", action="store_true")
+    run.add_argument("--json", action="store_true")
+    run.set_defaults(command=_run)
+
+    history = commands.add_parser("history", help="list previous runs")
+    history.add_argument("--history", default=DEFAULT_HISTORY)
+    history.add_argument("--limit", type=int, default=20)
+    history.set_defaults(command=_history)
+
+    bench = commands.add_parser("bench", help="compare an advisor with plain JADE")
+    bench.add_argument("--functions", nargs="+", default=list(FUNCTIONS))
+    bench.add_argument("--advisor", choices=["claude", "rules"], default="rules")
+    bench.add_argument("--model")
+    bench.add_argument("--dim", type=int, default=10)
+    bench.add_argument("--budget", type=int, default=10_000)
+    bench.add_argument("--repeats", type=int, default=25)
+    bench.set_defaults(command=_bench)
+    return parser
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

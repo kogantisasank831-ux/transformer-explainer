@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentic-jade"
+version = "0.1.0"
+description = "JADE differential evolution with an LLM that sets the hyperparameters and a memory of previous runs"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["numpy>=2.0", "pydantic>=2.7"]
+
+[project.optional-dependencies]
+claude = ["anthropic>=2.20,<3"]
+dev = ["anthropic>=2.20,<3", "pytest>=8", "ruff>=0.6", "mypy>=1.11"]
+
+[project.scripts]
+agentic-jade = "agentic_jade.entrypoints.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "tests"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src"]

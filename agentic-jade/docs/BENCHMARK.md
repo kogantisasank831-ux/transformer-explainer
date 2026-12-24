@@ -1,0 +1,61 @@
+# Benchmark
+
+Run on 2026-12-24 with Python 3.13 and numpy 2.5. These are test functions, not real problems.
+
+## The core against the paper
+
+30 variables, population 100, mean error of 15 runs here and 50 in the paper (Table IV).
+
+| Function, generations | Here, no archive | Paper | Here, archive | Paper |
+|---|---|---|---|---|
+| Sphere, 1500 | 7.9e-63 | 1.8e-60 | 1.7e-57 | 1.3e-54 |
+| Rastrigin, 1000 | 1.1e-4 | 1.0e-4 | 1.5e-4 | 1.4e-4 |
+| Ackley, 500 | 9.6e-10 | 8.2e-10 | 4.5e-9 | 3.0e-9 |
+| Griewank, 500 | 9.0e-16 | 9.9e-8 | 9.0e-14 | 2.0e-4 |
+| Rosenbrock, 3000 | 1.3e-30 | 8.0e-2 | 0 | 3.2e-1 |
+
+Sphere, Rastrigin and Ackley agree. For Rosenbrock and Griewank the paper's mean and spread point to a few of its 50 runs
+that got stuck; none of the 15 here did, so those two rows do not show a better implementation.
+
+## Reusing previous runs, fixed rules, without an LLM
+
+`agentic-jade bench`: 10 variables, 10,000 evaluations, 25 repeats. Every arm with history had three earlier runs of plain
+JADE, whose 30,000 evaluations are not counted. "Near" moves the optimum by 1% of the range per variable, "far" by 40%.
+The defaults were chosen with other random seeds on the same functions.
+
+| Function | Arm | Median error at 10000 | Median error at 2000 | Beats plain at end |
+|---|---|---|---|---|
+| sphere | plain JADE | 2.69e-15 | 5.96e-01 |  |
+| sphere | rules, no history | 2.69e-15 | 5.96e-01 | 0/25 |
+| sphere | rules, history from the same optimum | 4.12e-15 | 4.12e-15 | 12/25 |
+| sphere | rules, history from a near variant | 1.20e-16 | 6.29e-02 | 20/25 |
+| sphere | rules, history from a far variant | 6.10e-15 | 7.53e-01 | 10/25 |
+| rosenbrock | plain JADE | 9.03e-01 | 5.34e+01 |  |
+| rosenbrock | rules, no history | 9.03e-01 | 5.34e+01 | 0/25 |
+| rosenbrock | rules, history from the same optimum | 1.61e-05 | 1.24e+00 | 23/25 |
+| rosenbrock | rules, history from a near variant | 6.00e-02 | 1.08e+01 | 18/25 |
+| rosenbrock | rules, history from a far variant | 7.80e-01 | 6.79e+01 | 13/25 |
+| rastrigin | plain JADE | 9.15e-05 | 2.70e+01 |  |
+| rastrigin | rules, no history | 9.15e-05 | 2.70e+01 | 0/25 |
+| rastrigin | rules, history from the same optimum | 4.48e-11 | 1.23e-04 | 25/25 |
+| rastrigin | rules, history from a near variant | 2.65e-08 | 5.85e+00 | 25/25 |
+| rastrigin | rules, history from a far variant | 1.40e-04 | 2.84e+01 | 10/25 |
+| ackley | plain JADE | 4.52e-08 | 1.11e+00 |  |
+| ackley | rules, no history | 4.52e-08 | 1.11e+00 | 0/25 |
+| ackley | rules, history from the same optimum | 4.26e-08 | 4.26e-08 | 12/25 |
+| ackley | rules, history from a near variant | 7.10e-09 | 1.71e-01 | 21/25 |
+| ackley | rules, history from a far variant | 2.90e-08 | 1.41e+00 | 14/25 |
+| griewank | plain JADE | 2.45e-02 | 8.54e-01 |  |
+| griewank | rules, no history | 2.45e-02 | 8.54e-01 | 0/25 |
+| griewank | rules, history from the same optimum | 4.31e-03 | 2.97e-02 | 21/25 |
+| griewank | rules, history from a near variant | 2.34e-02 | 7.07e-01 | 11/25 |
+| griewank | rules, history from a far variant | 2.68e-02 | 8.41e-01 | 12/25 |
+
+What this shows:
+
+- Same optimum: at a fifth of the budget the error is far lower on every function.
+- Near variant: better early on every function; at the end clearly better on four, no difference on Griewank.
+- Far variant: roughly the same as plain JADE, so an outdated history does little harm.
+- Without history the rules equal plain JADE here, because the paper's settings fit this budget.
+
+Not measured: Claude as the advisor, real objectives, more than 10 variables with history.

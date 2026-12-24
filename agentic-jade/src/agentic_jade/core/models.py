@@ -1,0 +1,137 @@
+"""Plain data passed between the optimizer, the advisors and the run history."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+import numpy as np
+from numpy.typing import NDArray
+
+from agentic_jade.common.errors import InvalidProblem
+
+Array = NDArray[np.float64]
+BatchObjective = Callable[[Array], Array]
+"""Takes an (n, dim) array of candidates and returns n values to minimize."""
+
+
+@dataclass(frozen=True)
+class Problem:
+    """What is being minimized. `name` identifies the objective; `family` groups variants of it."""
+
+    name: str
+    lower: Array
+    upper: Array
+    family: str = ""
+    description: str = ""
+
+    def __post_init__(self) -> None:
+        lower = np.atleast_1d(np.asarray(self.lower, dtype=float))
+        upper = np.atleast_1d(np.asarray(self.upper, dtype=float))
+        if not self.name.strip():
+            raise InvalidProblem("the problem needs a name, because history is looked up by it")
+        if lower.ndim != 1 or lower.shape != upper.shape:
+            raise InvalidProblem("lower and upper bounds must be lists of the same length")
+        if not (np.isfinite(lower).all() and np.isfinite(upper).all() and (lower < upper).all()):
+            raise InvalidProblem("every lower bound must be finite and below its upper bound")
+        object.__setattr__(self, "lower", lower)
+        object.__setattr__(self, "upper", upper)
+
+    @property
+    def dim(self) -> int:
+        return len(self.lower)
+
+
+@dataclass(frozen=True)
+class HyperParams:
+    """JADE settings. mu_cr and mu_f are starting values: JADE adapts them every generation."""
+
+    pop_size: int
+    p: float = 0.05
+    c: float = 0.1
+    mu_cr: float = 0.5
+    mu_f: float = 0.5
+    use_archive: bool = True
+
+
+@dataclass(frozen=True)
+class StartPlan:
+    params: HyperParams
+    seed_fraction: float
+    reason: str
+
+
+@dataclass(frozen=True)
+class ReviewPlan:
+    """A mid-run change. None keeps the current value; restart_fraction 0 means no restart."""
+
+    reason: str
+    p: float | None = None
+    c: float | None = None
+    mu_cr: float | None = None
+    mu_f: float | None = None
+    restart_fraction: float = 0.0
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    """State of the search at a review point. The segment is the part since the previous review."""
+
+    evals: int
+    budget: int
+    generation: int
+    best: float
+    median: float
+    diversity: float
+    mu_cr: float
+    mu_f: float
+    p: float
+    c: float
+    segment_start_best: float
+    segment_success_rate: float
+    generations_without_improvement: int
+
+
+@dataclass(frozen=True)
+class Decision:
+    """One advisor decision as it was applied, kept for the audit trail."""
+
+    stage: str
+    evals: int
+    source: str
+    reason: str
+    applied: dict[str, float | int | bool]
+    limited: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Elite:
+    x: list[float]
+    fitness: float
+
+
+@dataclass(frozen=True)
+class RunRecord:
+    """What one run leaves behind for later runs."""
+
+    problem: str
+    family: str
+    lower: list[float]
+    upper: list[float]
+    budget: int
+    evals: int
+    seed: int | None
+    status: str
+    best_fitness: float
+    params: HyperParams
+    learned_mu_cr: float
+    learned_mu_f: float
+    warm_started: int
+    elites: list[Elite]
+    decisions: list[Decision]
+    created_at: str = ""
+    run_id: int | None = None
+
+    @property
+    def dim(self) -> int:
+        return len(self.lower)
