@@ -16,7 +16,7 @@ from test_settings import FILLED, QUERIES, clean_environment, folder  # noqa: F4
 from configurable_rag import load_config
 from configurable_rag.check import extras
 from configurable_rag.errors import ConfigurationError
-from configurable_rag.settings import BY_NAME, SETTINGS
+from configurable_rag.settings import BY_NAME, GROUPS, SETTINGS
 from configurable_rag.setup_page import EXTRAS, MAIN, REQUIRED, SUGGESTED, WHEN, render_page
 
 ROOT = Path(__file__).parents[1]
@@ -40,6 +40,7 @@ def test_page_is_current_and_covers_every_setting() -> None:
     names = {*MAIN, *WHEN, *REQUIRED, *SUGGESTED}
     names |= set(re.findall(r"RAG_\w+", " ".join([*WHEN.values(), *(rule for _, rule in EXTRAS)])))
     assert names <= BY_NAME.keys()
+    assert set(GROUPS) == {setting.group for setting in SETTINGS}
     # A detail of a part must not be asked for while the part is off.
     always = {setting.name for setting in SETTINGS if not setting.needs and setting.name not in WHEN}
     always -= {setting.name for setting in SETTINGS if setting.kind == "switch"}
@@ -51,6 +52,20 @@ def test_page_is_current_and_covers_every_setting() -> None:
         "RAG_MAX_MODEL_CALLS",
         "RAG_REQUEST_SECONDS",
     }
+
+
+@needs_node
+def test_page_starts_without_search_and_ingestion(tmp_path: Path) -> None:
+    code = (
+        "input.map(change => { const v = {...start(), ...change}; v.RAG_AI_MODEL = 'openai/a'; "
+        "return [problems(v).map(p => p.name), extras(v), file(v)]; })"
+    )
+    files, pdf = {"RAG_CONTEXT_FILES_ENABLED": True}, {"RAG_FILE_TYPES": "md,pdf"}
+    first, small, with_pdf = node(tmp_path, code, [{}, files, {**files, **pdf}])
+    assert first[0] == ["RAG_CONTEXT_FILES_ENABLED"] and first[1] == ["llm"]
+    assert small[:2] == [[], ["llm"]] and "RAG_SEARCH_ENABLED=false" in small[2]
+    assert "RAG_SPLIT" not in small[2] and "RAG_INGESTION" not in small[2]
+    assert with_pdf[:2] == [[], ["llm", "files"]]
 
 
 def test_page_cannot_contact_anything() -> None:
@@ -70,6 +85,8 @@ def random_choices(seed: int) -> dict[str, Any]:
                 values[setting.name] = pick.choice(["", "", True, False])
             if setting.name in ("RAG_AI_ENABLED", "RAG_SEARCH_ENABLED", "RAG_INGESTION_ENABLED"):
                 values[setting.name] = pick.random() < 0.85
+            if setting.name == "RAG_CONTEXT_FILES_ENABLED":
+                values[setting.name] = pick.random() < 0.5
         elif setting.choices:
             values[setting.name] = pick.choice(setting.choices)
             if setting.name == "RAG_SEARCH_METHOD":
@@ -129,7 +146,7 @@ def test_awkward_passwords_survive(password: str, tmp_path: Path) -> None:
     from sqlalchemy import make_url
 
     code = (
-        "(() => { const v = start(); v.docker.RAG_POSTGRES_URL = false; v.RAG_AI_MODEL = 'openai/a'; "
+        "(() => { const v = start(); v.docker.RAG_POSTGRES_URL = false; v.RAG_CONTEXT_FILES_ENABLED = true; v.RAG_AI_MODEL = 'openai/a'; "
         "v.RAG_AI_KEY = input; v.RAG_POSTGRES_URL = address(DATABASES.RAG_POSTGRES_URL, "
         "{host: 'h', port: '5432', database: 'd', user: 'u', password: input}); "
         "const again = read(file(v), ''); "

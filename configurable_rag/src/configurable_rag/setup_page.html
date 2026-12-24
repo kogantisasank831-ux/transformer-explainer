@@ -67,6 +67,7 @@ pre i{font-style:normal;color:var(--soft)}
 <div id="form">
 <h1>Set up your RAG</h1>
 <p>Choose the parts you want. This page writes the <b>.env</b> file that switches them on. Nothing you type leaves this page.</p>
+<p style="margin-top:10px">Answers need at least one source: your <b>business data</b> through SQL, <b>a few files</b> that the AI reads whole, or <b>document search</b>. Only document search needs ingestion, so leave it off when the other two are enough.</p>
 <label class="load"><input type="file" id="load">Change an existing .env file</label>
 <p class="note" id="loaded" role="status"></p>
 <div id="groups"></div>
@@ -155,7 +156,7 @@ function problems(v) {
   if (has("RAG_API_SCOPE", t => t && !list(t).every(p => /^[^=]*[^=\s][^=]*=.*\S/.test(p)))) add("RAG_API_SCOPE", "must look like name=value");
   if (has("RAG_SEARCH_METHOD", t => t === "vector" || t === "hybrid") && !on("RAG_EMBEDDING_ENABLED", v)) add("RAG_SEARCH_METHOD", "needs search by meaning");
   const business = ["RAG_MARIADB_ENABLED", "RAG_MYSQL_ENABLED", "RAG_BUSINESS_POSTGRES_ENABLED"].some(n => on(n, v));
-  if (on("RAG_AI_ENABLED", v) && !on("RAG_SEARCH_ENABLED", v) && !business) add("RAG_AI_ENABLED", "needs document search or business data to answer from");
+  if (!on("RAG_CONTEXT_FILES_ENABLED", v) && !on("RAG_SEARCH_ENABLED", v) && !business) found.push({name: "RAG_CONTEXT_FILES_ENABLED", whole: "Choose at least one source: business data, a few files or document search"});
   if (has("RAG_AI_CHOOSES_QUERIES", () => v.RAG_AI_CHOOSES_QUERIES === true) && on("RAG_PLANNING_ENABLED", v)) add("RAG_AI_CHOOSES_QUERIES", "must be off when questions are split into parts, which does both");
   for (const s of ALL) if (/^RAG_OWN_RULE_\d_CHECKS$/.test(s.name) && has(s.name, t => !t)) add(s.name, "needs at least one choice");
   if (has("RAG_FILE_TYPES", t => !t)) add("RAG_FILE_TYPES", "needs at least one choice");
@@ -238,6 +239,9 @@ const PROVIDERS = [
 const TITLES = {
   RAG_ELASTICSEARCH_KEY: "API key, if it needs one", RAG_QDRANT_KEY: "API key, if it needs one",
   RAG_EMBEDDING_DIMENSIONS: "Length of the model's vectors (dimensions)", RAG_PDF_METHOD: "How to read PDFs",
+  RAG_CONTEXT_FILES_ENABLED: "Give the AI a few files directly", RAG_CONTEXT_FOLDER: "Folder with the files",
+  RAG_CONTEXT_MAX_CHARS: "Most characters in all files together", RAG_SEARCH_ENABLED: "Search in many or long documents",
+  RAG_INGESTION_ENABLED: "Ingest documents into the search",
   RAG_FILE_TYPES: "File types", RAG_AI_ENABLED: "Write answers with an AI model",
   RAG_AI_CHOOSES_QUERIES: "Let the AI pick a query for each question", RAG_SEARCH_METHOD: "Search method",
   RAG_EMBEDDING_PROVIDER: "Where the embedding model runs", RAG_VECTOR_INDEX: "Vector index",
@@ -256,6 +260,10 @@ const TITLES = {
   RAG_CHECK_MODEL: "Model for the checks. Empty: the AI model",
 };
 const NOTES = {
+  RAG_CONTEXT_FILES_ENABLED: "The files are turned into Markdown once and go along with every question. Good for up to about 25 pages: more text makes each question slower and more expensive.",
+  RAG_CONTEXT_MAX_CHARS: "A page has about 2,500 characters. Raise it only if your AI model can read that much at once.",
+  RAG_SEARCH_ENABLED: "Documents are split and saved first, and the AI gets only the passages that fit the question.",
+  RAG_INGESTION_ENABLED: "Switch it off when another program fills the search database.",
   RAG_TABLE_PREFIX: "Use another one for each application in a shared database.",
   RAG_AI_TEMPERATURE: "0 to 2, or none for reasoning models that refuse it.",
   RAG_API_HOST: "127.0.0.1 accepts only this computer, 0.0.0.0 also others.",
@@ -445,7 +453,7 @@ function control(s) {
 }
 function build() {
   const groups = $("groups");
-  for (const name of new Set(ALL.map(s => s.group))) {
+  for (const name of DATA.groups) {
     const own = ALL.filter(s => s.group === name), section = make("section", {}, make("h2", {textContent: name}));
     const more = make("details", {}, make("summary", {textContent: "More settings"})), hidden = [];
     for (const s of own) {
@@ -478,7 +486,7 @@ function update() {
     const closed = target?.closest("details");
     if (closed) closed.open = true;
     target?.focus(); target?.scrollIntoView({block: "center"});
-  }}, `${BASES[p.name] ?? SERVERS[p.name] ?? BY[p.name].group + ": " + title(BY[p.name])} ${p.text}`))));
+  }}, p.whole ?? `${BASES[p.name] ?? SERVERS[p.name] ?? BY[p.name].group + ": " + title(BY[p.name])} ${p.text}`))));
   document.querySelectorAll("input.bad").forEach(e => e.classList.remove("bad"));
   left.forEach(p => { if ($(p.name)?.value) $(p.name).classList.add("bad"); });
   text.replaceChildren(...lines(v).map(l => {
@@ -497,8 +505,9 @@ function steps() {
   if (file(v).includes(EMPTY_PASSWORD)) step(`Open the file and replace ${EMPTY_PASSWORD} with the password.`);
   if (business.length) step(`Open queries.yaml and write the SQL queries that may run. Each needs its source: ${business.map(n => ({RAG_MARIADB_URL: "mariadb", RAG_MYSQL_URL: "mysql", RAG_BUSINESS_POSTGRES_URL: "postgresql"})[n]).join(", ")}.${on("RAG_DATABASE_IMPORT_ENABLED", v) ? " The import also needs a job there." : ""}`);
   step("Open a terminal in that folder. This installs everything and tests each connection. On Windows, type py instead of python3.", "python3 start.py");
+  if (on("RAG_CONTEXT_FILES_ENABLED", v)) step(`Put your files in the folder ${v.RAG_CONTEXT_FOLDER || BY.RAG_CONTEXT_FOLDER.default}. This turns them into Markdown, which you can read and correct there.`, "python3 start.py convert");
   if (documents) step("Add a document. The folder has one to try.", "python3 start.py ingest documents/example.md");
-  if (answers) step("Ask a question.", `python3 start.py ask "How much annual leave do I get?"` + (chat ? " --session-id first --scope examples/data/user.json" : ""));
+  if (answers) step("Ask a question.", `python3 start.py ask "${documents ? "How much annual leave do I get?" : "Your question"}"` + (chat ? " --session-id first --scope examples/data/user.json" : ""));
   else if (on("RAG_SEARCH_ENABLED", v)) step("Search.", `python3 start.py retrieve "annual leave"`);
   if (on("RAG_GUARDRAILS_ENABLED", v)) step("See what the guardrails do with a text.", `python3 start.py guard "What does Ana earn?"`);
   if (on("RAG_API_ENABLED", v)) step("Start the API.", "python3 start.py serve");

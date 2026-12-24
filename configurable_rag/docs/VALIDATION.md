@@ -207,3 +207,15 @@ A PDF with 150 full pages took 0.4 seconds with PDFium, 1 second with pypdf and 
 the search database. AI extraction ran with a stand-in model, not a real one. Docling, the local vision model and
 splitting by tokens download files from Hugging Face, which was not reachable, so they were not run. The other search
 databases were not tested again.
+
+## Release 0.8.0, 24 December 2026
+
+420 local tests and the 11 PostgreSQL tracking tests (PostgreSQL 16) pass. The setup page and the package agree on 400
+random combinations, now with and without document search. From the ZIP, with files made by the setup page in Chromium:
+
+- Files only: a Word file was refused before `rag convert`, then converted and used in an answer.
+- SQL only: a query on a PostgreSQL business database was picked and used in an answer.
+
+Neither installation had a search database or a search table. Both used a stand-in model, so how well a real model
+reads the files was not tested. Other search databases, OCR, Docling, the local vision model and splitting by tokens
+were not run; the owner accepted the last three as untested.

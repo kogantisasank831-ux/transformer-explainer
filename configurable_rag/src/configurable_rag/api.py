@@ -105,6 +105,11 @@ def create_app(config_path: str | Path | None = None) -> Any:
     if cfg.retrieval.enabled:
         combine(cfg.metadata, scope)
 
+    if cfg.context_files.enabled:
+        from .context_files import read
+
+        read(cfg, base)  # say at the start what is missing, not at the first question
+
     def authenticate(credentials: Any = Depends(security)) -> None:
         if not hmac.compare_digest(credentials.credentials.encode(), expected_key.encode()):
             raise HTTPException(401, "Invalid API credentials")

@@ -345,6 +345,32 @@
       "title": "Confidence",
       "type": "object"
     },
+    "ContextFiles": {
+      "additionalProperties": false,
+      "description": "Files that go to the model whole, with every question. They need no storage and no ingestion.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "folder": {
+          "default": "context",
+          "minLength": 1,
+          "title": "Folder",
+          "type": "string"
+        },
+        "max_chars": {
+          "default": 60000,
+          "maximum": 1000000,
+          "minimum": 256,
+          "title": "Max Chars",
+          "type": "integer"
+        }
+      },
+      "title": "ContextFiles",
+      "type": "object"
+    },
     "DBIngestion": {
       "additionalProperties": false,
       "properties": {
@@ -2494,6 +2520,9 @@
     },
     "ingestion": {
       "$ref": "#/$defs/Ingestion"
+    },
+    "context_files": {
+      "$ref": "#/$defs/ContextFiles"
     },
     "retrieval": {
       "$ref": "#/$defs/Retrieval"

@@ -31,7 +31,7 @@ graph TD;
 | `plan` | Chooses document searches and approved live queries | always; uses a model only with `planning` or `auto_route` |
 | `fetch` | Runs the live queries | live data is needed |
 | `search` | Searches the documents, always with the scope filter | documents are needed |
-| `gather` | Fits the evidence into the context, and compresses it if that is on | always |
+| `gather` | Reads the context files, fits the evidence into the context, and compresses it if that is on | always |
 | `review` | Checks that the evidence covers the question; can search again | `evidence_check` is on |
 | `write` | Writes the answer | there is evidence |
 | `check` | Checks citations, format and quality; can send the answer back once or twice | always |

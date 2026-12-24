@@ -208,6 +208,7 @@ def test_prompts_from_env(tmp_path: Path) -> None:
     values = {
         **FILLED,
         "RAG_GUARDRAILS_ENABLED": "true",
+        "RAG_CONTEXT_FILES_ENABLED": "true",
         "RAG_INJECTION_CHECK_ENABLED": "true",
         "RAG_INJECTION_PROMPT": "Only this",
         "RAG_OWN_RULE_2_ENABLED": "true",

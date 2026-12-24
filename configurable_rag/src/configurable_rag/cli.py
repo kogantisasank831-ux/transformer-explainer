@@ -89,6 +89,9 @@ def main() -> None:
     ingest.add_argument("--metadata")
     ingest.add_argument("--scope")
     ingest.add_argument("--document-id")
+    convert = sub.add_parser("convert", help="Turn files into Markdown for the context folder")
+    convert.add_argument("paths", nargs="*", help="Default: every file in the context folder")
+    convert.add_argument("--replace", action="store_true", help="Write again what exists, losing corrections")
     manifest = sub.add_parser("ingest-manifest")
     manifest.add_argument("path")
     manifest.add_argument("--scope")
@@ -219,6 +222,8 @@ def main() -> None:
                     "extraction": {"method": args.extract, "prompt": args.extract_prompt},
                 }
                 output = rag.ingest_document(request, scope=scope)
+            elif args.command == "convert":
+                output = rag.convert_files(args.paths, replace=args.replace)
             elif args.command == "ingest-manifest":
                 output = rag.ingest_manifest(args.path, scope=scope)
             elif args.command == "sync-db":

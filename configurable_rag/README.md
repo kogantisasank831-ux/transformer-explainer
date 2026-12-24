@@ -6,6 +6,8 @@ A reusable Python package where a `.env` file decides which parts run. See [docs
 A `rag.yaml` file can set finer details: an absent section or `enabled: false` is off.
 
 One part is always on: **PostgreSQL** keeps the chat history, token counts, response times and audit trail.
+Answers come from SQL, from a few files, or from document search; only the last one needs ingestion. See
+[docs/SOURCES.md](docs/SOURCES.md).
 Search database, model, document, and API dependencies are extras.
 
 ## Scenario guide and implementation review
@@ -65,6 +67,7 @@ Original compressed evidence is returned separately for inspection. Live validat
 | YAML validation | Unknown fields, duplicate keys, bad types, missing dependencies, and undefined active model aliases fail clearly |
 | Search databases | Qdrant, Elasticsearch 8.x, PostgreSQL/pgvector, MariaDB 11.8; SQLite reference backend |
 | Retrieval | Keyword, vector, hybrid with reciprocal rank fusion; optional local reranking |
+| Without ingestion | SQL alone, or a folder of files that `rag convert` turns into Markdown and the model reads whole |
 | Extraction | Strict UTF-8 TXT/Markdown; optional Docling for PDFs and supported Office/web/image formats |
 | PDF modes | Native, OCR, local VLM, remote vision via LiteLLM; per-page quality routing and extraction prompts |
 | Chunking | Recursive character, model-token, Markdown structure, semantic paragraph grouping |
@@ -262,7 +265,7 @@ They use no paid LLM API. The live SQL fixture uses SQLite. See the validation r
 ## Operational boundaries
 
 - See [CHANGELOG.md](CHANGELOG.md) for changes and upgrade steps.
-- This is a functional 0.6 package, not a claim of production certification or universal connector compatibility.
+- This is a functional 0.8 package, not a claim of production certification or universal connector compatibility.
 - PostgreSQL and MariaDB vector search uses an approximate HNSW index above 10,000 permitted rows and an exact comparison below that;
   set `storage.vector_index: exact` to always compare every row. Its lexical path uses PostgreSQL full-text ranking. Elasticsearch uses BM25.
   MariaDB uses the index only while it fits in `mhnsw_max_cache_size`; see [docs/ENV.md](docs/ENV.md#documents-in-mariadb).

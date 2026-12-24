@@ -10,20 +10,23 @@ package needs; `rag.yaml` is optional.
 
 ```bash
 mkdir my-rag && cd my-rag
-rag env > .env      # every setting, with its meaning; fill in at least RAG_POSTGRES_URL
+rag env > .env      # every setting, with its meaning; fill in RAG_POSTGRES_URL and switch on a source
 rag check           # tests every connection and says what is wrong
 rag init
-rag ingest handbook.md
+rag ingest handbook.md   # with RAG_SEARCH_ENABLED=true; or rag convert handbook.pdf with context files
 rag ask "How much annual leave do I get?"
 ```
 
-Only `RAG_POSTGRES_URL` is required. `rag check` names the `pip install` extra when a chosen part needs one, and `rag extras` lists all of them. Add `RAG_AI_MODEL` to get answers instead of search results. The complete list is
+`RAG_POSTGRES_URL` is required, and at least one source for answers: a business database, `RAG_CONTEXT_FILES_ENABLED` or
+`RAG_SEARCH_ENABLED`. [SOURCES.md](SOURCES.md) helps to choose. `rag check` names the `pip install` extra when a chosen part needs one, and `rag extras` lists all of them. Add `RAG_AI_MODEL` to get answers instead of rows or search results. The complete list is
 in [examples/starter/.env.example](../examples/starter/.env.example), next to example query and field files.
 
 ## Choosing parts
 
 | To use | Set |
 |---|---|
+| A few files, without search | `RAG_CONTEXT_FILES_ENABLED=true`; see [SOURCES.md](SOURCES.md#context-files) |
+| Search in documents | `RAG_SEARCH_ENABLED=true`. The rows about documents below need it |
 | MariaDB for documents | `RAG_SEARCH_DATABASE=mariadb` and `RAG_SEARCH_MARIADB_URL`; see [below](#documents-in-mariadb) |
 | Guardrails | `RAG_GUARDRAILS_ENABLED=true` and the rules you want; see [GUARDRAILS.md](GUARDRAILS.md) |
 | Elasticsearch or Qdrant for documents | `RAG_SEARCH_DATABASE=elasticsearch` and `RAG_ELASTICSEARCH_URL`, or the same for `qdrant` |

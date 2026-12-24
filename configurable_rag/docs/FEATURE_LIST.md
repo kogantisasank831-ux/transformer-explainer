@@ -40,6 +40,7 @@
 36. Persistent answer metrics: latency, usage, errors, escalations and abstentions.
 37. Human feedback, explicit reviewer approval and evaluation-dataset export.
 38. Evaluation quality gates, expected answer statuses and a real-data integration runner.
+39. Answers from SQL alone, or from a few files turned into Markdown, without search database or ingestion.
 
 The core has two direct dependencies: Pydantic and PyYAML. Other libraries are installed only for selected features.
 Confidence scores are quality signals, not guarantees of correctness. Custom scoring functions are registered in Python

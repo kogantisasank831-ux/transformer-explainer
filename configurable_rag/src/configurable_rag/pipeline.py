@@ -673,6 +673,8 @@ class Rag:
             }
             for name, tool in self.config.live_data.tools.items()
         }
+        files = self.context_file_names()
+        given = f" These files always reach the answer, so use no tool for them: {files}." if files else ""
         response = self.gateway.call(
             self.config.live_data.router_model,
             [
@@ -681,7 +683,7 @@ class Rag:
                     "content": "Select only listed tools and supplied facts for parameters. "
                     "Never guess missing IDs/dates. Return JSON: {use_documents: boolean, tools: "
                     "[{name: string, parameters: object}], needs_clarification: boolean}. "
-                    f"Documents enabled: {self.config.retrieval.enabled}. Tools: {json.dumps(tools)}",
+                    f"Documents enabled: {self.config.retrieval.enabled}.{given} Tools: {json.dumps(tools)}",
                 },
                 {"role": "user", "content": question},
             ],
@@ -697,10 +699,41 @@ class Rag:
             raise IntegrationError("Router requested disabled document retrieval")
         return route
 
+    def context_file_names(self) -> list[str]:
+        if not self.config.context_files.enabled:
+            return []
+        from .context_files import read
+
+        return [file["source"] for file in read(self.config, self.base)]
+
+    def convert_files(
+        self,
+        paths: list[str | Path] | None = None,
+        *,
+        replace: bool = False,
+        scope: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Turn files into Markdown context files. Without paths: every file in the folder that is not yet."""
+        from .context_files import convert
+
+        if not self.config.context_files.enabled:
+            raise FeatureDisabled("Context files are off: set RAG_CONTEXT_FILES_ENABLED")
+        budget = Budget.for_ingestion(self.config)
+        with self._recorded("convert", scope or {}, budget) as (_, record):
+            result = convert(self, paths, budget, replace=replace)
+            record["detail"] = {"converted": result["converted"]}
+            return {**result, "model_calls": budget.calls}
+
     def _evidence(
         self, hits: list[Hit], live: list[dict[str, Any]], question: str = "", budget: Budget | None = None
     ) -> list[dict[str, Any]]:
         evidence: list[dict[str, Any]] = []
+        if self.config.context_files.enabled:
+            from .context_files import evidence as context_evidence
+
+            # They have a limit of their own, so they never push out search results or live data.
+            files = context_evidence(self, budget or Budget.from_config(self.config))
+            evidence = [{"id": f"S{number}", **file} for number, file in enumerate(files, 1)]
         remaining = self.config.generation.context_max_chars
         for hit in hits:
             if remaining <= 0:
@@ -904,6 +937,7 @@ class Rag:
             record["abstentions"] = 1  # unless an answer is reached
             self._require_generation()
             question = self._question(question)
+            self.context_file_names()  # a missing or oversized file is an error before any model is paid
             # Check the trusted scope before any model sees the question.
             if self.config.retrieval.enabled:
                 combine(self.config.metadata, scope, filters)

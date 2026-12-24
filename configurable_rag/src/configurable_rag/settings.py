@@ -68,9 +68,12 @@ def own_rule(number: int) -> tuple[Setting, ...]:
     )
 
 
-REQUIRED, SEARCH, FILES = "PostgreSQL (required)", "Document search", "Documents"
+REQUIRED, CONTEXT = "PostgreSQL (required)", "A few files, without search"
+SEARCH, FILES = "Document search", "Reading files"
 AI, QUALITY, SAFETY = "AI model", "Answer quality", "Guardrails"
 CHAT, DATA, OPERATIONS = "Chat", "Business data", "Running it"
+# The order on the setup page: first the three places that answers can come from.
+GROUPS = (REQUIRED, DATA, CONTEXT, SEARCH, FILES, AI, QUALITY, SAFETY, CHAT, OPERATIONS)
 
 SETTINGS: tuple[Setting, ...] = (
     Setting("RAG_POSTGRES_URL", REQUIRED, "postgresql://user:password@host:5432/database", "secret"),
@@ -97,7 +100,34 @@ SETTINGS: tuple[Setting, ...] = (
         1,
         "tracking.resume_hours",
     ),
-    switch("RAG_SEARCH_ENABLED", SEARCH, "Search documents", "storage.enabled", True),
+    switch(
+        "RAG_CONTEXT_FILES_ENABLED",
+        CONTEXT,
+        "Give the AI a few files whole with every question. Needs no search and no ingestion",
+        "context_files.enabled",
+        needs=("RAG_AI_ENABLED",),
+    ),
+    Setting(
+        "RAG_CONTEXT_FOLDER",
+        CONTEXT,
+        "Folder with the files. rag convert turns them into Markdown",
+        default="context",
+        path="context_files.folder",
+    ),
+    Setting(
+        "RAG_CONTEXT_MAX_CHARS",
+        CONTEXT,
+        "Most characters in all these files together",
+        "integer",
+        60000,
+        "context_files.max_chars",
+    ),
+    switch(
+        "RAG_SEARCH_ENABLED",
+        SEARCH,
+        "Search in many or long documents, which are ingested first",
+        "storage.enabled",
+    ),
     Setting(
         "RAG_SEARCH_DATABASE",
         SEARCH,
@@ -207,7 +237,7 @@ SETTINGS: tuple[Setting, ...] = (
     switch(
         "RAG_INGESTION_ENABLED",
         FILES,
-        "Add, change and delete documents",
+        "Ingest documents: add, change and delete them in the search",
         "ingestion.enabled",
         True,
         needs=("RAG_SEARCH_ENABLED",),
@@ -236,7 +266,6 @@ SETTINGS: tuple[Setting, ...] = (
         FILES,
         "Read PDF pages without usable text again with another method",
         "ingestion.page_routing.enabled",
-        needs=("RAG_INGESTION_ENABLED",),
     ),
     Setting(
         "RAG_PDF_PAGE_CHECK_METHOD",
@@ -834,9 +863,12 @@ def apply(
         else:
             problems.append("RAG_API_SCOPE must look like name=value, separated by commas")
     _files(data, values, given, starter, problems)
-    sources = get(data, "retrieval.enabled") or get(data, "live_data.enabled")
-    if starter and values.get("RAG_AI_ENABLED") and not sources and not problems:
-        problems.append("RAG_AI_ENABLED needs RAG_SEARCH_ENABLED or a business database to answer from")
+    sources = ("retrieval.enabled", "live_data.enabled", "context_files.enabled")
+    if starter and not problems and not any(get(data, path) for path in sources):
+        problems.append(
+            "There is nothing to answer from. Switch on RAG_CONTEXT_FILES_ENABLED for a few files, a business "
+            "database such as RAG_MARIADB_ENABLED, or RAG_SEARCH_ENABLED to search in documents"
+        )
     if problems:
         raise ConfigurationError("; ".join(problems))
     return data
@@ -845,7 +877,8 @@ def apply(
 def _files(
     data: dict[str, Any], values: dict[str, Any], given: dict[str, Any], starter: bool, problems: list[str]
 ) -> None:
-    if not get(data, "ingestion.enabled"):
+    ingestion = get(data, "ingestion.enabled")
+    if not ingestion and not get(data, "context_files.enabled"):
         return
     routing = "ingestion.page_routing"
     if values.get("RAG_PDF_PAGE_CHECK_ENABLED") and (
@@ -855,6 +888,21 @@ def _files(
         put(data, f"{routing}.stages", list(dict.fromkeys(stages)))
         if not get(data, f"{routing}.on_low_quality"):
             put(data, f"{routing}.on_low_quality", "keep")  # an empty page must not refuse the whole file
+    if ingestion:
+        _splitting(data, given, problems)
+    if starter:
+        kinds = set(get(data, "ingestion.file_types") or ())
+        used = {*(get(data, "ingestion.per_call_methods") or ())}
+        if "pdf" in kinds:
+            used |= {get(data, "ingestion.pdf_method")}
+            used |= set(get(data, f"{routing}.stages") or ()) if get(data, f"{routing}.enabled") else set()
+        if kinds & {"png", "jpg"}:
+            used.add(get(data, "ingestion.image_method"))
+        if "llm" in used and "RAG_VISION_MODEL" not in given:
+            problems.append("The extraction method llm needs RAG_VISION_MODEL to be filled in")
+
+
+def _splitting(data: dict[str, Any], given: dict[str, Any], problems: list[str]) -> None:
     method = get(data, "ingestion.chunking.strategy")
     if method == "semantic":
         if not get(data, "embeddings.enabled"):
@@ -871,16 +919,6 @@ def _files(
     for wanted, name in (("separator", "RAG_SPLIT_SEPARATOR"), ("token", "RAG_SPLIT_TOKENIZER")):
         if method == wanted and not get(data, BY_NAME[name].path):
             problems.append(f"RAG_SPLIT_METHOD={wanted} needs {name} to be filled in")
-    if starter:
-        kinds = set(get(data, "ingestion.file_types") or ())
-        used = {*(get(data, "ingestion.per_call_methods") or ())}
-        if "pdf" in kinds:
-            used |= {get(data, "ingestion.pdf_method")}
-            used |= set(get(data, f"{routing}.stages") or ()) if get(data, f"{routing}.enabled") else set()
-        if kinds & {"png", "jpg"}:
-            used.add(get(data, "ingestion.image_method"))
-        if "llm" in used and "RAG_VISION_MODEL" not in given:
-            problems.append("The extraction method llm needs RAG_VISION_MODEL to be filled in")
 
 
 def _search(
@@ -986,7 +1024,7 @@ def _models(data: dict[str, Any], values: dict[str, Any], given: dict[str, Any])
             models.pop("embedding", None)
         else:
             use("embeddings.model", "embedding", replace="embedding" in models)
-    if "vision" in models and get(data, "ingestion.enabled"):
+    if "vision" in models and (get(data, "ingestion.enabled") or get(data, "context_files.enabled")):
         put(data, "ingestion.vision_model", "vision")
 
 

@@ -227,7 +227,7 @@ def search(run: Run, state: State) -> dict[str, Any]:
 
 
 def gather(run: Run, state: State) -> dict[str, Any]:
-    """Fit documents and live results into the context, compressed when that is switched on."""
+    """Fit context files, documents and live results into the context, compressed when that is switched on."""
     hits = [unpack(hit) for hit in state.get("hits", [])]
     entries = run.rag._evidence(hits, state.get("live", []), state["resolved"], run.budget)
     if not entries and not run.rag.config.evidence_check.enabled:

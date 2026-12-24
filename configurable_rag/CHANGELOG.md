@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.8.0 (2026-12-24)
+
+Ingestion runs only when you need it. A project can answer from SQL alone, or from a few files turned into Markdown;
+see [docs/SOURCES.md](docs/SOURCES.md).
+
+### Upgrade
+
+If you wrote `.env` by hand, add `RAG_SEARCH_ENABLED=true` to keep searching documents. Files from the setup page have
+that line already. Projects with a `rag.yaml` are not affected.
+
+### Added
+
+- Context files: `RAG_CONTEXT_FILES_ENABLED` gives the AI a folder of files whole with every question, without search
+  database, splitting or ingestion. They can be combined with SQL and document search.
+- `rag convert` and `rag.convert_files()` turn PDF, Office, HTML, CSV and picture files into Markdown that you can correct.
+
+### Changed
+
+- Document search and ingestion are off until you switch on `RAG_SEARCH_ENABLED`. They used to be on.
+- With no source at all, the package stops and names the three choices.
+- The setup page asks for the sources first: business data, a few files, or document search.
+- `RAG_PDF_PAGE_CHECK_ENABLED` no longer needs ingestion, because converting files uses it too.
+- Questions stopped under 0.7.0 cannot be resumed after the upgrade; ask them again.
+
 ## 0.7.0 (2026-12-24)
 
 Choose how files are read, how they are split and how they are sent, for the whole package or for one document; see

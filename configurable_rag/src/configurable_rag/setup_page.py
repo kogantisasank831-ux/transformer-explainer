@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from . import __version__
 from .config import Config, SplitMethod
-from .settings import EARLIER, SETTINGS, Setting
+from .settings import EARLIER, GROUPS, SETTINGS, Setting
 
 TEMPLATE = Path(__file__).with_name("setup_page.html")
 MARK = "/*SETTINGS*/null"
@@ -21,7 +21,9 @@ MARK = "/*SETTINGS*/null"
 # Shown at once. The rest is behind "More settings".
 MAIN = {
     "RAG_POSTGRES_URL",
+    "RAG_CONTEXT_FILES_ENABLED",
     "RAG_SEARCH_ENABLED",
+    "RAG_INGESTION_ENABLED",
     "RAG_SEARCH_DATABASE",
     "RAG_SEARCH_MARIADB_URL",
     "RAG_ELASTICSEARCH_URL",
@@ -99,6 +101,8 @@ def reads_with(method: str) -> str:
 # When a setting has a meaning, besides its `needs`. "A & B" is both, "A | B" is either, "A=x" compares a
 # choice, and "A~x" looks in a list.
 WHEN = {
+    "RAG_CONTEXT_FOLDER": "RAG_CONTEXT_FILES_ENABLED",
+    "RAG_CONTEXT_MAX_CHARS": "RAG_CONTEXT_FILES_ENABLED",
     "RAG_SEARCH_MARIADB_URL": "RAG_SEARCH_DATABASE=mariadb",
     "RAG_ELASTICSEARCH_URL": "RAG_SEARCH_DATABASE=elasticsearch",
     "RAG_ELASTICSEARCH_KEY": "RAG_SEARCH_DATABASE=elasticsearch",
@@ -117,7 +121,7 @@ WHEN = {
     "RAG_EMBEDDING_DIMENSIONS": "RAG_EMBEDDING_ENABLED",
     "RAG_RERANKING_MODEL": "RAG_RERANKING_ENABLED",
     "RAG_FRESHNESS_FIELD": "RAG_FRESHNESS_ENABLED",
-    "RAG_FILE_TYPES": "RAG_INGESTION_ENABLED",
+    "RAG_FILE_TYPES": "RAG_INGESTION_ENABLED | RAG_CONTEXT_FILES_ENABLED",
     "RAG_PDF_METHOD": "RAG_FILE_TYPES~pdf",
     "RAG_PDF_PAGE_CHECK_ENABLED": "RAG_FILE_TYPES~pdf",
     "RAG_PDF_PAGE_CHECK_METHOD": "RAG_PDF_PAGE_CHECK_ENABLED",
@@ -248,6 +252,7 @@ def render_page() -> str:
     data = {
         "version": __version__,
         "settings": [describe(setting) for setting in SETTINGS],
+        "groups": GROUPS,
         "required": REQUIRED,
         "extras": EXTRAS,
         "earlier": EARLIER,
