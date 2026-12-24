@@ -15,3 +15,7 @@ class AdvisorError(AgenticJadeError):
     def __init__(self, message: str, *, permanent: bool = False) -> None:
         super().__init__(message)
         self.permanent = permanent
+
+
+class SimulationFailed(AgenticJadeError):
+    """Raise this from an objective when one candidate cannot be simulated. It counts as the worst value."""

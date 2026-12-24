@@ -58,4 +58,24 @@ What this shows:
 - Far variant: roughly the same as plain JADE, so an outdated history does little harm.
 - Without history the rules equal plain JADE here, because the paper's settings fit this budget.
 
-Not measured: Claude as the advisor, real objectives, more than 10 variables with history.
+## The plant
+
+`python examples/plant_benchmark.py 12`: 12 settings, 800 simulations per run, 12 different days, fixed rules, about 9 minutes on
+4 cores. About 90% of random settings cannot be simulated because a bed runs away. Profit per hour, higher is better.
+
+| Arm | Median profit per hour after 200 | at the end | Worst | Beats plain JADE |
+|---|---|---|---|---|
+| plain JADE | 153 | 667 | 194 |  |
+| plain JADE, twice the evaluations | 427 | 1266 | 412 | 11/12 |
+| rules, no history | 333 | 1087 | 445 | 10/12 |
+| rules, population of the same day | 1046 | 1389 | 526 | 12/12 |
+| rules, population of the day before | 1140 | 1634 | 470 | 12/12 |
+| rules, population of 60 days before | 977 | 1534 | 545 | 12/12 |
+
+- The runs with an earlier population also used the 800 simulations of that earlier run. The fair comparison is therefore plain
+  JADE with twice the evaluations, and an earlier population still gave the higher median.
+- Without history the rules beat plain JADE because they use a smaller population (10 instead of 37) for a small budget.
+- No run converged: results still differ a lot from run to run, so more simulations would help.
+- An earlier day's best settings can be unusable today, for example when the catalyst is fresher. They are always simulated again.
+
+Not measured: Claude as the advisor, and any real simulator.

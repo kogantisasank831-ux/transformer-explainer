@@ -63,6 +63,8 @@ How to read the data:
 - "same problem, other day" and "same family" runs show how hard the problem is and which settings worked, but \
 their values are not comparable and their optimum may have moved.
 - A final population with low diversity had converged. One with high diversity ran out of budget.
+- failed evaluations are candidates the simulation could not compute. Many of them mean that much of the \
+range is unusable, so good previous points are worth more and random restarts less.
 - One run is noisy evidence. Prefer a pattern over several runs to a single good result.
 - diversity is the mean standard deviation per variable as a share of its range; uniform sampling is about 0.29.
 - mean_mu_cr and mean_mu_f are what earlier runs settled on. Starting from them helped on some functions and \
@@ -176,7 +178,8 @@ def _summarize(run: RunRecord, problem: Problem) -> dict[str, Any]:
     if run.params is None:  # a population the caller brought along; nothing is known about the run itself
         return summary
     return summary | {
-        "evaluations": run.evals, "progress": [list(entry) for entry in run.progress],
+        "evaluations": run.evals, "failed_evaluations": run.failed_evals,
+        "progress": [list(entry) for entry in run.progress],
         "settings": asdict(run.params), "mean_mu_cr": run.learned_mu_cr, "mean_mu_f": run.learned_mu_f,
         "seeded_points": run.warm_started,
         "changes_at_reviews": [{"evals": d.evals, **d.applied} for d in run.decisions

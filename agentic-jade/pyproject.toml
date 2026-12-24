@@ -21,7 +21,7 @@ agentic-jade = "agentic_jade.entrypoints.cli:main"
 where = ["src"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src", "tests"]
+pythonpath = ["src", "tests", "examples"]
 testpaths = ["tests"]
 
 [tool.ruff]

@@ -36,7 +36,8 @@ def _run(args: argparse.Namespace) -> None:
         objective, lower, upper, name=args.name or args.objective, family=args.family,
         description=args.description, budget=args.budget, advisor=args.advisor, model=args.model,
         day=args.day, previous=_previous(args, len(lower)), history=None if args.no_history else args.history, seed=args.seed, reviews=args.reviews,
-        target=args.target, vectorized=vectorized, on_decision=None if args.json else _show)
+        target=args.target, vectorized=vectorized, workers=args.workers, pass_day=args.pass_day,
+        on_decision=None if args.json else _show)
     if args.json:
         print(json.dumps({
             "best": result.fitness, "x": result.x.tolist(), "evaluations": result.evals,
@@ -83,12 +84,15 @@ def _objective(args: argparse.Namespace) -> tuple[Callable[..., Any], list[float
         if os.getcwd() not in sys.path:
             sys.path.insert(0, os.getcwd())
         try:
-            function = getattr(importlib.import_module(module_name), attribute)
+            module = importlib.import_module(module_name)
+            function = getattr(module, attribute)
         except (ImportError, AttributeError) as error:
             raise InvalidProblem(f"cannot load {args.objective}: {error}") from error
-        if not args.lower or not args.upper:
-            raise InvalidProblem("--lower and --upper are needed for your own objective")
-        lower, upper, vectorized = args.lower, args.upper, args.vectorized
+        lower = args.lower or list(getattr(module, "LOWER", []))
+        upper = args.upper or list(getattr(module, "UPPER", []))
+        if not lower or not upper:
+            raise InvalidProblem("your own objective needs --lower and --upper, or LOWER and UPPER in its module")
+        vectorized = args.vectorized
         dim = args.dim or max(len(lower), len(upper))
     return function, _repeat(lower, dim), _repeat(upper, dim), vectorized
 
@@ -121,10 +125,12 @@ def _parser() -> argparse.ArgumentParser:
 
     run = commands.add_parser("run", help="minimize an objective")
     run.add_argument("objective", help=f"module:function, or a test function: {', '.join(FUNCTIONS)}")
-    run.add_argument("--lower", type=float, nargs="+", help="one value for all variables, or one each")
+    run.add_argument("--lower", type=float, nargs="+", help="one value for all variables, or one each (default: LOWER and UPPER in your module)")
     run.add_argument("--upper", type=float, nargs="+")
     run.add_argument("--dim", type=int, help="number of variables")
     run.add_argument("--vectorized", action="store_true", help="the objective takes the whole population")
+    run.add_argument("--workers", type=int, default=1, help="simulations to run at the same time")
+    run.add_argument("--pass-day", action="store_true", help="call the objective with day=<the day>")
     run.add_argument("--budget", type=int, required=True, help="objective evaluations allowed")
     run.add_argument("--name", help="problem name for the history (default: the objective)")
     run.add_argument("--family", default="", help="group of related problems that may learn from each other")

@@ -30,6 +30,7 @@ class Jade:
         self.fitness: Array = np.empty(0)
         self.archive: Array = np.empty((0, problem.dim))
         self.evals = 0
+        self.failed_evals = 0
         self.generation = 0
         self.last_improvement = 0
         self.trials = 0
@@ -55,6 +56,7 @@ class Jade:
         if len(values) != len(x):
             raise InvalidProblem(f"the objective returned {len(values)} values for {len(x)} candidates")
         self.evals += len(x)
+        self.failed_evals += int((~np.isfinite(values)).sum())
         return np.where(np.isnan(values), np.inf, values)
 
     def initialize(self, population: Array) -> None:

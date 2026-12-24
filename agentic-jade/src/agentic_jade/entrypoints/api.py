@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import date
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+from agentic_jade.adapters.evaluation import population_objective
 from agentic_jade.adapters.sqlite_history import SqliteHistory
 from agentic_jade.common.errors import AdvisorError, InvalidProblem
 from agentic_jade.core.advisors import Advisor, FallbackAdvisor, PlainAdvisor, RuleAdvisor
-from agentic_jade.core.models import Array, BatchObjective, Decision, Problem, RunRecord, check_day
+from agentic_jade.core.models import Decision, Problem, RunRecord, check_day
 from agentic_jade.core.optimizer import RunResult, optimize
 from agentic_jade.core.warm_start import provided_population
 
@@ -65,16 +68,12 @@ class _Unavailable:
         raise self._error
 
 
-def one_by_one(objective: Callable[[Array], float]) -> BatchObjective:
-    """Turn an objective for a single candidate into one for a whole population."""
-    return lambda population: np.array([float(objective(x)) for x in population])
-
-
-def minimize(objective: Callable[[Array], Any], lower: Sequence[float], upper: Sequence[float], *, name: str,
+def minimize(objective: Callable[..., Any], lower: Sequence[float], upper: Sequence[float], *, name: str,
              budget: int, family: str = "", description: str = "", advisor: str | Advisor = "claude",
              model: str | None = None, day: str | date | None = None,
              previous: Previous | Sequence[Previous] | None = None, history: str | Path | None = DEFAULT_HISTORY, seed: int | None = None,
              reviews: int = 4, target: float | None = None, vectorized: bool = False,
+             workers: int = 1, pass_day: bool = False,
              on_decision: Callable[[Decision], None] | None = None) -> RunResult:
     """Minimize `objective` within the bounds.
 
@@ -84,19 +83,23 @@ def minimize(objective: Callable[[Array], Any], lower: Sequence[float], upper: S
     use, and then only those are used: "same-day", a day such as "2026-12-23", the number of a stored run, a
     `Population`, or a list of these. Without it, all stored runs of the problem count, this day's first.
     `history=None` runs without memory. `vectorized=True` passes the whole population, one row each.
+    `workers` simulations run at the same time, each in its own process. `pass_day=True` calls the objective
+    with the keyword argument `day`. An objective raises `SimulationFailed` for a candidate it cannot compute.
     """
     problem = Problem(name, np.asarray(lower, float), np.asarray(upper, float), family, description,
                       str(day or date.today()))
     store = SqliteHistory(history) if history is not None else None
-    return optimize(
-        problem,
-        objective if vectorized else one_by_one(objective),
-        budget=budget,
-        advisor=make_advisor(advisor, model) if isinstance(advisor, str) else advisor,
-        history=store,
-        previous=None if previous is None else select_runs(problem, store, previous),
-        seed=seed, reviews=reviews, target=target, on_decision=on_decision,
-    )
+    if vectorized and workers != 1:
+        raise InvalidProblem("a vectorized objective gets the whole population at once, so it cannot use workers")
+    runs = None if previous is None else select_runs(problem, store, previous)
+    if pass_day:
+        objective = partial(objective, day=problem.day)
+    with nullcontext(objective) if vectorized else population_objective(objective, workers) as evaluate:
+        return optimize(
+            problem, evaluate, budget=budget,
+            advisor=make_advisor(advisor, model) if isinstance(advisor, str) else advisor,
+            history=store, previous=runs, seed=seed, reviews=reviews, target=target, on_decision=on_decision,
+        )
 
 
 def select_runs(problem: Problem, store: SqliteHistory | None,

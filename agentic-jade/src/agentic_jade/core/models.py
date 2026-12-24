@@ -105,6 +105,7 @@ class Snapshot:
     segment_start_best: float
     segment_success_rate: float
     generations_without_improvement: int
+    failed_evals: int = 0
 
 
 @dataclass(frozen=True)
@@ -148,6 +149,7 @@ class RunRecord:
     day: str = ""
     progress: list[tuple[int, float]] = field(default_factory=list)
     """A few (evaluations used, best value so far) pairs, first to last."""
+    failed_evals: int = 0
     created_at: str = ""
     run_id: int | None = None
 

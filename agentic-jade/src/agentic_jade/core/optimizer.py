@@ -126,6 +126,7 @@ def _review(problem: Problem, jade: Jade, advisor: Advisor, budget: int, decisio
         p=jade.p, c=jade.c, segment_start_best=segment.best,
         segment_success_rate=(jade.successes - segment.successes) / max(1, jade.trials - segment.trials),
         generations_without_improvement=jade.generation - jade.last_improvement,
+        failed_evals=jade.failed_evals,
     )
     plan, limited = limit_review(advisor.review(problem, snapshot, list(decisions)))
     changes: dict[str, float | int | bool] = {}
@@ -147,7 +148,7 @@ def _to_record(problem: Problem, jade: Jade, params: HyperParams, budget: int, s
         budget=budget, evals=jade.evals, seed=seed, status=status, best_fitness=jade.best, params=params,
         learned_mu_cr=float(learned[0]), learned_mu_f=float(learned[1]), warm_started=warm,
         population=points_of(jade.x, jade.fitness), decisions=decisions, day=problem.day,
-        progress=_thin(trace, PROGRESS_POINTS),
+        progress=_thin(trace, PROGRESS_POINTS), failed_evals=jade.failed_evals,
     )
 
 

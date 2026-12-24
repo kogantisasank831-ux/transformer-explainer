@@ -57,10 +57,31 @@ agentic-jade bench --advisor rules
   or any candidate solution.
 - **Calls:** one plus one per review, so five by default (`reviews=4`).
 
+## Your simulation
+
+Any Python function that takes the settings and returns one number works. A DLL does too, when a Python function calls it
+with `ctypes`; this has not been tried yet.
+
+- **Slow:** `workers=4` (`--workers 4`) runs four simulations at once, each in its own process. The function must then be at the
+  top level of a module, and a script needs the usual `if __name__ == "__main__":`.
+- **Fails for some settings:** raise `agentic_jade.SimulationFailed`; that candidate counts as the worst. Other errors end the
+  run, and what was found so far is stored.
+- **Depends on the day:** `pass_day=True` (`--pass-day`) calls the function with `day="2026-12-24"`.
+
+[examples/plant.py](examples/plant.py) is a made-up chemical plant to try this on: three reactor beds that can run away, a recycle
+stream, 12 settings and conditions that change by day.
+
+```
+cd examples
+agentic-jade run plant:cost --pass-day --workers 4 --budget 800 --day 2026-12-23
+agentic-jade run plant:cost --pass-day --workers 4 --budget 800 --day 2026-12-24 --previous 2026-12-23
+```
+
 ## Results
 
 With the paper's settings the JADE core reproduces the paper's results. Reusing runs reached the same quality
-much earlier when the optimum was the same or near, and cost little when it was far. See [docs/BENCHMARK.md](docs/BENCHMARK.md).
+much earlier when the optimum was the same or near, and cost little when it was far. On the plant, starting from the day
+before gave a clearly higher profit than plain JADE, even when plain JADE got twice the simulations. See [docs/BENCHMARK.md](docs/BENCHMARK.md).
 **No run with the real Claude API has been made yet**, so its benefit over the fixed rules is unknown:
 `agentic-jade bench --advisor claude --repeats 5` measures it (500 calls).
 

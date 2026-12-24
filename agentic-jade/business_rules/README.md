@@ -2,7 +2,7 @@
 
 | Area | File | Rule IDs | Owner |
 |---|---|---|---|
-| JADE search | [jade.md](jade.md) | BR-JADE-001..005 | Sasank |
+| JADE search | [jade.md](jade.md) | BR-JADE-001..006 | Sasank |
 | Advisor | [advisor.md](advisor.md) | BR-ADV-001..004 | Sasank |
 | Reuse of previous runs | [warm_start.md](warm_start.md) | BR-WARM-001..005 | Sasank |
 | Run history | [history.md](history.md) | BR-HIST-001..002 | Sasank |
