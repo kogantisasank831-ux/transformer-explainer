@@ -63,7 +63,7 @@ Original compressed evidence is returned separately for inspection. Live validat
 | Capability | Implementation |
 |---|---|
 | YAML validation | Unknown fields, duplicate keys, bad types, missing dependencies, and undefined active model aliases fail clearly |
-| Search databases | Qdrant, Elasticsearch 8.x, PostgreSQL/pgvector; SQLite reference backend |
+| Search databases | Qdrant, Elasticsearch 8.x, PostgreSQL/pgvector, MariaDB 11.8; SQLite reference backend |
 | Retrieval | Keyword, vector, hybrid with reciprocal rank fusion; optional local reranking |
 | Extraction | Strict UTF-8 TXT/Markdown; optional Docling for PDFs and supported Office/web/image formats |
 | PDF modes | Native, OCR, local VLM, remote vision via LiteLLM; per-page quality routing and extraction prompts |
@@ -92,7 +92,7 @@ for exactly what was tested. [docs/FEATURES.md](docs/FEATURES.md) has the new YA
 pip install '.[llm,elasticsearch]'     # remote models + Elasticsearch
 pip install '.[llm,qdrant]'            # remote models + Qdrant
 pip install '.[llm,postgres]'          # remote models + pgvector/PostgreSQL
-pip install '.[mysql]'                # live MySQL/MariaDB queries
+pip install '.[mysql]'                # live MySQL/MariaDB queries, MariaDB document search
 pip install '.[documents]'            # Docling standard document conversion
 pip install '.[ocr]'                  # explicitly add RapidOCR
 pip install '.[pdf,llm]'              # native PDF + remote vision extraction
@@ -261,15 +261,16 @@ They use no paid LLM API. The live SQL fixture uses SQLite. See the validation r
 
 - See [CHANGELOG.md](CHANGELOG.md) for changes and upgrade steps.
 - This is a functional 0.5 package, not a claim of production certification or universal connector compatibility.
-- PostgreSQL vector search uses an approximate HNSW index above 10,000 permitted rows and an exact comparison below that;
+- PostgreSQL and MariaDB vector search uses an approximate HNSW index above 10,000 permitted rows and an exact comparison below that;
   set `storage.vector_index: exact` to always compare every row. Its lexical path uses PostgreSQL full-text ranking. Elasticsearch uses BM25.
+  MariaDB uses the index only while it fits in `mhnsw_max_cache_size`; see [docs/ENV.md](docs/ENV.md#documents-in-mariadb).
   Qdrant uses deterministic hashed sparse lexical weights with inverse document frequency, **not BM25**. Scores are not comparable across engines;
   hybrid fusion combines ranks rather than adding raw scores. The Qdrant sparse hash can theoretically collide.
 - All branches enforce scope before search results leave the adapter, with a second check in the pipeline.
   Document scope-derived IDs prevent cross-tenant replacement. Live SQL templates must explicitly apply the trusted
   scope parameters appropriate to their schema; a SQL regex is not an authorization system.
 - Qdrant/Elasticsearch replacement is eventual, not an atomic multi-chunk transaction: new chunks are written first,
-  then old ones removed. Concurrent same-document writes must be serialized by the caller. PostgreSQL/SQLite replacement
+  then old ones removed. Concurrent same-document writes must be serialized by the caller. PostgreSQL/MariaDB/SQLite replacement
   is transactional. For strict version visibility, use per-version indexes plus an application-controlled alias swap.
 - A namespace suffix fingerprints embedding configuration and metadata schema. Changing embedding space/revision starts
   a separate index; it does not migrate old data. Embeddings never fallback to a different model space.

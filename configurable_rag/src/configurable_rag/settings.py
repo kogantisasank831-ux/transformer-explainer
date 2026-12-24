@@ -77,8 +77,14 @@ SETTINGS: tuple[Setting, ...] = (
         "Where documents are stored",
         "choice",
         "postgresql",
-        choices=("postgresql", "elasticsearch", "qdrant", "sqlite"),
+        choices=("postgresql", "mariadb", "elasticsearch", "qdrant", "sqlite"),
         needs=("RAG_SEARCH_ENABLED",),
+    ),
+    Setting(
+        "RAG_SEARCH_MARIADB_URL",
+        SEARCH,
+        "MariaDB 11.8 or later: mysql://user:password@host:3306/database",
+        "secret",
     ),
     Setting("RAG_ELASTICSEARCH_URL", SEARCH, "Elasticsearch address", "secret"),
     Setting("RAG_ELASTICSEARCH_KEY", SEARCH, "Elasticsearch API key, if it needs one", "secret"),
@@ -96,7 +102,7 @@ SETTINGS: tuple[Setting, ...] = (
     Setting(
         "RAG_VECTOR_INDEX",
         SEARCH,
-        "PostgreSQL only: hnsw is faster, exact never misses",
+        "PostgreSQL and MariaDB: hnsw is faster, exact never misses",
         "choice",
         "hnsw",
         "storage.vector_index",
@@ -655,7 +661,8 @@ def _search(
         if backend == "postgresql":
             put(data, "storage.connection_env", "RAG_POSTGRES_URL")
         elif backend != "sqlite":
-            prefix = f"RAG_{backend.upper()}"
+            # RAG_MARIADB_URL is the business database, which is often read-only.
+            prefix = "RAG_SEARCH_MARIADB" if backend == "mariadb" else f"RAG_{backend.upper()}"
             put(data, "storage.connection_env", f"{prefix}_URL")
             if f"{prefix}_URL" not in given:
                 problems.append(f"RAG_SEARCH_DATABASE={backend} needs {prefix}_URL to be filled in")

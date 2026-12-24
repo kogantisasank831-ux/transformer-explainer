@@ -2,7 +2,7 @@
 
 1. YAML configuration: optional features stay off unless enabled.
 2. Separate files for model settings, metadata rules, SQL templates, prompts and output schemas.
-3. Search databases: Elasticsearch, Qdrant, PostgreSQL/pgvector and SQLite.
+3. Search databases: Elasticsearch, Qdrant, PostgreSQL/pgvector, MariaDB and SQLite.
 4. Retrieval: keyword, vector and hybrid search.
 5. Metadata filters: field types, AND/OR rules, mandatory filters and tenant separation.
 6. Document extraction: text, Markdown, PDF and supported Office/web/image formats.

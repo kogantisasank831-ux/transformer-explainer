@@ -1,5 +1,5 @@
 # Databases on this computer, for the choices "Start one here with Docker" on the setup page.
-# The page writes COMPOSE_PROFILES and LOCAL_POSTGRES_PASSWORD into .env. Start them with: docker compose up -d --wait
+# The page writes COMPOSE_PROFILES and the passwords into .env. Start them with: docker compose up -d --wait
 # They accept connections from this computer only. Data stays in Docker volumes; `docker compose down -v` deletes it.
 name: configurable-rag  # the same in every version, so a new download finds the data of the old one
 
@@ -19,6 +19,25 @@ services:
     healthcheck:
       # Over TCP, because the first start also runs a temporary server that listens only on a socket.
       test: [CMD, pg_isready, -h, 127.0.0.1, -U, rag, -d, rag]
+      interval: 2s
+      retries: 60
+
+  mariadb:
+    profiles: [mariadb]
+    image: mariadb:11.8
+    # The first also finds words of one or two letters; change it only before the first document is added.
+    # The second is the most memory a vector index may use; with too little it misses results.
+    command: [--innodb-ft-min-token-size=1, --mhnsw-max-cache-size=1G]
+    restart: unless-stopped
+    environment:
+      MARIADB_USER: rag
+      MARIADB_DATABASE: rag
+      MARIADB_PASSWORD: ${LOCAL_MARIADB_PASSWORD:-}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    ports: ["127.0.0.1:3307:3306"]
+    volumes: [mariadb:/var/lib/mysql]
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
       interval: 2s
       retries: 60
 
@@ -50,5 +69,6 @@ services:
 
 volumes:
   postgresql:
+  mariadb:
   elasticsearch:
   qdrant:

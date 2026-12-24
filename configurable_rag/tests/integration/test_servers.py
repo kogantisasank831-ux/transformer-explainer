@@ -31,12 +31,13 @@ class DeterministicVectors:
         pass
 
 
-@pytest.mark.parametrize("backend", ["elasticsearch", "pgvector", "qdrant"])
+@pytest.mark.parametrize("backend", ["elasticsearch", "pgvector", "qdrant", "mariadb"])
 def test_search_backend(backend: str, tmp_path: Path) -> None:
     variable = {
         "elasticsearch": "RAG_TEST_ELASTICSEARCH_URL",
         "pgvector": "RAG_TEST_POSTGRES_URL",
         "qdrant": "RAG_TEST_QDRANT_URL",
+        "mariadb": "RAG_TEST_MARIADB_SEARCH_URL",
     }[backend]
     require_env(variable)
     data = {
@@ -244,21 +245,26 @@ def test_live_sql(dialect: str, tmp_path: Path) -> None:
         engine.dispose()
 
 
-def test_vector_index_never_hides_rows_of_a_small_tenant(tmp_path: Path, monkeypatch: Any) -> None:
+@pytest.mark.parametrize("backend", ["pgvector", "mariadb"])
+def test_vector_index_never_hides_rows_of_a_small_tenant(
+    backend: str, tmp_path: Path, monkeypatch: Any
+) -> None:
     """An index walk that stops early must not lose permitted rows."""
-    require_env("RAG_TEST_POSTGRES_URL")
+    variable = "RAG_TEST_POSTGRES_URL" if backend == "pgvector" else "RAG_TEST_MARIADB_SEARCH_URL"
+    require_env(variable)
     import random
 
     import sqlalchemy as sa
 
-    from configurable_rag.adapters import postgres
+    from configurable_rag.adapters import mariadb, postgres
     from configurable_rag.types import Chunk
 
-    monkeypatch.setattr(postgres, "EXACT_ROWS", 0)  # always try the index first
+    adapter = postgres if backend == "pgvector" else mariadb
+    monkeypatch.setattr(adapter, "EXACT_ROWS", 0)  # always try the index first
     config = Config.model_validate(
         {
             "models": {"embed": {"model": "openai/test-vector"}},
-            "storage": {"enabled": True, "backend": "pgvector", "connection_env": "RAG_TEST_POSTGRES_URL"},
+            "storage": {"enabled": True, "backend": backend, "connection_env": variable},
             "embeddings": {"enabled": True, "model": "embed", "dimensions": 8},
             "metadata": {
                 "fields": {"tenant": {"type": "string", "required": True}},
@@ -266,7 +272,8 @@ def test_vector_index_never_hides_rows_of_a_small_tenant(tmp_path: Path, monkeyp
             },
         }
     )
-    store = postgres.PostgresStore(config, "it_" + uuid.uuid4().hex[:12])
+    kind = postgres.PostgresStore if backend == "pgvector" else mariadb.MariaDBStore
+    store = kind(config, "it_" + uuid.uuid4().hex[:12])
     draw = random.Random(1)
     try:
         store.initialize()
@@ -284,13 +291,16 @@ def test_vector_index_never_hides_rows_of_a_small_tenant(tmp_path: Path, monkeyp
             ]
             store.replace(tenant, chunks, None)
         with store.engine.begin() as con:
-            con.execute(sa.text(f"ANALYZE {store.name}"))
-            names = set(
-                con.scalars(
-                    sa.text("SELECT indexname FROM pg_indexes WHERE tablename = :name"), {"name": store.name}
-                )
-            )
-        assert {f"{store.name}_hnsw", f"{store.name}_scope0"} <= names
+            con.execute(sa.text(f"ANALYZE {'TABLE ' if backend == 'mariadb' else ''}{store.name}"))
+        listing = (
+            f"SELECT indexname FROM pg_indexes WHERE tablename = '{store.name}'"
+            if backend == "pgvector"
+            else f"SELECT index_name FROM information_schema.statistics WHERE table_name = '{store.name}'"
+        )
+        with store.engine.connect() as con:
+            names = set(con.scalars(sa.text(listing)))
+        scope = f"{store.name}_{'scope0' if backend == 'pgvector' else 'f0'}"
+        assert {f"{store.name}_hnsw", scope} <= names
         # The question points at the big tenant, so the small tenant's rows are the farthest in the index.
         hits = store.search("", [1.0] * 8, Condition(field="tenant", value="small"), "vector", 20)
         assert {hit.chunk.id for hit in hits} == {f"small{i}" for i in range(5)}

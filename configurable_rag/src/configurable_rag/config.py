@@ -157,13 +157,13 @@ class Metadata(Strict):
 
 
 class Storage(Feature):
-    backend: Literal["sqlite", "qdrant", "pgvector", "elasticsearch"] = "sqlite"
+    backend: Literal["sqlite", "qdrant", "pgvector", "elasticsearch", "mariadb"] = "sqlite"
     connection_env: str | None = None
     api_key_env: str | None = None
     path: str = "data/rag.sqlite3"
     namespace: str = "rag_chunks"
     timeout_seconds: float = Field(10, gt=0, le=120)
-    # pgvector only. hnsw is approximate and fast on large collections; exact compares every vector.
+    # pgvector and MariaDB. hnsw is approximate and fast on large collections; exact compares every vector.
     vector_index: Literal["hnsw", "exact"] = "hnsw"
 
     @model_validator(mode="after")

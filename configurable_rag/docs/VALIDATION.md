@@ -159,9 +159,15 @@ not executed.
 
 ## Release 0.5.0, 24 December 2026
 
-310 local tests pass; they use SQLite in place of PostgreSQL. 18 integration tests pass on real servers: 11 for tracking
-and resuming and 3 for search and live SQL on PostgreSQL 17 with pgvector, and one each on Qdrant 1.19.0,
-Elasticsearch 8.19.3, MySQL 8.4 and MariaDB 11.4. The 10 cases that need a real model were skipped.
+314 local tests pass; they use SQLite in place of PostgreSQL. 28 integration tests pass on real servers: 11 for tracking
+and resuming and 3 for search and live SQL on PostgreSQL 17 with pgvector, 10 for document search on MariaDB 11.8.10
+(two of them check that MariaDB 11.4 and MySQL 8.4 are refused), and one each on Qdrant 1.19.0, Elasticsearch 8.19.3,
+MySQL 8.4 and MariaDB 11.4. The 10 cases that need a real model were skipped.
+
+MariaDB with 30,000 made-up passages of 384 dimensions found on average 98% of the 20 nearest passages through its
+index, and all of them under a filter. With the default 16 MB of index memory the index alone found about 75% on a
+similar set of 20,000, without an error; the package then compares every passage, which found all of them in about
+0.4 seconds.
 
 Resuming was tested by stopping a question at each of its 8 model calls. Every time the resumed question repeated only
 the interrupted call. With real API processes, the first was killed while the model was writing; the second refused the
@@ -171,7 +177,7 @@ answered, and no saved steps were left behind. Saving the steps added about 22 m
 The setup page and the package were compared on 400 random combinations: every file the page called complete loaded, and
 every other one was refused. In Chromium every switch was clicked, and a file was downloaded and loaded again unchanged.
 Starting from the ZIP, with a file made on the page, `start.py` took 25 seconds to a working setup with PostgreSQL in
-Docker, and the example question was answered with a stand-in model. The same was done with Qdrant. With Elasticsearch,
+Docker, and the example question was answered with a stand-in model. The same was done with Qdrant and with MariaDB. With Elasticsearch,
 MariaDB, chat and the API, every connection check and an API search passed. This ran on Linux only.
 
 With only a `.env` file, a query file and a stand-in model server, `rag check`, `init`, `ingest` and `ask` worked with

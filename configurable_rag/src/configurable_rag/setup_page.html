@@ -89,12 +89,14 @@ const ALL = DATA.settings, BY = Object.fromEntries(ALL.map(s => [s.name, s]));
 const DATABASES = {
   RAG_POSTGRES_URL: {scheme: "postgresql", port: "5432"},
   RAG_BUSINESS_POSTGRES_URL: {scheme: "postgresql", port: "5432"},
+  RAG_SEARCH_MARIADB_URL: {scheme: "mysql", port: "3306"},
   RAG_MARIADB_URL: {scheme: "mysql", port: "3306"},
   RAG_MYSQL_URL: {scheme: "mysql", port: "3306"},
 };
-// Servers that compose.yaml in the download can start. Port 5433 avoids a PostgreSQL that is already there.
+// Servers that compose.yaml in the download can start. Ports 5433 and 3307 avoid servers that are already there.
 const DOCKER = {
   RAG_POSTGRES_URL: {profile: "postgresql", url: p => `postgresql://rag:${p}@localhost:5433/rag`},
+  RAG_SEARCH_MARIADB_URL: {profile: "mariadb", url: p => `mysql://rag:${p}@localhost:3307/rag`},
   RAG_ELASTICSEARCH_URL: {profile: "elasticsearch", url: () => "http://localhost:9200"},
   RAG_QDRANT_URL: {profile: "qdrant", url: () => "http://localhost:6333"},
 };
@@ -104,7 +106,7 @@ const list = text => String(text ?? "").split(",").map(x => x.trim()).filter(Boo
 const shown = s => s.default === undefined ? "" : String(s.default);
 
 function start() {
-  const v = {docker: {RAG_POSTGRES_URL: true, RAG_ELASTICSEARCH_URL: true, RAG_QDRANT_URL: true}, password: "", other: []};
+  const v = {docker: Object.fromEntries(Object.keys(DOCKER).map(n => [n, true])), password: "", other: []};
   for (const s of ALL) v[s.name] = s.start ?? s.default ?? "";
   return v;
 }
@@ -181,6 +183,7 @@ function lines(v) {
     out.push({text: ""}, {text: "# Databases on this computer, started with Docker by compose.yaml"});
     out.push({text: "COMPOSE_PROFILES=" + local.map(n => DOCKER[n].profile).join(","), name: "COMPOSE_PROFILES"});
     if (local.includes("RAG_POSTGRES_URL")) out.push({text: "LOCAL_POSTGRES_PASSWORD=" + v.password, name: "LOCAL_POSTGRES_PASSWORD"});
+    if (local.includes("RAG_SEARCH_MARIADB_URL")) out.push({text: "LOCAL_MARIADB_PASSWORD=" + v.password, name: "LOCAL_MARIADB_PASSWORD"});
   }
   if (v.other.length) out.push({text: ""}, {text: "# Kept from your earlier file"}, ...v.other.map(text => ({text, name: text.split("=")[0]})));
   out.push({text: ""}, {text: "# Every other setting keeps its default. To see them all: rag env"});
@@ -199,9 +202,9 @@ function read(text, password) {
     else if (/^".*"/.test(t)) t = t.match(/^"((?:\\.|[^"\\])*)"/)?.[1].replace(/\\(["\\])/g, "$1") ?? t;
     else t = t.replace(/\s+#.*$/, "");
     found[m[1]] = t;
-    if (!BY[m[1]] && !["COMPOSE_PROFILES", "LOCAL_POSTGRES_PASSWORD"].includes(m[1])) v.other.push(line.trim());
+    if (!BY[m[1]] && !["COMPOSE_PROFILES", "LOCAL_POSTGRES_PASSWORD", "LOCAL_MARIADB_PASSWORD"].includes(m[1])) v.other.push(line.trim());
   }
-  v.password = found.LOCAL_POSTGRES_PASSWORD || password;
+  v.password = found.LOCAL_POSTGRES_PASSWORD || found.LOCAL_MARIADB_PASSWORD || password;
   const profiles = list(found.COMPOSE_PROFILES);
   for (const n in DOCKER) v.docker[n] = profiles.includes(DOCKER[n].profile) || !found[n] && n !== "RAG_POSTGRES_URL";
   if (!Object.keys(found).some(n => BY[n])) return null;
@@ -247,12 +250,12 @@ const NOTES = {
   RAG_ROUTING_ENABLED: "Needs a rag.yaml file with the deployments.",
 };
 const WORDS = {
-  postgresql: "PostgreSQL", elasticsearch: "Elasticsearch", qdrant: "Qdrant", sqlite: "SQLite file, for trying out",
+  postgresql: "PostgreSQL", mariadb: "MariaDB", elasticsearch: "Elasticsearch", qdrant: "Qdrant", sqlite: "SQLite file, for trying out",
   api: "At a provider", local: "On this computer", keyword: "Words", vector: "Meaning", hybrid: "Both",
   hnsw: "Fast", exact: "Exact, never misses", native: "Text in the file", ocr: "OCR for scans",
   vlm: "Local vision model", remote: "Vision model at a provider",
 };
-const SERVERS = {RAG_POSTGRES_URL: "PostgreSQL", RAG_ELASTICSEARCH_URL: "Elasticsearch", RAG_QDRANT_URL: "Qdrant"};
+const SERVERS = {RAG_POSTGRES_URL: "PostgreSQL", RAG_SEARCH_MARIADB_URL: "MariaDB", RAG_ELASTICSEARCH_URL: "Elasticsearch", RAG_QDRANT_URL: "Qdrant"};
 const BASES = {RAG_MARIADB_URL: "MariaDB", RAG_MYSQL_URL: "MySQL", RAG_BUSINESS_POSTGRES_URL: "PostgreSQL"};
 const FILES = ["txt", "md", "pdf", "docx", "pptx", "html", "csv", "xlsx", "png", "jpg"];
 let v = start(), sync = [], saved = false;
@@ -313,7 +316,8 @@ function server(s) {
       for (const k in inputs) inputs[k].value = parts[k];
     });
     own.append(grid);
-    if (s.name !== "RAG_POSTGRES_URL") own.append(make("p", {className: "note", textContent: "Use a database user that may only read. On this computer, the server is localhost."}));
+    if (s.name === "RAG_SEARCH_MARIADB_URL") own.append(make("p", {className: "note", textContent: "Needs MariaDB 11.8 or later and a user that may create tables. MySQL does not work here."}));
+    if (BASES[s.name]) own.append(make("p", {className: "note", textContent: "Use a database user that may only read. On this computer, the server is localhost."}));
   }
   box.append(own);
   return box;

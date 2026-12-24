@@ -33,7 +33,7 @@ def run(*command: object) -> None:
 
 
 def local_password(text: str) -> str:
-    found = re.search(r"^LOCAL_POSTGRES_PASSWORD=(.+)$", text, re.MULTILINE)
+    found = re.search(r"^LOCAL_(?:POSTGRES|MARIADB)_PASSWORD=(.+)$", text, re.MULTILINE)
     return found[1].strip() if found else ""
 
 

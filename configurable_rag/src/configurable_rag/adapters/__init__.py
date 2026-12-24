@@ -41,6 +41,10 @@ def create_store(config: Config, base: Path) -> Store:
         from .elasticsearch import ElasticsearchStore
 
         return ElasticsearchStore(config, name)
+    if config.storage.backend == "mariadb":
+        from .mariadb import MariaDBStore
+
+        return MariaDBStore(config, name)
     from .postgres import PostgresStore
 
     return PostgresStore(config, name)

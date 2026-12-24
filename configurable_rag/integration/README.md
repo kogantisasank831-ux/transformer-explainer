@@ -36,10 +36,11 @@ Database vector mechanics use deterministic test embeddings; real embedding mode
 Optional MySQL/MariaDB:
 
 ```bash
-podman compose -f integration/compose.yaml up -d mysql mariadb
+podman compose -f integration/compose.yaml up -d mysql mariadb mariadb-search
 export RAG_TEST_MYSQL_URL='mysql://ragtest:ragtest@127.0.0.1:13306/ragtest'
 export RAG_TEST_MARIADB_URL='mysql://ragtest:ragtest@127.0.0.1:13307/ragtest'
-python scripts/run_integration.py mysql mariadb
+export RAG_TEST_MARIADB_SEARCH_URL='mysql://ragtest:ragtest@127.0.0.1:13308/ragtest'
+python scripts/run_integration.py mysql mariadb mariadb-search
 ```
 
 These tests exercise scope binding, row limits, read-only session settings, query timeout and snapshot sync.

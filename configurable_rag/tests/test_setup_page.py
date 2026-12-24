@@ -78,9 +78,11 @@ def random_choices(seed: int) -> dict[str, Any]:
             values[setting.name] = FILLED.get(setting.name, "openai/m") if pick.random() < 0.95 else ""
     kinds = ["txt", "md", "pdf", "docx", "html", *(["png"] if pick.random() < 0.3 else [])]
     values["RAG_FILE_TYPES"] = ",".join(["md", *pick.sample(kinds, pick.randint(0, 3))])
+    values["RAG_SEARCH_MARIADB_URL"] = "mysql://u:p@localhost/x"
     values["RAG_ELASTICSEARCH_URL"] = values["RAG_QDRANT_URL"] = "http://localhost:1"
     local = {
-        name: pick.random() < 0.5 for name in ("RAG_POSTGRES_URL", "RAG_ELASTICSEARCH_URL", "RAG_QDRANT_URL")
+        name: pick.random() < 0.5
+        for name in ("RAG_POSTGRES_URL", "RAG_SEARCH_MARIADB_URL", "RAG_ELASTICSEARCH_URL", "RAG_QDRANT_URL")
     }
     return {**values, "docker": local, "password": "p4ss"}
 

@@ -26,6 +26,15 @@ services:
       MYSQL_USER: ragtest
       MYSQL_PASSWORD: ragtest
     ports: ["127.0.0.1:13306:3306"]
+  mariadb-search:
+    image: mariadb:11.8
+    command: [--mhnsw-max-cache-size=1G]
+    environment:
+      MARIADB_ROOT_PASSWORD: ragtestroot
+      MARIADB_DATABASE: ragtest
+      MARIADB_USER: ragtest
+      MARIADB_PASSWORD: ragtest
+    ports: ["127.0.0.1:13308:3306"]
   mariadb:
     image: mariadb:11.4
     environment:

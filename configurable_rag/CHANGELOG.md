@@ -19,6 +19,8 @@ database import starts from the beginning, and cannot know which rows were delet
 
 ### Added
 
+- MariaDB 11.8 or later as a document database, for keyword, vector and hybrid search; see
+  [docs/ENV.md](docs/ENV.md#documents-in-mariadb).
 - Setup page `setup.html`: choose the parts in a browser and download the `.env` file. It works offline and has no
   network access. `rag setup` creates it from the package's own list of settings.
 - `start.py` installs what `.env` needs, starts the chosen databases with Docker, tests every connection and creates the

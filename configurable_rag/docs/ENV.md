@@ -24,6 +24,7 @@ in [examples/starter/.env.example](../examples/starter/.env.example), next to ex
 
 | To use | Set |
 |---|---|
+| MariaDB for documents | `RAG_SEARCH_DATABASE=mariadb` and `RAG_SEARCH_MARIADB_URL`; see [below](#documents-in-mariadb) |
 | Elasticsearch or Qdrant for documents | `RAG_SEARCH_DATABASE=elasticsearch` and `RAG_ELASTICSEARCH_URL`, or the same for `qdrant` |
 | Live data from MariaDB | `RAG_MARIADB_ENABLED=true`, `RAG_MARIADB_URL` and a query in `queries.yaml` |
 | Search by meaning | `RAG_EMBEDDING_ENABLED=true`, the model and its dimensions; PostgreSQL also needs `CREATE EXTENSION vector` |
@@ -37,7 +38,7 @@ run `rag init` and ingest them again.
 ## Databases on your own computer
 
 With "Start one here with Docker", the page adds `COMPOSE_PROFILES` and `LOCAL_POSTGRES_PASSWORD` to the file, and
-`docker compose up -d --wait` starts PostgreSQL, Elasticsearch or Qdrant from `compose.yaml`. They accept connections
+`docker compose up -d --wait` starts PostgreSQL, MariaDB, Elasticsearch or Qdrant from `compose.yaml`. They accept connections
 from that computer only. For production, use your own servers.
 
 ## Rules
@@ -53,3 +54,17 @@ from that computer only. For production, use your own servers.
 - Keep `.env` out of git: it contains passwords. One Python process should use one folder.
 
 `rag check` calls each AI model once, which can cost a fraction of a cent. `rag check --skip-models` does not.
+
+## Documents in MariaDB
+
+Needs MariaDB 11.8 or later, and a user that may create tables. MySQL has no vector index and is refused.
+`RAG_SEARCH_MARIADB_URL` is separate from `RAG_MARIADB_URL`, the business database, because that one is usually
+read-only. Both may point to the same server. PostgreSQL still keeps the chats and the audit trail.
+
+The databases that `compose.yaml` starts have the right server settings. On your own server, set these two;
+`rag check` says when one is missing:
+
+| Server setting | Default | Why |
+|---|---|---|
+| `mhnsw_max_cache_size=1G` | 16 MB | Memory for the fast vector index. With too little, MariaDB misses close matches without an error. The package then compares every passage instead: the results are right, but slower |
+| `innodb_ft_min_token_size=1` | 3 | Lets keyword search find short words such as HR. Set it before the first document is added |

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Any
+from typing import Any, Callable
 
 from .config import Condition, Filter, Group, Metadata
 from .errors import AccessDenied, ConfigurationError
@@ -166,15 +166,19 @@ def sql_field(name: str, metadata_column: Any, schema: Metadata) -> Any:
 
 
 def sql_filter(filters: Filter | None, metadata_column: Any, schema: Metadata) -> Any:
+    return sql_where(filters, lambda name: sql_field(name, metadata_column, schema))
+
+
+def sql_where(filters: Filter | None, field: Callable[[str], Any]) -> Any:
+    """The filter as SQL. `field` gives the typed expression that holds one metadata value."""
     from sqlalchemy import and_, or_, true
 
     if filters is None:
         return true()
     if isinstance(filters, Group):
-        clauses = [sql_filter(x, metadata_column, schema) for x in filters.conditions]
+        clauses = [sql_where(x, field) for x in filters.conditions]
         return and_(*clauses) if filters.op == "and" else or_(*clauses)
-    expr = sql_field(filters.field, metadata_column, schema)
-    value = filters.value
+    expr, value = field(filters.field), filters.value
     return {
         "eq": lambda: expr == value,
         "in": lambda: expr.in_(value),

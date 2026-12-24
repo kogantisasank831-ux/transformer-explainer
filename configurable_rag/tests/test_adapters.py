@@ -11,7 +11,7 @@ import pytest
 from configurable_rag import Condition, Config, Group, Rag
 from configurable_rag.adapters.common import rrf
 from configurable_rag.adapters.qdrant import QdrantStore
-from configurable_rag.errors import BudgetExceeded, IntegrationError
+from configurable_rag.errors import BudgetExceeded, ConfigurationError, IntegrationError
 from configurable_rag.filters import elastic_filter, sql_filter
 from configurable_rag.models import Budget, LiteLLMGateway
 from configurable_rag.types import Chunk, Hit
@@ -316,3 +316,21 @@ def test_qdrant_parent_expansion_real_client(tmp_path: Path, base_config: dict, 
         hits = rag.retrieve("needle", scope={"tenant": "A"})
         assert len(hits) == 1 and len(hits[0].expanded_chunk_ids) > 1
         assert hits[0].chunk.text.endswith("End section.") and "private" not in hits[0].chunk.text
+
+
+@pytest.mark.parametrize(
+    "address, message",
+    [
+        ("", "Set RAG_SEARCH_MARIADB_URL to a mysql:// address"),
+        ("postgresql://u:hunter22@h/x", "must look like mysql://"),
+        ("mysql://u:hunter22@h", "must look like mysql://"),
+        ("hunter22", "not a valid mysql:// address"),
+    ],
+)
+def test_mariadb_address_is_checked_without_showing_it(address: str, message: str, monkeypatch) -> None:
+    from configurable_rag.adapters.mariadb import mariadb_url
+
+    monkeypatch.setenv("RAG_SEARCH_MARIADB_URL", address)
+    with pytest.raises(ConfigurationError, match=message) as caught:
+        mariadb_url("RAG_SEARCH_MARIADB_URL")
+    assert "hunter22" not in str(caught.value)

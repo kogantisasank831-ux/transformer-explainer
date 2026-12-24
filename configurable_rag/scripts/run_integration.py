@@ -15,7 +15,12 @@ TARGETS = {
     "pgvector": [
         "test_servers.py::test_search_backend[pgvector]",
         "test_servers.py::test_live_sql[postgresql]",
-        "test_servers.py::test_vector_index_never_hides_rows_of_a_small_tenant",
+        "test_servers.py::test_vector_index_never_hides_rows_of_a_small_tenant[pgvector]",
+    ],
+    "mariadb-search": [
+        "test_servers.py::test_search_backend[mariadb]",
+        "test_servers.py::test_vector_index_never_hides_rows_of_a_small_tenant[mariadb]",
+        "test_mariadb_search.py",
     ],
     "mysql": ["test_servers.py::test_live_sql[mysql]"],
     "mariadb": ["test_servers.py::test_live_sql[mariadb]"],

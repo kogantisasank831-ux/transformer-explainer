@@ -44,7 +44,7 @@ def extras(config: Config) -> list[str]:
         "local-models": local
         or c.reranking.enabled
         or any(guard.enabled and guard.provider == "transformers" for guard in semantic),
-        "mysql": "mysql" in reads,
+        "mysql": "mysql" in reads or (c.storage.enabled and c.storage.backend == "mariadb"),
         "api": c.api.enabled,
         "structured": c.structured_output.enabled,
         "evaluation": c.evaluation.enabled and c.evaluation.engine == "ragas",
@@ -127,10 +127,10 @@ def check(config: Config, base: Path, *, models: bool = True) -> list[dict[str, 
     attempt("PostgreSQL for chat history and audit trail", tracking)
     if config.storage.enabled:
 
-        def search() -> None:
+        def search() -> str | None:
             store = create_store(config, base)
             try:
-                store.ping()  # type: ignore[attr-defined]
+                return store.ping()  # type: ignore[attr-defined]
             finally:
                 store.close()
 

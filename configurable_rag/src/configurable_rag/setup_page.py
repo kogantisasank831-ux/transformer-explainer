@@ -23,6 +23,7 @@ MAIN = {
     "RAG_POSTGRES_URL",
     "RAG_SEARCH_ENABLED",
     "RAG_SEARCH_DATABASE",
+    "RAG_SEARCH_MARIADB_URL",
     "RAG_ELASTICSEARCH_URL",
     "RAG_ELASTICSEARCH_KEY",
     "RAG_QDRANT_URL",
@@ -71,13 +72,17 @@ CHECKS = (
 # When a setting has a meaning, besides its `needs`. "A & B" is both, "A | B" is either, "A=x" compares a
 # choice, and "A~x" looks in a list.
 WHEN = {
+    "RAG_SEARCH_MARIADB_URL": "RAG_SEARCH_DATABASE=mariadb",
     "RAG_ELASTICSEARCH_URL": "RAG_SEARCH_DATABASE=elasticsearch",
     "RAG_ELASTICSEARCH_KEY": "RAG_SEARCH_DATABASE=elasticsearch",
     "RAG_QDRANT_URL": "RAG_SEARCH_DATABASE=qdrant",
     "RAG_QDRANT_KEY": "RAG_SEARCH_DATABASE=qdrant",
     "RAG_SEARCH_METHOD": "RAG_SEARCH_ENABLED",
     "RAG_SEARCH_RESULTS": "RAG_SEARCH_ENABLED",
-    "RAG_VECTOR_INDEX": "RAG_SEARCH_DATABASE=postgresql & RAG_EMBEDDING_ENABLED",
+    "RAG_VECTOR_INDEX": (
+        "RAG_SEARCH_DATABASE=postgresql & RAG_EMBEDDING_ENABLED"
+        " | RAG_SEARCH_DATABASE=mariadb & RAG_EMBEDDING_ENABLED"
+    ),
     "RAG_EMBEDDING_PROVIDER": "RAG_EMBEDDING_ENABLED",
     "RAG_EMBEDDING_MODEL": "RAG_EMBEDDING_ENABLED",
     "RAG_EMBEDDING_URL": "RAG_EMBEDDING_PROVIDER=api",
@@ -114,7 +119,13 @@ WHEN = {
     **dict.fromkeys(("RAG_API_KEY", "RAG_API_HOST", "RAG_API_PORT", "RAG_API_SCOPE"), "RAG_API_ENABLED"),
 }
 # Must be filled in when they are shown, besides the `requires` of a switch.
-REQUIRED = ("RAG_POSTGRES_URL", "RAG_ELASTICSEARCH_URL", "RAG_QDRANT_URL", "RAG_VISION_MODEL")
+REQUIRED = (
+    "RAG_POSTGRES_URL",
+    "RAG_SEARCH_MARIADB_URL",
+    "RAG_ELASTICSEARCH_URL",
+    "RAG_QDRANT_URL",
+    "RAG_VISION_MODEL",
+)
 # Filled in when a switch that requires them is turned on. The download contains these files.
 SUGGESTED = {
     "RAG_FIELDS_FILE": "fields.yaml",
@@ -127,7 +138,7 @@ EXTRAS = (
     ("qdrant", "RAG_SEARCH_DATABASE=qdrant"),
     ("postgres", "RAG_SEARCH_DATABASE=postgresql & RAG_EMBEDDING_ENABLED"),
     ("local-models", "RAG_EMBEDDING_PROVIDER=local | RAG_RERANKING_ENABLED"),
-    ("mysql", "RAG_MARIADB_ENABLED | RAG_MYSQL_ENABLED"),
+    ("mysql", "RAG_SEARCH_DATABASE=mariadb | RAG_MARIADB_ENABLED | RAG_MYSQL_ENABLED"),
     ("api", "RAG_API_ENABLED"),
     ("structured", "RAG_JSON_ANSWER_ENABLED"),
     (
