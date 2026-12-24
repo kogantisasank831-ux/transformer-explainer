@@ -6,10 +6,27 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import sqlalchemy as sa
 
 from configurable_rag import Config, Rag
 from configurable_rag.models import Budget
+from configurable_rag.tracking import TrackingStore
 from configurable_rag.types import CallResult
+
+
+@pytest.fixture(autouse=True)
+def tracking_database(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: Any) -> Path | None:
+    """Stand in for the required PostgreSQL. tests/integration/test_tracking.py covers the real one."""
+    if request.module.__name__.endswith("test_tracking"):
+        return None
+    path = tmp_path / "tracking.db"
+
+    def create(config: Config) -> TrackingStore:
+        return TrackingStore(sa.create_engine(f"sqlite:///{path}"), config.tracking)
+
+    monkeypatch.setattr("configurable_rag.pipeline.create_tracking", create)
+    monkeypatch.setattr("configurable_rag.api.create_tracking", create)
+    return path
 
 
 @pytest.fixture

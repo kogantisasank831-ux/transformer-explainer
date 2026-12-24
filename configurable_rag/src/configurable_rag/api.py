@@ -12,7 +12,7 @@ from .adapters.common import env, optional
 from .config import Condition, Group, Strict, load_config
 from .errors import AccessDenied, Busy, ConfigurationError, FeatureDisabled, GuardrailBlocked, RagError
 from .pipeline import Rag, ToolCall
-from .state import FeedbackInput
+from .tracking import FeedbackInput, create_tracking
 
 
 class QueryRequest(Strict):
@@ -48,21 +48,25 @@ def create_app(config_path: str | Path) -> Any:
         if not hmac.compare_digest(credentials.credentials.encode(), expected_key.encode()):
             raise HTTPException(401, "Invalid API credentials")
 
+    # One connection pool for every request. Creating it checks the address without connecting.
+    tracking = create_tracking(cfg)
     runtime = None
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> Any:
         nonlocal runtime
+        await run_in_threadpool(tracking.prepare)  # do not accept requests that cannot be recorded
         if cfg.api.concurrency.enabled:
             from .runtime import Runtime
 
-            runtime = Runtime(cfg, Path(config_path).resolve().parent)
+            runtime = Runtime(cfg, Path(config_path).resolve().parent, tracking)
         try:
             yield
         finally:
             if runtime is not None:
                 await run_in_threadpool(runtime.close)
                 runtime = None
+            await run_in_threadpool(tracking.close)
 
     async def execute(operation: Any) -> Any:
         if cfg.api.concurrency.enabled:
@@ -71,14 +75,14 @@ def create_app(config_path: str | Path) -> Any:
             return await runtime.run(operation)
 
         def once() -> Any:
-            with Rag(cfg, Path(config_path).resolve().parent) as rag:
+            with Rag(cfg, Path(config_path).resolve().parent, tracking=tracking) as rag:
                 return operation(rag)
 
         return await run_in_threadpool(once)
 
     app = FastAPI(
         title="Configurable RAG",
-        version="0.4.1",
+        version="0.5.0",
         lifespan=lifespan,
         dependencies=[Depends(authenticate)],
         docs_url=None,
@@ -152,6 +156,10 @@ def create_app(config_path: str | Path) -> Any:
             return {"feedback_id": await execute(lambda rag: rag.submit_feedback(request, scope=scope))}
 
     if cfg.sessions.enabled:
+
+        @app.get("/sessions/{session_id}")
+        async def history(session_id: str) -> Any:
+            return {"turns": await execute(lambda rag: rag.history(session_id, scope=scope))}
 
         @app.delete("/sessions/{session_id}")
         async def delete_session(session_id: str) -> Any:

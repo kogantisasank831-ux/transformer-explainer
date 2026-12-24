@@ -315,8 +315,8 @@ def test_incremental_checkpoint_retry_ties_and_tombstones(sync_rag, monkeypatch)
     )
     with pytest.raises(IntegrationError):
         rag.sync_database("incremental", scope={"tenant": "A"})
-    with sqlite3.connect(rag.base / "data/sync_state.sqlite3") as state:
-        assert state.execute("SELECT cursor FROM checkpoints").fetchone()[0] == "2"
+    with sqlite3.connect(rag.base / "tracking.db") as state:
+        assert json.loads(state.execute("SELECT state FROM rag_checkpoints").fetchone()[0])["cursor"] == 2
     monkeypatch.setattr(rag, "ingest_text", original)
     result = rag.sync_database("incremental", scope={"tenant": "A"})
     assert result["watermark"] == 3 and result["deleted"] == 1
@@ -332,8 +332,8 @@ def test_truncated_sync_never_advances_or_writes(sync_rag, monkeypatch) -> None:
     with pytest.raises(IntegrationError):
         rag.sync_database("snapshot", scope={"tenant": "A"})
     assert not rag.retrieve("needle", scope={"tenant": "A"})
-    with sqlite3.connect(rag.base / "data/sync_state.sqlite3") as state:
-        assert state.execute("SELECT count(*) FROM checkpoints").fetchone()[0] == 0
+    with sqlite3.connect(rag.base / "tracking.db") as state:
+        assert state.execute("SELECT count(*) FROM rag_checkpoints").fetchone()[0] == 0
 
 
 def test_builtin_evaluation(corpus: Rag) -> None:

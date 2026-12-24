@@ -8,9 +8,10 @@ import logging
 import re
 import time
 import uuid
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from pydantic import Field
 
@@ -30,9 +31,13 @@ from .guardrails import Rules
 from .ingestion import TextPart, chunk_parts, extract
 from .models import Budget, Embedder, LiteLLMGateway, evidence_view, parse_json, prompt_json
 from .output import cited_ids
+from .tracking import FeedbackInput, TrackingStore, create_tracking, scope_key
 from .types import Answer, Assessment, Chunk, Gateway, Hit, Store
 
 logger = logging.getLogger(__name__)
+
+# What the audit trail keeps about a source: enough to find it again, without copying its text.
+SOURCE_FIELDS = ("id", "kind", "source", "chunk_id", "page", "section", "version", "score", "fetched_at")
 
 
 class Claim(Strict):
@@ -73,6 +78,7 @@ class Rag:
         gateway: Gateway | None = None,
         confidence_scorers: dict[str, Any] | None = None,
         retrieval_scorers: dict[str, Any] | None = None,
+        tracking: TrackingStore | None = None,
     ) -> None:
         self.config, self.base = config, Path(base).resolve()
         self._store, self._gateway = store, gateway
@@ -83,7 +89,7 @@ class Rag:
         self.confidence_scorers = confidence_scorers or {}
         self.retrieval_scorers = retrieval_scorers or {}
         self._semantic_rules: Any = None
-        self._states: dict[str, Any] = {}
+        self._tracking, self._owns_tracking = tracking, tracking is None
         self._output_schema: dict[str, Any] | None = None
         if (
             config.confidence.enabled
@@ -119,6 +125,12 @@ class Rag:
         if self._store is None:
             self._store = create_store(self.config, self.base)
         return self._store
+
+    @property
+    def tracking(self) -> TrackingStore:
+        if self._tracking is None:
+            self._tracking = create_tracking(self.config)
+        return self._tracking
 
     @property
     def gateway(self) -> Gateway:
@@ -167,6 +179,27 @@ class Rag:
             logger.warning("storage_failed", extra={"operation": operation, "error_type": name})
             raise IntegrationError(f"Search storage {operation} failed ({name})") from exc
 
+    @contextmanager
+    def _recorded(
+        self, operation: str, scope: dict[str, Any], budget: Budget, **known: Any
+    ) -> Iterator[tuple[str, dict[str, Any]]]:
+        """Record one public request. Without the first write the work does not start."""
+        request_id, started = uuid.uuid4().hex, time.monotonic()
+        result: dict[str, Any] = {"status": "ok"}
+        self.tracking.start(request_id, operation, scope, **known)
+        try:
+            yield request_id, result
+        except BaseException as exc:
+            result["status"] = type(exc).__name__
+            raise
+        finally:
+            result.update(latency_seconds=time.monotonic() - started, model_calls=budget.calls)
+            try:
+                self.tracking.finish(request_id, budget.trace, result)
+            except Exception:
+                # The row stays "started". The work is done, so its result is still returned.
+                logger.exception("request_record_failed", extra={"operation": operation})
+
     def ingest_manifest(self, path: str | Path, *, scope: dict[str, Any] | None = None) -> dict[str, Any]:
         from .batch import ingest_manifest
 
@@ -177,7 +210,13 @@ class Rag:
     ) -> dict[str, Any]:
         from .batch import sync_database
 
-        return sync_database(self, job, parameters or {}, scope or {})
+        if not self.config.db_ingestion.enabled:
+            raise FeatureDisabled("Database ingestion is disabled")
+        with self._recorded("sync", scope or {}, Budget.from_config(self.config)) as (_, record):
+            record["detail"] = {"job": job, "parameters": parameters or {}}
+            result = sync_database(self, job, parameters or {}, scope or {})
+            record["detail"].update(upserted=result["upserted"], deleted=result["deleted"])
+            return result
 
     def evaluate(self, dataset: str | Path, *, scope: dict[str, Any] | None = None) -> dict[str, Any]:
         from .evaluation import evaluate_dataset
@@ -185,9 +224,9 @@ class Rag:
         return evaluate_dataset(self, Path(dataset), scope or {})
 
     def initialize(self) -> None:
-        if not self.config.storage.enabled:
-            raise FeatureDisabled("Storage is disabled")
-        self._storage("initialize")
+        self.tracking.prepare()
+        if self.config.storage.enabled:
+            self._storage("initialize")
 
     def _document_id(self, document_id: str, scope: dict[str, Any]) -> str:
         trusted = {field: scope[field] for field in self.config.metadata.scope_fields}
@@ -218,11 +257,15 @@ class Rag:
         if not self.config.ingestion.enabled:
             raise FeatureDisabled("Ingestion is disabled")
         scope = scope or {}
-        self._metadata_policy(metadata, scope)  # authorize before remote PDF extraction
         path = Path(path).resolve()
         budget = Budget.for_ingestion(self.config)
-        parts = extract(path, self.config.ingestion, gateway=self.gateway, budget=budget, base=self.base)
-        return self._store_parts(parts, document_id or path.name, path.name, metadata, scope, budget)
+        with self._recorded("ingest", scope, budget) as (_, record):
+            record["detail"] = {"document_id": document_id or path.name, "source": path.name}
+            self._metadata_policy(metadata, scope)  # authorize before remote PDF extraction
+            parts = extract(path, self.config.ingestion, gateway=self.gateway, budget=budget, base=self.base)
+            result = self._store_parts(parts, document_id or path.name, path.name, metadata, scope, budget)
+            record["detail"].update(chunks=result["chunks"], version=result["version"])
+            return result
 
     def ingest_text(
         self,
@@ -239,14 +282,14 @@ class Rag:
             from .errors import ConfigurationError
 
             raise ConfigurationError("Text is empty or exceeds ingestion size limit")
-        return self._store_parts(
-            [TextPart(text, method="record")],
-            document_id,
-            source,
-            metadata,
-            scope or {},
-            Budget.for_ingestion(self.config),
-        )
+        budget = Budget.for_ingestion(self.config)
+        with self._recorded("ingest", scope or {}, budget) as (_, record):
+            record["detail"] = {"document_id": document_id, "source": source}
+            result = self._store_parts(
+                [TextPart(text, method="record")], document_id, source, metadata, scope or {}, budget
+            )
+            record["detail"].update(chunks=result["chunks"], version=result["version"])
+            return result
 
     def _store_parts(
         self,
@@ -318,8 +361,10 @@ class Rag:
         if not self.config.ingestion.enabled:
             raise FeatureDisabled("Document modification requires ingestion")
         scope = scope or {}
-        policy = combine(self.config.metadata, scope)
-        self._storage("delete", self._document_id(document_id, scope), policy)
+        with self._recorded("delete", scope, Budget.from_config(self.config)) as (_, record):
+            record["detail"] = {"document_id": document_id}
+            policy = combine(self.config.metadata, scope)
+            self._storage("delete", self._document_id(document_id, scope), policy)
 
     def _question(self, question: str) -> str:
         if not question.strip() or len(question) > self.config.limits.max_question_chars:
@@ -327,6 +372,13 @@ class Rag:
 
             raise ConfigurationError("Question is empty or exceeds configured size")
         return self.rules.apply(question)
+
+    def _recordable(self, question: str) -> str | None:
+        """The question after redaction, or nothing when it is refused."""
+        try:
+            return self._question(question)
+        except RagError:
+            return None
 
     def retrieve(
         self,
@@ -339,8 +391,22 @@ class Rag:
     ) -> list[Hit]:
         if not self.config.retrieval.enabled:
             raise FeatureDisabled("Retrieval is disabled")
+        if budget is None:  # a request of its own, not one step of ask()
+            budget = Budget.from_config(self.config)
+            asked = self._recordable(question)
+            with self._recorded("retrieve", scope or {}, budget, question=asked) as (_, record):
+                hits = self.retrieve(question, filters=filters, scope=scope, budget=budget)
+                record["sources"] = [
+                    {
+                        "kind": "document",
+                        "chunk_id": hit.chunk.id,
+                        "score": hit.score,
+                        **{key: getattr(hit.chunk, key) for key in ("source", "page", "section", "version")},
+                    }
+                    for hit in hits
+                ]
+                return hits
         question = self._question(question)
-        budget = budget or Budget.from_config(self.config)
         policy = combine(self.config.metadata, scope or {}, filters)
         if not _input_checked:
             self._semantic_check(question, "input", budget)
@@ -469,7 +535,10 @@ class Rag:
     def query_tool(
         self, name: str, parameters: dict[str, Any], *, scope: dict[str, Any] | None = None
     ) -> dict[str, Any]:
-        return self.live.execute(name, parameters, scope or {}, Budget.from_config(self.config))
+        live, budget = self.live, Budget.from_config(self.config)
+        with self._recorded("tool", scope or {}, budget) as (_, record):
+            record["detail"] = {"tool": name, "parameters": parameters}
+            return live.execute(name, parameters, scope or {}, budget)
 
     def _route(self, question: str, budget: Budget) -> Route:
         tools = {
@@ -635,15 +704,6 @@ class Rag:
         except (BudgetExceeded, IntegrationError, ValueError):
             return Assessment(None, None, ("Quality check unavailable or invalid",), "not_assessed")
 
-    def _state(self, feature: str) -> Any:
-        if not getattr(self.config, feature).enabled:
-            raise FeatureDisabled(f"{feature} is disabled")
-        if feature not in self._states:
-            from .state import StateStore
-
-            self._states[feature] = StateStore(self.base / getattr(self.config, feature).path)
-        return self._states[feature]
-
     def _session_key(self, session_id: str, scope: dict[str, Any]) -> str:
         if not self.config.sessions.enabled:
             raise FeatureDisabled("Sessions are disabled")
@@ -651,34 +711,46 @@ class Rag:
             raise ConfigurationError("Invalid session_id")
         if any(not scope.get(key) for key in self.config.sessions.scope_fields):
             raise AccessDenied("Session requires trusted tenant/user scope")
-        from .state import scope_key
-
-        return scope_key(
-            {
-                "session": session_id,
-                "scope": scope,
-                "policy": self.config.metadata.model_dump(),
-                "base": str(self.base),
-            }
-        )
+        # Servers may keep the package in different folders, so the path must not be part of the key.
+        return scope_key({"session": session_id, "scope": scope, "policy": self.config.metadata.model_dump()})
 
     def delete_session(self, session_id: str, *, scope: dict[str, Any]) -> None:
-        self._state("sessions").delete_session(self._session_key(session_id, scope))
+        """Forget a chat. Its audit rows stay, without questions, answers or feedback."""
+        self.tracking.delete_session(self._session_key(session_id, scope))
+
+    def history(self, session_id: str, *, scope: dict[str, Any], limit: int = 100) -> list[dict[str, Any]]:
+        return self.tracking.history(self._session_key(session_id, scope), limit)
+
+    def audit(
+        self,
+        *,
+        scope: dict[str, Any] | None = None,
+        all_scopes: bool = False,
+        request_id: str | None = None,
+        limit: int = 50,
+    ) -> list[dict[str, Any]]:
+        """Recorded requests, newest first. all_scopes crosses tenants: operators only."""
+        return self.tracking.audit(None if all_scopes else scope or {}, request_id=request_id, limit=limit)
 
     def metrics(self, *, scope: dict[str, Any] | None = None) -> dict[str, Any]:
-        return self._state("monitoring").metrics(scope or {}, self.config.monitoring.retention_days)
+        if not self.config.monitoring.enabled:
+            raise FeatureDisabled("monitoring is disabled")
+        return self.tracking.metrics(scope or {})
+
+    def _feedback(self) -> TrackingStore:
+        if not self.config.feedback.enabled:
+            raise FeatureDisabled("feedback is disabled")
+        return self.tracking
 
     def submit_feedback(self, data: Any, *, scope: dict[str, Any] | None = None) -> str:
-        from .state import FeedbackInput
-
         parsed = data if isinstance(data, FeedbackInput) else FeedbackInput.model_validate(data)
-        return self._state("feedback").feedback(parsed, scope or {}, self.config.feedback.retention_days)
+        return self._feedback().feedback(parsed, scope or {})
 
     def approve_feedback(self, feedback_id: str, *, scope: dict[str, Any] | None = None) -> None:
-        self._state("feedback").approve(feedback_id, scope or {})
+        self._feedback().approve(feedback_id, scope or {})
 
     def export_feedback(self, path: str | Path, *, scope: dict[str, Any] | None = None) -> int:
-        cases = self._state("feedback").export(scope or {}, self.config.feedback.retention_days)
+        cases = self._feedback().export(scope or {})
         # Exclusive create prevents accidentally replacing an existing gold dataset.
         with Path(path).open("x", encoding="utf-8") as handle:
             for case in cases:
@@ -696,18 +768,60 @@ class Rag:
     ) -> Answer:
         scope = scope or {}
         budget = Budget.from_config(self.config)
-        started = time.monotonic()
-        request_id = (
-            uuid.uuid4().hex if self.config.monitoring.enabled or self.config.feedback.enabled else None
-        )
+        known: dict[str, Any] = {"question": self._recordable(question)}
+        if session_id is not None:
+            try:
+                known.update(session_key=self._session_key(session_id, scope), session_id=session_id)
+            except RagError:
+                pass  # refused below, inside the record
+        with self._recorded("ask", scope, budget, **known) as (request_id, record):
+            record["abstentions"] = 1  # unless an answer is reached
+            try:
+                answer = self._turn(
+                    question,
+                    filters=filters,
+                    scope=scope,
+                    tool_calls=tool_calls,
+                    session_id=session_id,
+                    budget=budget,
+                    record=record,
+                )
+            except BudgetExceeded:
+                answer = Answer("budget_exhausted", "Request stopped at its configured limit.")
+            except IntegrationError as exc:
+                budget.trace.append({"event": "request_failed", "reason": str(exc)})
+                answer = Answer(
+                    "source_unavailable", "Required context could not be prepared; no answer generated."
+                )
+            record.update(
+                status=answer.status,
+                answer=answer.answer,
+                model=answer.model,
+                sources=[
+                    {key: source[key] for key in SOURCE_FIELDS if source.get(key) is not None}
+                    for source in answer.sources
+                ],
+                abstentions=int(answer.status not in ("answered", "needs_clarification")),
+            )
+            return replace(answer, request_id=request_id, trace=tuple(budget.trace), model_calls=budget.calls)
+
+    def _turn(
+        self,
+        question: str,
+        *,
+        filters: Filter | None,
+        scope: dict[str, Any],
+        tool_calls: list[ToolCall] | None,
+        session_id: str | None,
+        budget: Budget,
+        record: dict[str, Any],
+    ) -> Answer:
+        """Answer one question, with the memory of its chat when there is one."""
+        if not self.config.generation.enabled:
+            raise FeatureDisabled("Generation is disabled; use retrieve()")
         key = token = None
         state: dict[str, Any] = {}
-        answer: Answer | None = None
-        error = None
-        original_question = question
         try:
-            if not self.config.generation.enabled:
-                raise FeatureDisabled("Generation is disabled; use retrieve()")
             question = self._question(question)
             original_question = question
             if self.config.retrieval.enabled:
@@ -715,11 +829,13 @@ class Rag:
             if session_id is not None:
                 key = self._session_key(session_id, scope)
                 self._semantic_check(question, "input", budget)
-                token, state = self._state("sessions").acquire(key, budget.remaining() + 30)
+                token, state = self.tracking.acquire(key, budget.remaining() + 30)
                 from .summarisation import contextual_question, prepare_history
 
                 state = prepare_history(self, state, budget)
                 question = contextual_question(self, question, state, budget)
+                if question != original_question:
+                    record["resolved_question"] = question
             answer = self._ask(question, filters=filters, scope=scope, tool_calls=tool_calls, budget=budget)
             if key is not None and answer.status in ("answered", "needs_clarification"):
                 # History is bounded even when a provider returns an unexpectedly large answer.
@@ -732,70 +848,21 @@ class Rag:
                 state["turns"].append(turn)
                 state = prepare_history(self, state, budget)
                 budget.remaining()
-                self._state("sessions").commit(key, token, state, self.config.sessions.ttl_seconds)
-            answer = replace(
+                self.tracking.commit(key, token, state, self.config.sessions.ttl_seconds)
+            return replace(
                 answer,
-                request_id=request_id,
-                trace=tuple(budget.trace),
-                model_calls=budget.calls,
                 original_sources=tuple(
                     {"id": source["id"], "text": budget.originals[source["original_ref"]]}
                     for source in answer.sources
                     if source.get("original_ref") in budget.originals
                 ),
             )
-            return answer
-        except BudgetExceeded:
-            answer = Answer(
-                "budget_exhausted",
-                "Request stopped at its configured limit.",
-                trace=tuple(budget.trace),
-                model_calls=budget.calls,
-                request_id=request_id,
-            )
-            return answer
-        except IntegrationError:
-            answer = Answer(
-                "source_unavailable",
-                "Required context could not be prepared; no answer generated.",
-                trace=tuple(budget.trace),
-                model_calls=budget.calls,
-                request_id=request_id,
-            )
-            return answer
-        except Exception as exc:
-            error = type(exc).__name__
-            raise
         finally:
             if key is not None and token is not None:
-                self._state("sessions").release(key, token)
-            if request_id:
-                status = answer.status if answer else error or "error"
-                usages = [e.get("usage", {}) for e in budget.trace if e.get("event") == "model_success"]
-                payload = {
-                    "status": status,
-                    "latency_seconds": time.monotonic() - started,
-                    "model_calls": budget.calls,
-                    "prompt_tokens": sum(u.get("prompt_tokens", 0) or 0 for u in usages),
-                    "completion_tokens": sum(u.get("completion_tokens", 0) or 0 for u in usages),
-                    "escalations": sum(e.get("event") == "quality_escalation" for e in budget.trace),
-                    "retrieval_failures": sum(
-                        e.get("event") == "retrieval_error"
-                        or (e.get("event") == "retrieval_complete" and e.get("hit_count") == 0)
-                        for e in budget.trace
-                    ),
-                    "tool_calls": sum(e.get("event") in ("tool_success", "tool_error") for e in budget.trace),
-                    "tool_failures": sum(e.get("event") == "tool_error" for e in budget.trace),
-                    "abstentions": int(status not in ("answered", "needs_clarification")),
-                }
-                for feature in ("monitoring", "feedback"):
-                    cfg = getattr(self.config, feature)
-                    if cfg.enabled and (feature != "feedback" or answer is not None):
-                        record = {**payload, "question": question} if feature == "feedback" else payload
-                        try:
-                            self._state(feature).record(request_id, scope, record, cfg.retention_days)
-                        except Exception:
-                            logger.exception("request_record_failed", extra={"feature": feature})
+                try:
+                    self.tracking.release(key, token)
+                except IntegrationError:
+                    logger.warning("session_release_failed")  # the lease expires by itself
 
     def _ask(
         self,
@@ -986,7 +1053,9 @@ class Rag:
                 trace=tuple(budget.trace),
                 model_calls=budget.calls,
             )
-        except IntegrationError:
+        except IntegrationError as exc:
+            # Integration messages are written here, never copied from a provider: safe to record.
+            budget.trace.append({"event": "request_failed", "reason": str(exc)})
             return Answer(
                 "source_unavailable",
                 "A required data source or model is unavailable; no answer generated.",
@@ -998,6 +1067,8 @@ class Rag:
         for resource in (self._store, self._gateway, self._live):
             if resource is not None:
                 resource.close()
+        if self._owns_tracking and self._tracking is not None:
+            self._tracking.close()
 
     def __enter__(self) -> Rag:
         return self

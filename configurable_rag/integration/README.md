@@ -26,7 +26,7 @@ podman compose -f integration/compose.yaml exec -T postgres psql -U ragtest -d r
 export RAG_TEST_POSTGRES_URL='postgresql://ragtest:ragtest@127.0.0.1:15432/ragtest'
 export RAG_TEST_QDRANT_URL='http://127.0.0.1:16333'
 export RAG_TEST_ELASTICSEARCH_URL='http://127.0.0.1:19200'
-python scripts/run_integration.py pgvector qdrant elasticsearch
+python scripts/run_integration.py tracking pgvector qdrant elasticsearch
 ```
 
 Tests cover keyword/vector/hybrid queries, typed/date filters, tenant isolation, parent expansion,

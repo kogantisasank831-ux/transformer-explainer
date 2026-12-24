@@ -3,7 +3,8 @@
 A reusable Python package where YAML decides which features run.
 
 **Absent section = off. `enabled: false` = off. `enabled: true` = validate and use.**
-The core requires only Pydantic and PyYAML. Database, model, document, and API dependencies are extras.
+One part is always on: **PostgreSQL** keeps the chat history, token counts, response times and audit trail.
+Search database, model, document, and API dependencies are extras.
 
 ## Scenario guide and implementation review
 
@@ -11,11 +12,13 @@ Use [YAML scenarios](docs/SCENARIOS.md) for 15 complete profiles, commands, depe
 Read [implementation audit](docs/IMPLEMENTATION_AUDIT.md) for what is implemented, its boundaries and validation gaps.
 The accompanying `docs/RAG_Workflow_Code_and_Audit.docx` explains the flow and code in plain language.
 
-## Start here: no model or server required
+## Start here: PostgreSQL, no model required
 
-Python 3.12 is the tested runtime. From this directory:
+Python 3.12 is the tested runtime. Use your own PostgreSQL (tested on 17), or start one with Docker. From this directory:
 
 ```bash
+docker run -d --name rag-postgres -e POSTGRES_PASSWORD=change-me -p 127.0.0.1:5432:5432 pgvector/pgvector:pg17
+export RAG_POSTGRES_URL=postgresql://postgres:change-me@localhost:5432/postgres
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install .
@@ -24,10 +27,17 @@ rag --config examples/local.yaml init
 rag --config examples/local.yaml ingest examples/data/policy.md --metadata examples/data/metadata.json
 rag --config examples/local.yaml retrieve "How many days of annual leave?"
 rag --config examples/local.yaml retrieve "annual leave" --filters examples/data/filter.json
+rag --config examples/local.yaml audit --limit 5
 ```
 
-Windows: activate with `.venv\Scripts\Activate.ps1`. This demo returns real retrieved chunks and BM25 scores;
+Windows: activate with `.venv\Scripts\Activate.ps1` and set the address with `$env:RAG_POSTGRES_URL = "..."`. This demo returns real retrieved chunks and BM25 scores;
 it does not simulate an LLM answer. The small SQLite backend is included to make evaluation easy.
+
+## PostgreSQL tracking (0.5)
+
+Every question, answer, search, live query, ingestion and deletion is recorded in PostgreSQL, including failed
+ones. Several servers can share the same chats. The tables are created and upgraded automatically.
+See [docs/TRACKING.md](docs/TRACKING.md) for the tables, settings, retention and privacy options.
 
 ## Intelligent retrieval (0.3)
 
@@ -195,7 +205,7 @@ rag --config examples/api.yaml serve
 ```
 
 `examples/api.yaml` reads the same SQLite demo index after the local ingestion quickstart. Enabled routes:
-`GET /health`, `POST /retrieve`, `POST /ask`, `POST /tools/{name}`. Routes for disabled capabilities do not exist.
+`GET /health`, `POST /retrieve`, `POST /ask`, `POST /tools/{name}`, `GET` and `DELETE /sessions/{id}`. Routes for disabled capabilities do not exist.
 All application endpoints require `Authorization: Bearer <key>`.
 
 ```bash
@@ -244,9 +254,10 @@ They use no paid LLM API. The live SQL fixture uses SQLite. See the validation r
 
 ## Operational boundaries
 
-- See [CHANGELOG.md](CHANGELOG.md) for 0.4.1 fixes and the upgrade step.
-- This is a functional 0.4 package, not a claim of production certification or universal connector compatibility.
-- PostgreSQL vector search is exact initially; its lexical path uses PostgreSQL full-text ranking. Elasticsearch uses BM25.
+- See [CHANGELOG.md](CHANGELOG.md) for changes and upgrade steps.
+- This is a functional 0.5 package, not a claim of production certification or universal connector compatibility.
+- PostgreSQL vector search uses an approximate HNSW index above 10,000 permitted rows and an exact comparison below that;
+  set `storage.vector_index: exact` to always compare every row. Its lexical path uses PostgreSQL full-text ranking. Elasticsearch uses BM25.
   Qdrant uses deterministic hashed sparse lexical weights with inverse document frequency, **not BM25**. Scores are not comparable across engines;
   hybrid fusion combines ranks rather than adding raw scores. The Qdrant sparse hash can theoretically collide.
 - All branches enforce scope before search results leave the adapter, with a second check in the pipeline.

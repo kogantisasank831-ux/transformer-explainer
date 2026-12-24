@@ -10,15 +10,23 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import sqlalchemy as sa
 from conftest import ScriptedGateway
 from pydantic import ValidationError
 from test_pipeline import configured
 
 from configurable_rag import Config, Rag
-from configurable_rag.errors import AccessDenied, Busy, FeatureDisabled, IntegrationError
+from configurable_rag.config import Tracking
+from configurable_rag.errors import (
+    AccessDenied,
+    Busy,
+    ConfigurationError,
+    FeatureDisabled,
+    GuardrailBlocked,
+    IntegrationError,
+)
 from configurable_rag.freshness import select_fresh
 from configurable_rag.models import Budget
-from configurable_rag.state import StateStore
 from configurable_rag.summarisation import compress
 from configurable_rag.types import Chunk, Hit
 
@@ -36,12 +44,13 @@ def session(**extra: Any) -> dict[str, Any]:
     return {"enabled": True, "scope_fields": ["tenant", "user"], "rewrite_model": "judge", **extra}
 
 
-def test_absent_features_create_no_state(corpus: Rag) -> None:
+def test_absent_features_still_record_the_request(corpus: Rag) -> None:
     rag, gateway = build(corpus, ["20 days [S1]"])
     assert rag.ask("leave", scope={"tenant": "A"}).status == "answered"
-    assert not rag._states and gateway.aliases == ["primary"]
-    for path in ("sessions.db", "monitoring.db", "feedback.db"):
-        assert not (corpus.base / path).exists()
+    assert gateway.aliases == ["primary"]
+    assert [row["operation"] for row in rag.audit(scope={"tenant": "A"})] == ["ask", "ingest"]
+    with pytest.raises(FeatureDisabled):
+        rag.metrics(scope={"tenant": "A"})
     with pytest.raises(FeatureDisabled):
         rag.ask("leave", scope={"tenant": "A"}, session_id="s")
 
@@ -205,7 +214,7 @@ def test_session_summary_rolling_and_delete(corpus: Rag) -> None:
     assert answer.status == "answered"
     assert any(t["event"] == "session_summarised" for t in answer.trace)
     key = rag._session_key("chat", scope)
-    store = rag._state("sessions")
+    store = rag.tracking
     token, state = store.acquire(key, 10)
     assert len(state["turns"]) == 1 and "unverified" in state["summary"]
     store.release(key, token)
@@ -226,10 +235,10 @@ def test_sessions_disabled_summary_uses_recent_window(corpus: Rag) -> None:
 
 
 def test_session_expiry_and_busy(tmp_path: Path, monkeypatch) -> None:
-    import configurable_rag.state as module
+    import configurable_rag.tracking as module
 
     monkeypatch.setattr(module.time, "time", lambda: 100.0)
-    store = StateStore(tmp_path / "state.db")
+    store = module.TrackingStore(sa.create_engine(f"sqlite:///{tmp_path / 'state.db'}"), Tracking())
     token, _ = store.acquire("s", 10)
     with pytest.raises(Busy):
         store.acquire("s", 10)
@@ -248,7 +257,7 @@ def test_failed_session_turn_does_not_enter_history(corpus: Rag) -> None:
     rag, _ = build(corpus, [IntegrationError("down")], sessions=session())
     scope = {"tenant": "A", "user": "alice"}
     assert rag.ask("leave", scope=scope, session_id="s").status == "source_unavailable"
-    store = rag._state("sessions")
+    store = rag.tracking
     token, state = store.acquire(rag._session_key("s", scope), 10)
     assert state["turns"] == []
     store.release(rag._session_key("s", scope), token)
@@ -261,8 +270,6 @@ def test_monitoring_and_reviewed_feedback(corpus: Rag, tmp_path: Path) -> None:
     metrics = rag.metrics(scope=scope)
     assert metrics["requests"] == 1 and metrics["model_calls"] == 1
     assert rag.metrics(scope={"tenant": "B"})["requests"] == 0
-    with sqlite3.connect(tmp_path / "monitoring.db") as con:
-        assert "question" not in json.loads(con.execute("SELECT payload FROM requests").fetchone()[0])
     data = {
         "request_id": answer.request_id,
         "rating": "helpful",
@@ -465,7 +472,7 @@ def test_summary_failure_does_not_commit_answer_to_session(corpus: Rag) -> None:
     rag.ask("leave", scope=scope, session_id="s")
     answer = rag.ask("again?", scope=scope, session_id="s")
     assert answer.status == "source_unavailable"
-    store = rag._state("sessions")
+    store = rag.tracking
     token, state = store.acquire(rag._session_key("s", scope), 10)
     assert len(state["turns"]) == 1 and state["turns"][0]["question"] == "leave"
     store.release(rag._session_key("s", scope), token)
@@ -501,10 +508,10 @@ def test_monitoring_counts_provider_usage_and_survives_restart(corpus: Rag) -> N
 
 
 def test_feedback_retention_and_overwrite_protection(corpus: Rag, tmp_path: Path) -> None:
-    rag, _ = build(corpus, ["20 days [S1]"], feedback={"enabled": True, "retention_days": 1})
+    rag, _ = build(corpus, ["20 days [S1]"], feedback={"enabled": True})
     answer = rag.ask("leave", scope={"tenant": "A"})
-    with sqlite3.connect(tmp_path / "feedback.db") as con:
-        con.execute("UPDATE requests SET created=0")
+    with sqlite3.connect(tmp_path / "tracking.db") as con:
+        con.execute("UPDATE rag_requests SET created_at='2020-01-01 00:00:00.000000'")
     with pytest.raises(AccessDenied):
         rag.submit_feedback({"request_id": answer.request_id, "rating": "helpful"}, scope={"tenant": "A"})
     target = tmp_path / "existing.jsonl"
@@ -536,13 +543,18 @@ def test_serialized_context_bound(corpus: Rag) -> None:
     assert evidence[0]["truncated"]
 
 
-def test_state_paths_must_be_distinct(corpus: Rag) -> None:
-    with pytest.raises(ValidationError):
-        configured(
-            corpus,
-            monitoring={"enabled": True, "path": "same.db"},
-            feedback={"enabled": True, "path": "./same.db"},
-        )
+@pytest.mark.parametrize(
+    ("section", "key"),
+    [
+        ("sessions", "path"),
+        ("monitoring", "retention_days"),
+        ("feedback", "path"),
+        ("db_ingestion", "state_path"),
+    ],
+)
+def test_retired_storage_settings_name_the_replacement(section: str, key: str) -> None:
+    with pytest.raises(ValidationError, match=f"{section}.{key} was removed.*PostgreSQL"):
+        Config.model_validate({section: {key: 1}})
 
 
 @pytest.mark.asyncio
@@ -607,3 +619,40 @@ def test_api_overload_returns_retry_after(corpus: Rag, tmp_path: Path, monkeypat
         finally:
             release.set()
         assert first.result(timeout=5).status_code == 200
+
+
+def test_postgresql_is_required(corpus: Rag, monkeypatch: Any) -> None:
+    from configurable_rag.tracking import create_tracking
+
+    monkeypatch.setattr("configurable_rag.pipeline.create_tracking", create_tracking)
+    monkeypatch.delenv("RAG_POSTGRES_URL", raising=False)
+    rag, gateway = build(corpus, ["20 days [S1]"])
+    with pytest.raises(ConfigurationError, match="Set RAG_POSTGRES_URL"):
+        rag.ask("leave", scope={"tenant": "A"})
+    monkeypatch.setenv("RAG_POSTGRES_URL", "mysql://u:secret@host/db")
+    with pytest.raises(ConfigurationError, match="postgresql://") as caught:
+        rag.ask("leave", scope={"tenant": "A"})
+    assert not gateway.aliases and "secret" not in str(caught.value)
+
+
+def test_text_can_be_left_out_of_the_record(corpus: Rag) -> None:
+    rag, _ = build(corpus, ["20 days [S1]"], tracking={"store_text": False})
+    rag.ask("a private question about leave", scope={"tenant": "A"})
+    row = rag.audit(scope={"tenant": "A"})[0]
+    assert row["status"] == "answered" and row["sources"] and row["model_calls"] == 1
+    assert "private" not in json.dumps(row) and "20 days" not in json.dumps(row)
+
+
+def test_refused_question_is_recorded_without_its_text(corpus: Rag) -> None:
+    rag, _ = build(corpus, [], guardrails={"enabled": True, "blocked_patterns": ["passw0rd"]})
+    with pytest.raises(GuardrailBlocked):
+        rag.ask("my passw0rd", scope={"tenant": "A"})
+    row = rag.audit(scope={"tenant": "A"})[0]
+    assert row["status"] == "GuardrailBlocked" and "passw0rd" not in json.dumps(row)
+
+
+def test_failure_to_complete_the_record_keeps_the_answer(corpus: Rag, monkeypatch: Any) -> None:
+    rag, _ = build(corpus, ["20 days [S1]"])
+    monkeypatch.setattr(rag.tracking, "finish", lambda *args: (_ for _ in ()).throw(IntegrationError("down")))
+    assert rag.ask("leave", scope={"tenant": "A"}).status == "answered"
+    assert rag.audit(scope={"tenant": "A"})[0]["status"] == "started"

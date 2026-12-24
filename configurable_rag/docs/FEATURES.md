@@ -230,7 +230,6 @@ Use `examples/db-sync.yaml` and the SQL templates as a starting point. No LLM-ge
 ```yaml
 db_ingestion:
   enabled: true
-  state_path: data/sync-state.sqlite3
   jobs:
     products:
       tool: products_snapshot

@@ -311,11 +311,6 @@
           "title": "Enabled",
           "type": "boolean"
         },
-        "state_path": {
-          "default": "data/sync_state.sqlite3",
-          "title": "State Path",
-          "type": "string"
-        },
         "jobs": {
           "additionalProperties": {
             "$ref": "#/$defs/DBSyncJob"
@@ -753,18 +748,6 @@
           "default": false,
           "title": "Enabled",
           "type": "boolean"
-        },
-        "path": {
-          "default": "feedback.db",
-          "title": "Path",
-          "type": "string"
-        },
-        "retention_days": {
-          "default": 30,
-          "maximum": 365,
-          "minimum": 1,
-          "title": "Retention Days",
-          "type": "integer"
         }
       },
       "title": "Feedback",
@@ -1401,23 +1384,12 @@
     },
     "Monitoring": {
       "additionalProperties": false,
+      "description": "Shows usage totals. Recording them does not depend on this switch.",
       "properties": {
         "enabled": {
           "default": false,
           "title": "Enabled",
           "type": "boolean"
-        },
-        "path": {
-          "default": "monitoring.db",
-          "title": "Path",
-          "type": "string"
-        },
-        "retention_days": {
-          "default": 30,
-          "maximum": 365,
-          "minimum": 1,
-          "title": "Retention Days",
-          "type": "integer"
         }
       },
       "title": "Monitoring",
@@ -1964,11 +1936,6 @@
           "title": "Enabled",
           "type": "boolean"
         },
-        "path": {
-          "default": "sessions.db",
-          "title": "Path",
-          "type": "string"
-        },
         "scope_fields": {
           "items": {
             "type": "string"
@@ -2075,6 +2042,15 @@
           "maximum": 120,
           "title": "Timeout Seconds",
           "type": "number"
+        },
+        "vector_index": {
+          "default": "hnsw",
+          "enum": [
+            "hnsw",
+            "exact"
+          ],
+          "title": "Vector Index",
+          "type": "string"
         }
       },
       "title": "Storage",
@@ -2183,6 +2159,43 @@
       ],
       "title": "ToolParameter",
       "type": "object"
+    },
+    "Tracking": {
+      "additionalProperties": false,
+      "description": "Always on: PostgreSQL keeps chat history, usage, latency and the audit trail.",
+      "properties": {
+        "connection_env": {
+          "default": "RAG_POSTGRES_URL",
+          "title": "Connection Env",
+          "type": "string"
+        },
+        "namespace": {
+          "default": "rag",
+          "title": "Namespace",
+          "type": "string"
+        },
+        "retention_days": {
+          "default": 365,
+          "maximum": 3650,
+          "minimum": 1,
+          "title": "Retention Days",
+          "type": "integer"
+        },
+        "store_text": {
+          "default": true,
+          "title": "Store Text",
+          "type": "boolean"
+        },
+        "timeout_seconds": {
+          "default": 10,
+          "maximum": 120,
+          "minimum": 1,
+          "title": "Timeout Seconds",
+          "type": "number"
+        }
+      },
+      "title": "Tracking",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -2192,6 +2205,9 @@
       "default": 1,
       "title": "Config Version",
       "type": "integer"
+    },
+    "tracking": {
+      "$ref": "#/$defs/Tracking"
     },
     "retrieved_text_summary": {
       "$ref": "#/$defs/Compression"

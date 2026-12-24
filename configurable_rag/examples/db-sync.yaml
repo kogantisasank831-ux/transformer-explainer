@@ -28,7 +28,6 @@ live_data:
       max_rows: 10000
 db_ingestion:
   enabled: true
-  state_path: data/sync-state.sqlite3
   jobs:
     articles_snapshot:
       tool: snapshot

@@ -1,20 +1,18 @@
 # Current work
 
-Status: `blocked` on the owner's priorities. 0.4.1 fixes are complete; see [CHANGELOG.md](CHANGELOG.md).
+Status: `active`. Phase 1 (PostgreSQL tracking, 0.5.0) is complete on pull request 2. Next is phase 2: settings from
+a `.env` file. Phases and open decisions:
+https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 
-Checks on 2026-12-23, Python 3.12: 197 local tests; 6 database integration tests against real PostgreSQL, Qdrant,
-Elasticsearch, MySQL and MariaDB; command-line ingest and ask on three databases with a stand-in model server.
+Checks on 2026-12-24, Python 3.12: see "Release 0.5.0" in [docs/VALIDATION.md](docs/VALIDATION.md).
 
-Open gaps, for planning:
+Known gaps:
 
-1. No run with a real LLM or embedding model, and no evaluation set of real questions.
-2. PDF through Docling, OCR and local vision models never run. A converter is rebuilt for each page when pages are
-   routed individually.
-3. API has one shared key and one fixed tenant; no per-user login, upload endpoint, streaming or web page.
-4. No CI for this package; the container image has not been built.
-5. Unchanged documents are embedded again on every re-ingestion.
-6. No stemming ("expenses" does not match "expense") and no approximate vector index on PostgreSQL.
-7. One suspicious chunk blocks the whole answer instead of being dropped.
-8. The evaluation gate counts a correct "I don't know" as unanswered (`test_evaluation_gates_and_negative_cases`).
+1. Document search still defaults to SQLite. Phase 2 should make PostgreSQL the default.
+2. No run with a real LLM or embedding model, and no evaluation set of real questions.
+3. PDF through Docling, OCR and local vision models never run.
+4. API has one shared key and one fixed scope, so the audit trail cannot tell its users apart.
+5. No CI for this package; the container image has not been built.
+6. `docs/RAG_Workflow_Code_and_Audit.docx` still describes 0.4 and local SQLite state.
 
-Next action: agree which gaps to build first, then write their requirements before coding.
+Next action: write the requirements for phase 2 in `PROJECT_LOGIC.md`, then build it.

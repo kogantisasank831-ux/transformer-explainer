@@ -79,6 +79,14 @@ def main() -> None:
     export = sub.add_parser("export-feedback")
     export.add_argument("output")
     export.add_argument("--scope")
+    audit = sub.add_parser("audit", help="Recorded requests, newest first")
+    audit.add_argument("--scope")
+    audit.add_argument("--all-scopes", action="store_true", help="Operators only: ignore tenant and user")
+    audit.add_argument("--request-id")
+    audit.add_argument("--limit", type=int, default=50)
+    history = sub.add_parser("history", help="Questions and answers of one chat")
+    history.add_argument("session_id")
+    history.add_argument("--scope")
     session = sub.add_parser("delete-session")
     session.add_argument("session_id")
     session.add_argument("--scope")
@@ -133,7 +141,10 @@ def main() -> None:
             scope = json_file(getattr(args, "scope", None))
             if args.command == "init":
                 rag.initialize()
-                output: Any = {"initialized": True, "index_name": index_name(cfg)}
+                output: Any = {
+                    "initialized": True,
+                    "index_name": index_name(cfg) if cfg.storage.enabled else None,
+                }
             elif args.command == "ingest":
                 output = rag.ingest(
                     args.path, metadata=json_file(args.metadata), scope=scope, document_id=args.document_id
@@ -146,6 +157,12 @@ def main() -> None:
                 output = rag.evaluate(args.dataset, scope=scope)
             elif args.command == "metrics":
                 output = rag.metrics(scope=scope)
+            elif args.command == "audit":
+                output = rag.audit(
+                    scope=scope, all_scopes=args.all_scopes, request_id=args.request_id, limit=args.limit
+                )
+            elif args.command == "history":
+                output = {"turns": rag.history(args.session_id, scope=scope)}
             elif args.command == "feedback":
                 output = {"feedback_id": rag.submit_feedback(json_file(args.input), scope=scope)}
             elif args.command == "approve-feedback":

@@ -162,6 +162,8 @@ class Storage(Feature):
     path: str = "data/rag.sqlite3"
     namespace: str = "rag_chunks"
     timeout_seconds: float = Field(10, gt=0, le=120)
+    # pgvector only. hnsw is approximate and fast on large collections; exact compares every vector.
+    vector_index: Literal["hnsw", "exact"] = "hnsw"
 
     @model_validator(mode="after")
     def check(self) -> Storage:
@@ -238,8 +240,41 @@ class DBSyncJob(Strict):
     deleted_column: str | None = None
 
 
+def retired(section: str, *keys: str) -> Any:
+    """Name the replacement: a bare "extra input" error would not say where the setting went."""
+
+    def check(cls: Any, data: Any) -> Any:
+        for key in keys:
+            if isinstance(data, dict) and key in data:
+                raise ValueError(
+                    f"{section}.{key} was removed: this data is now in PostgreSQL. Delete the setting; "
+                    "use the tracking section for the connection and retention"
+                )
+        return data
+
+    return model_validator(mode="before")(classmethod(check))
+
+
+class Tracking(Strict):
+    """Always on: PostgreSQL keeps chat history, usage, latency and the audit trail."""
+
+    connection_env: str = "RAG_POSTGRES_URL"
+    namespace: str = "rag"  # table prefix; give each application sharing a database its own
+    retention_days: int = Field(365, ge=1, le=3650)
+    store_text: bool = True  # questions, answers and tool parameters
+    timeout_seconds: float = Field(10, ge=1, le=120)
+
+    @model_validator(mode="after")
+    def check(self) -> Tracking:
+        if not re.fullmatch(r"[a-z][a-z0-9_]{0,39}", self.namespace):
+            raise ValueError(
+                "tracking.namespace must be a lowercase SQL-safe identifier, at most 40 characters"
+            )
+        return self
+
+
 class DBIngestion(Feature):
-    state_path: str = "data/sync_state.sqlite3"
+    _retired = retired("db_ingestion", "state_path")
     jobs: dict[str, DBSyncJob] = Field(default_factory=dict)
 
 
@@ -400,7 +435,7 @@ class SessionSummarisation(Feature):
 
 
 class Sessions(Feature):
-    path: str = "sessions.db"
+    _retired = retired("sessions", "path")
     scope_fields: list[str] = Field(default_factory=list)
     rewrite_model: str | None = None
     ttl_seconds: int = Field(3600, ge=1, le=2592000)
@@ -410,12 +445,13 @@ class Sessions(Feature):
 
 
 class Monitoring(Feature):
-    path: str = "monitoring.db"
-    retention_days: int = Field(30, ge=1, le=365)
+    """Shows usage totals. Recording them does not depend on this switch."""
+
+    _retired = retired("monitoring", "path", "retention_days")
 
 
-class Feedback(Monitoring):
-    path: str = "feedback.db"
+class Feedback(Feature):
+    _retired = retired("feedback", "path", "retention_days")
 
 
 class Freshness(Feature):
@@ -429,6 +465,7 @@ class Freshness(Feature):
 
 class Config(Strict):
     config_version: Literal[1] = 1
+    tracking: Tracking = Field(default_factory=Tracking)
     retrieved_text_summary: Compression = Field(default_factory=Compression)
     tool_result_summary: Compression = Field(default_factory=Compression)
     sessions: Sessions = Field(default_factory=Sessions)
@@ -474,15 +511,8 @@ class Config(Strict):
         def model(alias: str | None) -> None:
             require(alias is not None and alias in self.models, f"Undefined model alias: {alias}")
 
-        state_paths = [
-            str(Path(feature.path).resolve())
-            for feature in (self.sessions, self.monitoring, self.feedback)
-            if feature.enabled
-        ]
-        require(
-            len(state_paths) == len(set(state_paths)),
-            "sessions, monitoring and feedback require separate state paths",
-        )
+        if self.feedback.enabled:
+            require(self.tracking.store_text, "feedback requires tracking.store_text")
 
         for feature in (self.retrieved_text_summary, self.tool_result_summary):
             if feature.enabled:

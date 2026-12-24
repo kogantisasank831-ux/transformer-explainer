@@ -1,7 +1,7 @@
 # Context and operations — version 0.4
 
 All additions are optional. An absent section or `enabled: false` keeps the feature off.
-No new dependency is added: model operations reuse LiteLLM, and state uses Python's SQLite module.
+Model operations reuse LiteLLM. Sessions, usage and feedback are stored in PostgreSQL; see [TRACKING.md](TRACKING.md).
 See `examples/context.yaml` for a complete profile. It enables several features and needs your models,
 metadata, and approved SQL connection. Start with the sections you need; do not copy it expecting a no-model demo.
 
@@ -59,7 +59,7 @@ second = rag.ask("Who approves it?", scope=scope, session_id="chat-1")
 rag.delete_session("chat-1", scope=scope)
 ```
 
-Sessions are scoped by the full trusted scope, session ID, metadata policy and configuration base directory.
+Sessions are scoped by the full trusted scope, session ID and metadata policy, so any server can continue a chat.
 Never pass unverified tenant/user values to the SDK. The bundled API uses its existing fixed deployment
 `trusted_scope`: its shared API key represents one principal. Multi-user deployments need an authentication
 adapter that supplies verified per-user scope, or separate credentials/deployments. A session ID is not
@@ -77,12 +77,10 @@ additional old turns may be removed to fit. A model summary that cannot fit fail
 question resolution, generation, checking and escalation share the same model-call/time budget. A failed
 summary or exhausted budget withholds that turn's answer and leaves previous history intact.
 
-State is persisted in `sessions.path` across restarts. `ttl_seconds` is an idle expiry refreshed by a
-successful turn; expired records are removed during later session acquisition. SQLite leases prevent
-simultaneous turns from overwriting each other, including across local processes using the same file.
-A busy session returns HTTP 429. A stale writer cannot commit after its lease expires. The lease lasts
-request deadline plus a short cleanup margin; process crashes recover after that expiry. Use a local
-persistent disk, not an untested network filesystem. This is not a distributed memory service.
+State is stored in PostgreSQL. `ttl_seconds` is an idle expiry refreshed by a successful turn. A lease prevents
+simultaneous turns from overwriting each other, on one server or several. A busy session returns HTTP 429. A stale
+writer cannot commit after its lease expires. The lease lasts request deadline plus a short cleanup margin; process
+crashes recover after that expiry.
 
 ## Freshness and authority
 
@@ -117,26 +115,18 @@ request deadlines and backend timeouts remain in effect; threads do not forcibly
 Disabled concurrency preserves the previous per-request client lifecycle. Direct SDK Rag instances should
 not be shared between simultaneous threads.
 
-## Persistent monitoring
+## Usage totals
 
-`monitoring` records `ask` requests, including failed/abstaining answer requests, to its configured SQLite
-path. It stores status, elapsed time, model calls, provider-reported token usage, escalation count, empty or
-failed retrieval count, tool calls/errors, and abstentions. It stores no question, answer or source text.
-Token usage unavailable from a provider is not estimated. Separate direct `retrieve`/`query_tool` calls and
-API admission rejections are not included in these answer metrics.
-
-Use `rag.metrics(scope=...)`, `rag --config ... metrics --scope scope.json`, or authenticated `GET /metrics`.
-Results include counts by status and mean/p95 answer latency. Scope must match the answer request scope;
-there is no cross-tenant metrics endpoint. `retention_days` filters reads and prunes records on new writes.
-Storage failures are logged without replacing an otherwise valid answer. Monitoring does not estimate money
-cost or provide an external dashboard/exporter.
+Every request is recorded whether or not `monitoring` is enabled. The switch only offers the totals for `ask`:
+`rag.metrics(scope=...)`, `rag --config ... metrics --scope scope.json`, or authenticated `GET /metrics`.
+Results include counts by status, mean/p95 answer latency, model calls, provider-reported tokens, escalations, empty
+or failed retrievals, tool calls/errors and abstentions. Scope must match the answer request scope. Token usage
+unavailable from a provider is not estimated. There is no money estimate or dashboard.
 
 ## Feedback and real-data evaluation
 
-`feedback` is an independent opt-in. It stores the resolved question and request status so a reviewed
-correction can become an evaluation case. This **does persist question text**, unlike monitoring.
-It does not automatically persist full answers/evidence. Ask returns a `request_id` when monitoring or
-feedback is enabled; submitting feedback requires feedback to have been enabled when that request ran.
+`feedback` is an independent opt-in that lets a reviewed correction become an evaluation case. It refers to the
+recorded request by the `request_id` that every answer carries, and needs `tracking.store_text`.
 
 ```python
 feedback_id = rag.submit_feedback(
@@ -158,7 +148,7 @@ Authenticated `POST /feedback` accepts the same fields. Review approval and expo
 operations, not public API routes. A request has one editable feedback record; editing revokes approval.
 Unknown, expired, or out-of-scope request IDs are rejected. Export contains only approved records with both
 a reference answer and expected sources, and refuses to overwrite a file. Retention is measured from the
-underlying request. Enable separate paths for sessions, monitoring and feedback.
+underlying request (`tracking.retention_days`).
 
 CLI equivalents: `feedback feedback.json`, `approve-feedback ID`, `export-feedback reviewed.jsonl`, each
 with `--scope scope.json` and the main `--config` option. Approval records a human decision; it does not
@@ -186,4 +176,3 @@ and summaries may make mistakes. Use original source evidence, configured checks
 No cache, streaming, distributed job scheduler or automatic online learning is introduced.
 
 API lifecycle references: https://fastapi.tiangolo.com/advanced/events/ and https://fastapi.tiangolo.com/async/.
-SQLite connection reference: https://docs.python.org/3.13/library/sqlite3.html.

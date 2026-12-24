@@ -2,8 +2,11 @@
 
 Scope: the `configurable_rag/` package, imported from the owner's upload on 2026-12-23. Its package layout
 predates `docs/SERVICE_LAYOUT.md` and was kept. The settings contract is [docs/CONFIGURATION.md](docs/CONFIGURATION.md);
-behavior and limits are in [README.md](README.md). No gate has been accepted: this is a debugged import, not a
-release candidate.
+behavior and limits are in [README.md](README.md). This is not a release candidate.
+
+The owner approved building the plug-and-play plan on 2026-12-24, starting with phase 1, PostgreSQL tracking
+(RAG-007 to RAG-012). `G1` to `G3` pass for that phase only. Plan:
+https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 
 | ID | Behavior | Implementation | Verification |
 |---|---|---|---|
@@ -12,7 +15,13 @@ release candidate.
 | RAG-003 | Answers need valid source citations, otherwise they are withheld | implemented | `tests/test_pipeline.py`, `tests/test_fixes_0_4_1.py` |
 | RAG-004 | Storage, SQL and model outages give a status, never a raw client exception | implemented | `tests/test_fixes_0_4_1.py` |
 | RAG-005 | Live SQL is read-only, scoped, row-limited and time-limited | implemented | real PostgreSQL, MySQL, MariaDB |
+| RAG-007 | PostgreSQL is the only required database; without it no request starts (owner, 2026-12-24) | implemented | `tests/integration/test_tracking.py`; server stopped and restarted |
+| RAG-008 | Every operation has one audit row, written before the work and completed after it, including failures | implemented | `tests/integration/test_tracking.py` |
+| RAG-009 | A chat can continue on another server; one turn at a time | implemented | two API processes on PostgreSQL 17, one killed |
+| RAG-010 | Deleting a chat removes its text and feedback and keeps the audit row (proposed, not confirmed by the owner) | implemented | `tests/integration/test_tracking.py` |
+| RAG-011 | Tables are versioned; released entries in `MIGRATIONS` are never edited | implemented | concurrent upgrade test |
+| RAG-012 | Text is stored for 365 days by default; both are settings (proposed, not confirmed by the owner) | implemented | unit and retention tests |
 | RAG-006 | Answer quality with a real model | implemented | not verified: only stand-in models were used |
 
-Change impact: SQLite table layout changes need a migration in `adapters/sqlite.py`; metadata or embedding settings
+Change impact: tracking table changes need a new entry in `MIGRATIONS` in `tracking.py`; SQLite search table layout changes need a migration in `adapters/sqlite.py`; metadata or embedding settings
 change the index name and need re-ingestion.

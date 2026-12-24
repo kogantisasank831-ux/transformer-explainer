@@ -12,6 +12,7 @@ bulk/database ingestion, structured output and offline evaluation.
 
 | Section | Purpose / dependency |
 |---|---|
+| `tracking` | Always on: PostgreSQL address variable, table prefix, retention, text storage; see [TRACKING.md](TRACKING.md) |
 | `planning` | Optional question decomposition and approved evidence collection; requires generation; replaces auto_route |
 | `evidence_check` | Optional pre-answer requirement coverage/conflict checking |
 | `followup_retrieval` | Optional bounded document searches for evidence gaps; requires evidence_check and retrieval |

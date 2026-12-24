@@ -11,11 +11,12 @@ from typing import Any, Callable
 from .config import Config
 from .errors import Busy
 from .pipeline import Rag
+from .tracking import TrackingStore
 
 
 class Runtime:
-    def __init__(self, config: Config, base: Path) -> None:
-        self.config, self.base = config, base
+    def __init__(self, config: Config, base: Path, tracking: TrackingStore | None = None) -> None:
+        self.config, self.base, self.tracking = config, base, tracking
         size = config.api.concurrency.max_requests
         self.slots = threading.BoundedSemaphore(size)
         self.executor = ThreadPoolExecutor(max_workers=size, thread_name_prefix="rag")
@@ -32,7 +33,7 @@ class Runtime:
             def work() -> Any:
                 try:
                     if not hasattr(self.local, "rag"):
-                        self.local.rag = Rag(self.config, self.base)
+                        self.local.rag = Rag(self.config, self.base, tracking=self.tracking)
                         with self.lock:
                             self.clients.append(self.local.rag)
                     return operation(self.local.rag)

@@ -1,14 +1,16 @@
 # Configurable RAG YAML scenarios
 
-This guide explains how to run the implemented version 0.4 package in different situations. It accompanies
+This guide explains how to run the implemented package in different situations. It accompanies
 `Configurable_RAG_Package.zip`. Commands assume that you have extracted the archive and opened its
 `configurable_rag` directory. Complete configurations are in `examples/scenarios/`; the existing examples
 remain available. The flow and code guide is `RAG_Workflow_Code_and_Audit.docx`.
 
 The implementation audit found the discussed capability groups in the code, with the limits recorded in
-`docs/IMPLEMENTATION_AUDIT.md`. The regression suite passes **177 tests**. **16 external integration cases
-are skipped** without their service/model/data configuration. This does not establish live-model quality or
+`docs/IMPLEMENTATION_AUDIT.md`. Test results are in
+`docs/VALIDATION.md`. This does not establish live-model quality or
 production capacity.
+
+Every scenario needs `RAG_POSTGRES_URL`, the address of a PostgreSQL server. See [TRACKING.md](TRACKING.md).
 
 ## How YAML controls the package
 
@@ -360,7 +362,6 @@ selects exact original passages. Original text stays available in `original_sour
 ```yaml
 sessions:
   enabled: true
-  path: data/sessions.db
   scope_fields: [tenant_id, user_id]
   rewrite_model: primary
   ttl_seconds: 3600
@@ -377,7 +378,7 @@ rag --config examples/scenarios/11_session_and_compression.yaml ask 'Who approve
 ```
 
 The second question is resolved using recent turns and any older rolling summary, then fresh retrieval runs.
-History is not factual source evidence. Sessions persist in SQLite; TTL and per-session leases prevent stale reuse
+History is not factual source evidence. Sessions persist in PostgreSQL; TTL and per-session leases prevent stale reuse
 and concurrent overwrites. Omit `session_id` for a stateless call. Disable nested `summarisation` to keep a recent-turn
 window without generating older-turn summaries. Character bounds may trim oversized history, with trace events.
 Use `delete-session chat-1 --scope ...` to remove a session.
@@ -392,8 +393,8 @@ api:
   api_key_env: RAG_API_KEY
   trusted_scope: {tenant_id: company-a, user_id: demo-user}
   concurrency: {enabled: true, max_requests: 4}
-monitoring: {enabled: true, path: data/monitoring.db, retention_days: 30}
-feedback: {enabled: true, path: data/feedback.db, retention_days: 30}
+monitoring: {enabled: true}
+feedback: {enabled: true}
 ```
 
 Initialize and ingest with the profile and its scope before serving. Set `RAG_API_KEY` locally, then:
@@ -490,7 +491,7 @@ automatic pagination or scheduler: bound the source query or partition jobs expl
 | Low answer quality | Enable confidence and escalation |
 | Model availability failures | Enable explicit retry/fallback; does not handle policy rejection |
 | Session summary while sessions are off | Enable the parent sessions feature or disable its nested summarisation |
-| Same SQLite file for all state | Give sessions, monitoring and feedback separate paths |
+| Several applications in one PostgreSQL | Give each its own `tracking.namespace` |
 | Arbitrary custom function in YAML | Register a trusted Python scorer and reference its name |
 | Need all features at once | Review budgets and costs; start from only the required scenarios |
 

@@ -48,7 +48,6 @@ tool_result_summary:
   max_output_chars: 4000
 sessions:
   enabled: true
-  path: data/sessions.db
   scope_fields: [tenant_id, user_id]
   rewrite_model: primary
   ttl_seconds: 3600
@@ -67,8 +66,8 @@ freshness:
   authority_field: authority
   authority_order: [approved, draft]
   missing: exclude
-monitoring: {enabled: true, path: data/monitoring.db, retention_days: 30}
-feedback: {enabled: true, path: data/feedback.db, retention_days: 30}
+monitoring: {enabled: true}
+feedback: {enabled: true}
 api:
   enabled: true
   api_key_env: RAG_API_KEY

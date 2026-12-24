@@ -157,6 +157,14 @@ def _qdrant_condition(filters: Filter | None, schema: Metadata) -> Any:
     return m.FieldCondition(key=key, range=m.Range(**{filters.op: filters.value}))
 
 
+def sql_field(name: str, metadata_column: Any, schema: Metadata) -> Any:
+    """One metadata value with its declared type. Queries and indexes must use the same expression."""
+    expr = metadata_column[name]
+    return {"integer": expr.as_integer, "number": expr.as_float, "boolean": expr.as_boolean}.get(
+        schema.fields[name].type, expr.as_string
+    )()
+
+
 def sql_filter(filters: Filter | None, metadata_column: Any, schema: Metadata) -> Any:
     from sqlalchemy import and_, or_, true
 
@@ -165,11 +173,7 @@ def sql_filter(filters: Filter | None, metadata_column: Any, schema: Metadata) -
     if isinstance(filters, Group):
         clauses = [sql_filter(x, metadata_column, schema) for x in filters.conditions]
         return and_(*clauses) if filters.op == "and" else or_(*clauses)
-    expr = metadata_column[filters.field]
-    kind = schema.fields[filters.field].type
-    expr = {"integer": expr.as_integer, "number": expr.as_float, "boolean": expr.as_boolean}.get(
-        kind, expr.as_string
-    )()
+    expr = sql_field(filters.field, metadata_column, schema)
     value = filters.value
     return {
         "eq": lambda: expr == value,

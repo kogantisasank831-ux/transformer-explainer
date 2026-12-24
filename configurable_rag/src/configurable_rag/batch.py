@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import sqlite3
 from datetime import date, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -115,16 +114,10 @@ def sync_database(rag: Rag, name: str, parameters: dict[str, Any], scope: dict[s
         parameters,
     ]
     key = hashlib.sha256(json.dumps(signature, sort_keys=True).encode()).hexdigest()
-    path = rag.base / cfg.state_path
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(path, timeout=30) as state:
-        state.execute(
-            "CREATE TABLE IF NOT EXISTS checkpoints (key TEXT PRIMARY KEY, cursor TEXT, ids TEXT NOT NULL)"
-        )
-        state.execute("BEGIN IMMEDIATE")
-        previous = state.execute("SELECT cursor, ids FROM checkpoints WHERE key=?", (key,)).fetchone()
-        watermark = json.loads(previous[0]) if previous else job.initial_watermark
-        old_ids = set(json.loads(previous[1])) if previous else set()
+    with rag.tracking.exclusive(key):
+        previous = rag.tracking.checkpoint(key)
+        watermark = previous["cursor"] if previous else job.initial_watermark
+        old_ids = set(previous["ids"]) if previous else set()
         args = dict(parameters)
         if job.mode == "incremental":
             if job.watermark_parameter in args:
@@ -189,11 +182,8 @@ def sync_database(rag: Rag, name: str, parameters: dict[str, Any], scope: dict[s
                 deleted_count += 1
         if job.mode == "snapshot" and not job.delete_missing:
             current_ids |= old_ids  # track retained documents for a later complete snapshot
-        state.execute(
-            "INSERT OR REPLACE INTO checkpoints VALUES (?,?,?)",
-            (key, json.dumps(next_watermark), json.dumps(sorted(current_ids))),
-        )
-        # sqlite context commits only here. Failed batches replay idempotently on next run.
+        # Saved only here. Failed batches replay idempotently on next run.
+        rag.tracking.save_checkpoint(key, {"cursor": next_watermark, "ids": sorted(current_ids)})
     return {
         "job": name,
         "mode": job.mode,

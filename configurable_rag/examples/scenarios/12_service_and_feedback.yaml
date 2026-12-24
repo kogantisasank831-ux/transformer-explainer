@@ -29,7 +29,6 @@ retrieved_text_summary:
   max_output_chars: 1000
 sessions:
   enabled: true
-  path: data/sessions.db
   scope_fields:
   - tenant_id
   - user_id
@@ -53,12 +52,8 @@ limits:
   request_deadline_seconds: 120
 monitoring:
   enabled: true
-  path: data/monitoring.db
-  retention_days: 30
 feedback:
   enabled: true
-  path: data/feedback.db
-  retention_days: 30
 api:
   enabled: true
   api_key_env: RAG_API_KEY

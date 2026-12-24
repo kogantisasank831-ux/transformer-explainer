@@ -16,7 +16,6 @@ def test_everything_absent_is_off() -> None:
     assert not any(v.get("enabled", False) for v in cfg.model_dump().values() if isinstance(v, dict))
     rag = Rag(cfg)
     for op in [
-        lambda: rag.initialize(),
         lambda: rag.retrieve("hello"),
         lambda: rag.ask("hello"),
         lambda: rag.ingest("missing.txt"),
@@ -75,5 +74,5 @@ def test_disabled_tools_file_not_read(tmp_path: Path) -> None:
 
 
 def test_import_does_not_import_integrations() -> None:
-    code = "import configurable_rag,sys; assert not {'litellm','sqlalchemy','docling','qdrant_client','elasticsearch','fastapi','sentence_transformers'} & sys.modules.keys()"
+    code = "import configurable_rag,sys; assert not {'litellm','docling','qdrant_client','elasticsearch','fastapi','sentence_transformers'} & sys.modules.keys()"
     subprocess.run([sys.executable, "-c", code], check=True)

@@ -9,11 +9,13 @@ import sys
 from pathlib import Path
 
 TARGETS = {
+    "tracking": ["test_tracking.py"],
     "elasticsearch": ["test_servers.py::test_search_backend[elasticsearch]"],
     "qdrant": ["test_servers.py::test_search_backend[qdrant]"],
     "pgvector": [
         "test_servers.py::test_search_backend[pgvector]",
         "test_servers.py::test_live_sql[postgresql]",
+        "test_servers.py::test_vector_index_never_hides_rows_of_a_small_tenant",
     ],
     "mysql": ["test_servers.py::test_live_sql[mysql]"],
     "mariadb": ["test_servers.py::test_live_sql[mariadb]"],

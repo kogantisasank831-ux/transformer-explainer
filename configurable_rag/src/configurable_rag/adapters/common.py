@@ -26,6 +26,27 @@ def env(name: str | None) -> str:
     return os.environ[name]
 
 
+def postgres_engine(name: str | None, timeout: float, purpose: str = "PostgreSQL is required") -> Any:
+    sa = optional("sqlalchemy", "postgres")
+    optional("psycopg", "postgres")
+    if not name or not os.environ.get(name):
+        raise ConfigurationError(f"{purpose}. Set {name} to a postgresql:// address")
+    try:
+        url = sa.engine.make_url(os.environ[name])
+    except sa.exc.ArgumentError:
+        raise ConfigurationError(f"{name} is not a valid postgresql:// address") from None
+    if url.drivername not in ("postgres", "postgresql", "postgresql+psycopg"):
+        raise ConfigurationError(f"{purpose}. {name} must be a postgresql:// address")
+    return sa.create_engine(
+        url.set(drivername="postgresql+psycopg"),
+        pool_pre_ping=True,
+        connect_args={
+            "connect_timeout": max(1, int(timeout)),
+            "options": f"-c statement_timeout={int(timeout * 1000)}",
+        },
+    )
+
+
 def tokens(text: str) -> list[str]:
     return re.findall(r"\w+", text.casefold(), flags=re.UNICODE)
 

@@ -156,3 +156,13 @@ Scenarios 03, 04 and 05 were run from the command line on those databases, with 
 embeddings and answers. A wheel installed with only the core dependencies ran the README quickstart. This replaces
 the "not executed" entries above for those databases. The 10 model, PDF, proxy and evaluation-data cases are still
 not executed.
+
+## Release 0.5.0, 24 December 2026
+
+204 local tests pass; they use SQLite in place of PostgreSQL. 14 integration tests pass on real servers: 8 for tracking
+and 3 for search and live SQL on PostgreSQL 17 with pgvector 1.0, and one each on Qdrant 1.19.0, MySQL 8.4 and
+MariaDB 11.4. Elasticsearch was not run again.
+
+Two API processes with a stand-in model shared one chat through PostgreSQL. After the first was killed, the second
+continued the chat and answered 200 questions from 8 parallel clients. While PostgreSQL was stopped the API returned
+HTTP 503, and it recovered without a restart.

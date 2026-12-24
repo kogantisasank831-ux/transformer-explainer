@@ -242,3 +242,61 @@ def test_live_sql(dialect: str, tmp_path: Path) -> None:
         with engine.begin() as con:
             con.exec_driver_sql(f"DROP TABLE IF EXISTS {name}")
         engine.dispose()
+
+
+def test_vector_index_never_hides_rows_of_a_small_tenant(tmp_path: Path, monkeypatch: Any) -> None:
+    """An index walk that stops early must not lose permitted rows."""
+    require_env("RAG_TEST_POSTGRES_URL")
+    import random
+
+    import sqlalchemy as sa
+
+    from configurable_rag.adapters import postgres
+    from configurable_rag.types import Chunk
+
+    monkeypatch.setattr(postgres, "EXACT_ROWS", 0)  # always try the index first
+    config = Config.model_validate(
+        {
+            "models": {"embed": {"model": "openai/test-vector"}},
+            "storage": {"enabled": True, "backend": "pgvector", "connection_env": "RAG_TEST_POSTGRES_URL"},
+            "embeddings": {"enabled": True, "model": "embed", "dimensions": 8},
+            "metadata": {
+                "fields": {"tenant": {"type": "string", "required": True}},
+                "scope_fields": ["tenant"],
+            },
+        }
+    )
+    store = postgres.PostgresStore(config, "it_" + uuid.uuid4().hex[:12])
+    draw = random.Random(1)
+    try:
+        store.initialize()
+        for tenant, count, centre in (("big", 3000, 1.0), ("small", 5, -1.0)):
+            chunks = [
+                Chunk(
+                    id=f"{tenant}{i}",
+                    document_id=tenant,
+                    text="t",
+                    source="s",
+                    metadata={"tenant": tenant},
+                    vector=tuple(centre + draw.gauss(0, 0.3) for _ in range(8)),
+                )
+                for i in range(count)
+            ]
+            store.replace(tenant, chunks, None)
+        with store.engine.begin() as con:
+            con.execute(sa.text(f"ANALYZE {store.name}"))
+            names = set(
+                con.scalars(
+                    sa.text("SELECT indexname FROM pg_indexes WHERE tablename = :name"), {"name": store.name}
+                )
+            )
+        assert {f"{store.name}_hnsw", f"{store.name}_scope0"} <= names
+        # The question points at the big tenant, so the small tenant's rows are the farthest in the index.
+        hits = store.search("", [1.0] * 8, Condition(field="tenant", value="small"), "vector", 20)
+        assert {hit.chunk.id for hit in hits} == {f"small{i}" for i in range(5)}
+        assert [hit.score for hit in hits] == sorted((hit.score for hit in hits), reverse=True)
+        assert len(store.search("", [1.0] * 8, Condition(field="tenant", value="big"), "vector", 20)) == 20
+    finally:
+        with store.engine.begin() as con:
+            con.execute(sa.text(f"DROP TABLE IF EXISTS {store.name}"))
+        store.close()

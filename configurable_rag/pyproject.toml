@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "configurable-rag"
-version = "0.4.1"
+version = "0.5.0"
 description = "Opt-in, YAML-configured RAG with replaceable storage and live data tools"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
-dependencies = ["pydantic>=2.10,<3", "PyYAML>=6.0.2,<7"]
+dependencies = ["pydantic>=2.10,<3", "PyYAML>=6.0.2,<7", "SQLAlchemy>=2.0.36,<3", "psycopg[binary]>=3.2,<4"]
 
 [project.optional-dependencies]
 llm = ["litellm>=1.102.1,<2"]

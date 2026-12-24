@@ -41,11 +41,11 @@ validation varies between local real components and scripted model/service fixtu
 | Evidence checking and targeted retrieval | Implemented | `intelligence.py`; bounded document searches, clarification or abstention; no follow-up SQL generation |
 | Retrieved-text summarisation | Implemented as extractive compression | `summarisation.py`; validated exact passages, originals returned separately |
 | Tool-result summarisation | Implemented as row selection | `summarisation.py`; complete selected rows and provenance; no arithmetic or prose execution-history summary |
-| Session context and rolling summaries | Implemented | `summarisation.py`, `state.py`; scoped persistent history, question resolution, TTL and leases |
+| Session context and rolling summaries | Implemented | `summarisation.py`, `tracking.py`; scoped persistent history, question resolution, TTL and leases |
 | Freshness and source authority | Implemented within candidates | `freshness.py`; metadata dates and ordered authorities; does not find the newest version globally |
 | API concurrency and client reuse | Implemented per process | `runtime.py`, `api.py`; bounded workers, 429 overload, worker-owned reused clients |
-| Persistent monitoring | Implemented for answer requests | `state.py`, `pipeline.py`; latency, status, reported usage, failures, tools and escalation; no dashboard/cost estimation |
-| Feedback and evaluation improvement | Implemented | `state.py`, CLI/API; reviewed corrections exported; does not train/update models automatically |
+| Audit trail and usage | Implemented for every operation | `tracking.py`, `pipeline.py`; latency, status, reported usage, failures, tools and escalation; no dashboard/cost estimation |
+| Feedback and evaluation improvement | Implemented | `tracking.py`, CLI/API; reviewed corrections exported; does not train/update models automatically |
 | Real-data evaluation and quality gates | Harness implemented; real run pending | `evaluation.py`, integration runner; needs user-provided reviewed data and services |
 | Tests, packaging and container recipe | Implemented; deployment pending | pytest, wheel/sdist, `Containerfile`; live server/container/load validation still required |
 

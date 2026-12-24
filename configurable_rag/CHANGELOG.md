@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.5.0 (2026-12-24)
+
+PostgreSQL is now required. It keeps the chat history, token counts, response times, feedback and a full audit trail.
+See [docs/TRACKING.md](docs/TRACKING.md).
+
+### Upgrade
+
+1. Set `RAG_POSTGRES_URL`. The tables are created on first use.
+2. Delete `path` and `retention_days` from `sessions`, `monitoring` and `feedback`, and `state_path` from
+   `db_ingestion`. The error message names any that are left. Retention is now `tracking.retention_days`.
+3. With pgvector storage, run `rag init` once to add the new indexes. Writes to the table wait while they are built.
+
+Data in the old local SQLite files is not copied. Export reviewed feedback with 0.4.1 first if you need it. The first
+database import starts from the beginning, and cannot know which rows were deleted since the last one.
+
+### Added
+
+- `tracking` section, always on. One row per question, search, live query, ingestion, deletion and import, written
+  before the work starts, so failures and crashes are recorded too.
+- `rag audit`, `rag history`, `Rag.audit()`, `Rag.history()` and `GET /sessions/{id}`.
+- Chats, leases and database imports are shared safely between servers. A chat no longer depends on the folder the
+  package runs from.
+- `tracking.store_text: false` keeps questions, answers and tool parameters out of the record.
+- HNSW vector index and an index on the tenant fields for pgvector.
+
+### Changed
+
+- Every answer has a `request_id`. `monitoring` only switches the usage totals; recording does not depend on it.
+- `delete_session` also removes the chat's text and feedback from the record.
+- SQLAlchemy and psycopg are core dependencies.
+- `rag init` works without document storage, to prepare the tracking tables.
+
+### Measured
+
+pgvector, 100,000 generated chunks with 384 dimensions, top 20, PostgreSQL 17 in a small container:
+
+| Search | Exact | With index | Right results found |
+|---|---|---|---|
+| Tenant with 70,000 chunks | 34 ms | 5 ms | 99% |
+| Tenant with 2,000 chunks, index only | 4 ms | 20 ms | 87% |
+
+The index is slower and misses results for small tenants, so up to 10,000 permitted rows are compared exactly.
+Recording a request takes about 3 ms on a local PostgreSQL.
+
 ## 0.4.1 (2026-12-23)
 
 ### Upgrade
