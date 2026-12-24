@@ -85,7 +85,7 @@ def compress(rag: Rag, question: str, text: str, kind: str, budget: Budget) -> t
             raise ValueError("Summary exceeds output bound or does not compress")
     except (ValueError, KeyError, TypeError) as exc:
         raise IntegrationError("Invalid extractive summary; no answer generated") from exc
-    result = rag.rules.apply(result)
+    result = rag.rules.apply(result, "documents")
     rag._semantic_check(result, "retrieval" if kind == "document" else "tool", budget)
     budget.compression_cache[key] = result
     budget.originals[key] = text
@@ -126,7 +126,7 @@ def prepare_history(rag: Rag, state: dict[str, Any], budget: Budget) -> dict[str
                 raise ValueError("Summary too large")
         except ValueError as exc:
             raise IntegrationError("Invalid session summary") from exc
-        summary = rag.rules.apply(summary)
+        summary = rag.rules.apply(summary, "question")
         rag._semantic_check(summary, "input", budget)
         budget.trace.append({"event": "session_summarised", "turns": len(older)})
     elif older:

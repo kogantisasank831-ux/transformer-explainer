@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 ARG EXTRAS=api,llm,elasticsearch
 WORKDIR /app
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 RUN pip install --no-cache-dir ".[${EXTRAS}]" && useradd --uid 10001 --create-home rag
 COPY examples ./examples

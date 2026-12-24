@@ -1,0 +1,40 @@
+# SQL for your business databases. sql_mode in sql.yaml decides which part of this file is used:
+#   approved   only the queries under tools
+#   ai         only SQL that the AI writes, for the tables below
+#   both       the queries under tools first, and the AI writes the rest
+# A source is mariadb, mysql or postgresql, whichever you switched on in sql.yaml.
+
+# Your own queries. The AI reads the description to choose one, and fills in the parameters.
+tools:
+  stock:
+    source: mariadb
+    description: How many pieces of an item are in stock
+    sql: SELECT name, quantity FROM stock WHERE name = :item
+    parameters:
+      item: {type: string}
+  products:
+    source: mariadb
+    description: All products
+    sql: SELECT id, name, description, updated_at FROM products
+    max_rows: 10000
+  # A long query can have a file of its own: query_file: queries/revenue.sql
+
+# What AI-written SQL may read. Tables and columns that are not listed here cannot be reached.
+# `rag tables` prints every table of your databases to start from.
+tables:
+  mariadb:
+    stock:
+      description: What is in the warehouse now, one row for each item
+      columns:
+        name: Name of the item
+        quantity: Pieces, never negative
+      # Only the rows of the person who asks: column, and the trusted value it must equal.
+      # scope: {customer_id: customer_id}
+
+# Only for database_import_enabled in sql.yaml: results copied into the document search with `rag sync-db products`.
+jobs:
+  products:
+    tool: products
+    id_column: id
+    text_columns: [name, description]
+    metadata_columns: {updated_at: updated_at}

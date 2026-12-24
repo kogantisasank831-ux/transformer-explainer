@@ -4,8 +4,10 @@ You need Python 3.12 or 3.13. Docker is needed only if the databases should run 
 
 1. **Choose your parts.** Open `setup.html` in a browser and pick what you want. PostgreSQL is always
    required, and one source for answers: business data through SQL, a few files, or document search.
-   Download the `.env` file and put it in this folder.
-2. **Set up.** Open a terminal in this folder. This installs what you chose, starts the databases you asked for and
+   Download the settings and put `rag-settings.zip` in this folder. No need to unzip it.
+   For business data, first fill in `config/queries.yaml`: your own SQL queries, the tables that the AI may read, or
+   both. `python3 start.py tables` prints every table to start from. See [docs/SQL.md](docs/SQL.md).
+2. **Set up.** Open a terminal in this folder. This puts the settings in place, installs what you chose, starts the databases you asked for and
    tests every connection:
 
    ```bash
@@ -15,7 +17,7 @@ You need Python 3.12 or 3.13. Docker is needed only if the databases should run 
    On Windows, type `py` instead of `python3`.
 3. **Add what you chose.** Skip the lines for parts that are off. The page lists the right ones for you.
 
-   - Business data: write the SQL queries in `queries.yaml`.
+   - AI-written SQL: see what the AI writes with `python3 start.py sql "Your question"`.
    - A few files: put them in the folder `context` and turn them into Markdown. For the example:
 
      ```bash
@@ -43,10 +45,12 @@ You need Python 3.12 or 3.13. Docker is needed only if the databases should run 
 
 | To | Do |
 |---|---|
-| Change a choice | Open `setup.html`, load your `.env` with "Change an existing .env file", download it again and rerun `start.py` |
-| Read your business data | Write the SQL queries in `queries.yaml` and the `queries` folder. Nothing else can run |
+| Change a setting | Edit its file in the folder `config`. Every line says what it does. Passwords and keys are in `.env` |
+| Change it on the page | Open `setup.html`, load `.env` and the files in `config` with "Change existing settings", download again and rerun `start.py` |
+| Choose who writes the SQL: you, the AI or both | `sql_mode` in `config/sql.yaml`; see [docs/SQL.md](docs/SQL.md) |
+| Choose when guardrails run | `guardrail_stages` in `config/guardrails.yaml`; see [docs/GUARDRAILS.md](docs/GUARDRAILS.md) |
 | Choose between SQL, a few files and document search | See [docs/SOURCES.md](docs/SOURCES.md) |
-| Filter by your own fields | Edit `fields.yaml` and set `RAG_FIELDS_FILE=fields.yaml` |
+| Filter by your own fields | Edit `config/fields.yaml` and set `fields_file: config/fields.yaml` in `config/ingestion.yaml` |
 | Change the code | Edit `src/configurable_rag`. Changes work at once, without installing again |
 | Read PDFs, scans or Office files, or split differently | See [docs/INGESTION.md](docs/INGESTION.md) |
 | Start the HTTP API | Switch it on in `setup.html`, then run `python3 start.py serve` |
@@ -56,9 +60,9 @@ After changing the search database, the embedding model or the fields, ingest yo
 
 ## If something fails
 
-- `start.py` stops at the first problem and names it. Correct the choice in `setup.html` and run `start.py` again.
+- `start.py` stops at the first problem and names it. Correct it in the file it names and run `start.py` again.
 - "password authentication failed" after a new download: the database in Docker keeps its first password. Copy
-  `.env` from the old folder, or load it in `setup.html`.
+  `.env` from the old folder.
 - "port is already allocated": another program uses port 5433, 9200 or 6333. Stop it, or change the port in both
   `compose.yaml` and `.env`.
 

@@ -1,16 +1,36 @@
 # Guardrails
 
 Guardrails refuse or clean up questions, documents and answers. All are off until you choose them on the setup page or
-in `.env`. Set `RAG_GUARDRAILS_ENABLED=true` first, then any of these:
+in `config/guardrails.yaml`. `RAG_TOPIC_PROMPT` below is `topic_prompt` in that file.
+
+## When they run
+
+`guardrail_stages` chooses the moments. A moment that is left out has no guardrails at all, not even hidden personal data.
+
+| Your project needs | Set |
+|---|---|
+| Nothing | `guardrails_enabled: false` |
+| Only a check of the answer | `guardrail_stages: [answer]` |
+| Input and output | `guardrail_stages: [question, answer]` |
+| Input, retrieval and output | `guardrail_stages: [question, documents, answer]` (default) |
+
+- `question`: before any other model sees it.
+- `documents`: after retrieval, for passages, business data and context files, and when a document is added.
+- `answer`: after generation, before a person sees it.
+
+Each rule can look at fewer moments than these with its own `..._CHECKS` setting. A rule left with no moment is an error,
+because it would never run.
+
+## Which rules run
 
 | Guardrail | Settings | Looks at | Uses the AI |
 |---|---|---|---|
-| Hide personal data | `RAG_HIDE_PERSONAL_DATA=email,phone,card,iban` | Question, documents, answer | No |
+| Hide personal data | `RAG_HIDE_PERSONAL_DATA`: email, phone, card, iban; `RAG_PERSONAL_DATA_CHECKS` | Question, documents, answer | No |
 | Stay on topic | `RAG_TOPIC_CHECK_ENABLED`, `RAG_TOPIC_PROMPT` | Question | Yes |
-| Hidden instructions | `RAG_INJECTION_CHECK_ENABLED`, `RAG_INJECTION_PROMPT` | Question, documents | Yes |
-| Unsafe content | `RAG_CONTENT_SAFETY_ENABLED`, `RAG_CONTENT_SAFETY_PROMPT` | Question, documents, answer | Yes |
+| Hidden instructions | `RAG_INJECTION_CHECK_ENABLED`, `RAG_INJECTION_PROMPT`, `RAG_INJECTION_CHECKS` | Question, documents | Yes |
+| Unsafe content | `RAG_CONTENT_SAFETY_ENABLED`, `RAG_CONTENT_SAFETY_PROMPT`, `RAG_CONTENT_SAFETY_CHECKS` | Question, documents, answer | Yes |
 | Your own rules, up to three | `RAG_OWN_RULE_1_ENABLED`, `RAG_OWN_RULE_1_PROMPT`, `RAG_OWN_RULE_1_CHECKS`; the same with `2` and `3` | What you list in `CHECKS`: `question`, `documents`, `answer` | Yes |
-| Your own patterns | `RAG_BLOCK_PATTERN` refuses, `RAG_REDACT_PATTERN` hides | Question, documents, answer | No |
+| Your own patterns | `RAG_BLOCK_PATTERN` refuses, `RAG_REDACT_PATTERN` hides; `RAG_PATTERN_CHECKS` | Question, documents, answer | No |
 
 `RAG_BLOCKED_MESSAGE` is what a person sees when something is refused. The API sends it with HTTP 403. The audit trail
 names the rule that refused, so you can see why with `rag audit`.
@@ -46,14 +66,15 @@ rag guard "Ana earns 50,000" --as answer      # or --as documents
   digits counts as a phone number. Names and addresses are not found. In documents it is removed when they are added, so
   documents added earlier keep it in the database; it is still hidden in answers.
 
-## In rag.yaml
+## More than three rules of your own
 
-`guardrails.custom` takes any number of rules with names of your choice. Each guard can have its own `model`,
+`guardrails.custom` in `rag.yaml`, or under `advanced` in `config/guardrails.yaml`, takes any number of rules with names of your choice. Each guard can have its own `model`,
 `threshold` and `applies_to`:
 
 ```yaml
 guardrails:
   enabled: true
+  stages: [question, answer]
   message: Sorry, I cannot help with that.
   redact_types: [email, phone]
   topic: {enabled: true, model: judge, prompt: Leave and holidays}

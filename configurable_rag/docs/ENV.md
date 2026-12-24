@@ -1,45 +1,79 @@
-# Settings in .env
+# Settings
 
-The easiest way is the setup page: open [setup.html](../setup.html) in a browser, choose the parts, and download the
-file. The page works offline and sends nothing anywhere. It shows what is still missing, the commands that follow,
-and can load an existing `.env` to change it. `rag setup` writes the page again after you add a setting of your own to
-`SETTINGS` in `src/configurable_rag/settings.py`; how the page shows it is set in `setup_page.py`.
+Passwords and keys are in `.env`. Everything else is in the folder `config`, one file for each part:
 
-To write it by hand, put a file named `.env` in a folder, together with your query files if you use business data. That folder is all the
-package needs; `rag.yaml` is optional.
+| File | What it sets |
+|---|---|
+| `config/sql.yaml` | Business databases, who writes the SQL; see [SQL.md](SQL.md) |
+| `config/queries.yaml` | Your SQL queries, and the tables that the AI may read |
+| `config/context.yaml` | A few files that the AI reads whole; see [SOURCES.md](SOURCES.md) |
+| `config/search.yaml` | Document search, embeddings, reranking |
+| `config/ingestion.yaml` | How documents are read and split; see [INGESTION.md](INGESTION.md) |
+| `config/fields.yaml` | Your own document fields and access rules |
+| `config/model.yaml` | The AI model, its backup and its limits |
+| `config/quality.yaml` | Answer checks, planning, JSON answers |
+| `config/guardrails.yaml` | Which guardrails run, when, and with which prompts; see [GUARDRAILS.md](GUARDRAILS.md) |
+| `config/chat.yaml` | Follow-up questions |
+| `config/service.yaml` | HTTP API, metrics, feedback |
+| `config/tracking.yaml` | Chat history and audit trail in PostgreSQL |
+
+**One name in two forms.** The guides write settings as variables, such as `RAG_TOPIC_PROMPT`. In a file it is the same
+name in small letters without `RAG_`: `topic_prompt`.
+
+## Making the files
+
+- **Setup page:** open [setup.html](../setup.html), choose the parts and download `rag-settings.zip` into the package
+  folder. `start.py` puts the files in place. The page works offline and sends nothing anywhere.
+- **By hand:** the download has the folder `config` with every setting, its meaning and its default. Everything is off.
+
+In a folder of your own:
 
 ```bash
 mkdir my-rag && cd my-rag
-rag env > .env      # every setting, with its meaning; fill in RAG_POSTGRES_URL and switch on a source
+rag config          # writes config/ with every setting
+rag env > .env      # every secret; fill in RAG_POSTGRES_URL
 rag check           # tests every connection and says what is wrong
 rag init
-rag ingest handbook.md   # with RAG_SEARCH_ENABLED=true; or rag convert handbook.pdf with context files
 rag ask "How much annual leave do I get?"
 ```
 
-`RAG_POSTGRES_URL` is required, and at least one source for answers: a business database, `RAG_CONTEXT_FILES_ENABLED` or
-`RAG_SEARCH_ENABLED`. [SOURCES.md](SOURCES.md) helps to choose. `rag check` names the `pip install` extra when a chosen part needs one, and `rag extras` lists all of them. Add `RAG_AI_MODEL` to get answers instead of rows or search results. The complete list is
-in [examples/starter/.env.example](../examples/starter/.env.example), next to example query and field files.
+`RAG_POSTGRES_URL` is required, and at least one source for answers; [SOURCES.md](SOURCES.md) helps to choose.
+`rag check` names the `pip install` extra when a chosen part needs one, and `rag extras` lists all of them.
 
 ## Choosing parts
 
 | To use | Set |
 |---|---|
-| A few files, without search | `RAG_CONTEXT_FILES_ENABLED=true`; see [SOURCES.md](SOURCES.md#context-files) |
-| Search in documents | `RAG_SEARCH_ENABLED=true`. The rows about documents below need it |
-| MariaDB for documents | `RAG_SEARCH_DATABASE=mariadb` and `RAG_SEARCH_MARIADB_URL`; see [below](#documents-in-mariadb) |
-| Guardrails | `RAG_GUARDRAILS_ENABLED=true` and the rules you want; see [GUARDRAILS.md](GUARDRAILS.md) |
-| Elasticsearch or Qdrant for documents | `RAG_SEARCH_DATABASE=elasticsearch` and `RAG_ELASTICSEARCH_URL`, or the same for `qdrant` |
-| Live data from MariaDB | `RAG_MARIADB_ENABLED=true`, `RAG_MARIADB_URL` and a query in `queries.yaml` |
-| Search by meaning | `RAG_EMBEDDING_ENABLED=true`, the model and its dimensions; PostgreSQL also needs `CREATE EXTENSION vector` |
-| PDFs, scans, Office files, another way to split | `RAG_FILE_TYPES` and the settings in [INGESTION.md](INGESTION.md) |
-| Documents sent to the API | `RAG_API_DOCUMENTS_ENABLED=true` |
-| Follow-up questions | `RAG_CHAT_ENABLED=true` |
-| Answer checks | `RAG_ANSWER_CHECK_ENABLED=true` |
+| A few files, without search | `context_files_enabled: true` in `context.yaml` |
+| Search in documents | `search_enabled: true` in `search.yaml`. The rows about documents below need it |
+| MariaDB, Elasticsearch or Qdrant for documents | `search_database` in `search.yaml`, and the address in `.env`. For MariaDB see [below](#documents-in-mariadb) |
+| Live data from MariaDB | `mariadb_enabled: true` in `sql.yaml`, `RAG_MARIADB_URL` in `.env`, and `queries.yaml` |
+| SQL written by the AI | `sql_mode: ai` or `both` in `sql.yaml`, and `tables` in `queries.yaml` |
+| Guardrails | `guardrails_enabled: true` and the rules you want in `guardrails.yaml` |
+| Search by meaning | `embedding_enabled: true`, the model and its dimensions in `search.yaml`; PostgreSQL also needs `CREATE EXTENSION vector` |
+| PDFs, scans, Office files, another way to split | `file_types` and more in `ingestion.yaml` |
+| Follow-up questions | `chat_enabled: true` in `chat.yaml` |
+| Answer checks | `answer_check_enabled: true` in `quality.yaml` |
 
-Set a switch to `false`, or leave its line empty, to turn the part off. Connection details of a part that is off are
-ignored, so you can switch back without typing them again. Changing the search database does not move documents:
-run `rag init` and ingest them again.
+Set a switch to `false` to turn the part off. Details of a part that is off are ignored, so you can switch back without
+typing them again. Changing the search database does not move documents: run `rag init` and ingest them again.
+
+## In containers
+
+Mount `config` as a ConfigMap or volume and pass the secrets as variables. Any setting can be a variable too: with
+`RAG_SEARCH_RESULTS=8` set on the server, `search_results` in the file is ignored.
+
+## Finer details
+
+Every file can have a part `advanced`, with the names from [CONFIGURATION.md](CONFIGURATION.md). For example, in
+`config/guardrails.yaml`:
+
+```yaml
+advanced:
+  guardrails:
+    custom:
+      prices: {enabled: true, model: ai, prompt: Never promise a discount., applies_to: [answer], threshold: 0.8}
+```
 
 ## Databases on your own computer
 
@@ -49,13 +83,14 @@ from that computer only. For production, use your own servers.
 
 ## Rules
 
-- A misspelled name in `.env`, or a part without the part it depends on, stops the start and names the setting.
-- Variables set on the server win over `.env`.
-- With both files, `.env` wins over `rag.yaml`, and `rag.yaml` keeps everything `.env` does not mention. Use it for
-  details without a setting, such as load balancing between deployments.
-- Put values with spaces, quotes or `#` between single quotes. Percent-encode special characters in the password of a
+- A misspelled name or file, a secret in `config`, or a part without the part it depends on stops the start with a
+  message that names it.
+- Variables set on the server win over `.env`, `.env` wins over `config`, and `config` wins over `rag.yaml`.
+- `rag.yaml` is optional, for projects that want one file. With it, keep only the lines in `config` that should win.
+- An empty line means the default. A list that must not be empty is refused as `[]`.
+- In `.env`, put values with spaces, quotes or `#` between single quotes. Percent-encode special characters in the password of a
   database address: `p@ss` becomes `p%40ss`.
-- Chats need to know who is asking. The API uses `RAG_API_SCOPE`; Python and command-line callers pass a scope with
+- Chats need to know who is asking. The API uses `api_scope` in `service.yaml`; Python and command-line callers pass a scope with
   `user_id`.
 - Keep `.env` out of git: it contains passwords. One Python process should use one folder.
 

@@ -128,7 +128,7 @@ def test_filters_tools_and_scope_survive(corpus: Rag, monkeypatch: Any) -> None:
     seen = []
     original = rag.retrieve
     monkeypatch.setattr(rag, "retrieve", lambda *a, **k: seen.append(k) or original(*a, **k))
-    monkeypatch.setattr(rag.rules, "apply", lambda text: text)
+    monkeypatch.setattr(rag.rules, "apply", lambda text, place: text)
     search = rag._storage
     down = [True]
 

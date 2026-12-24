@@ -88,7 +88,7 @@ def evidence(rag: Rag, budget: Budget) -> list[dict[str, Any]]:
     """The files as sources for one question, after the guardrails for documents."""
     entries = []
     for file in read(rag.config, rag.base):
-        text = rag.rules.apply(file["text"])
+        text = rag.rules.apply(file["text"], "documents")
         _check(rag, text, budget)
         entries.append(
             {

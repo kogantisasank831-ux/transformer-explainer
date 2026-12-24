@@ -4,7 +4,7 @@ You need this page only for document search. With SQL alone or a few files, leav
 [SOURCES.md](SOURCES.md).
 
 Every document goes through the same steps: receive the file, read its text, check it with the guardrails, split it
-into passages, save the passages. You choose how to **send**, **read** and **split**: in `.env` or the setup page for
+into passages, save the passages. You choose how to **send**, **read** and **split**: in `config/ingestion.yaml` or the setup page for
 all documents, or in a single call for one document.
 
 ## Sending

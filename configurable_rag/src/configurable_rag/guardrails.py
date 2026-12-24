@@ -7,7 +7,7 @@ import math
 import re
 from typing import Any, Callable
 
-from .config import Guardrails, SemanticGuard
+from .config import Guardrails, Place, SemanticGuard
 from .errors import GuardrailBlocked, IntegrationError
 from .models import Budget, parse_json, prompt_json
 from .types import Gateway
@@ -70,16 +70,18 @@ class Rules:
     def __init__(self, config: Guardrails) -> None:
         self.config = config
 
-    def apply(self, text: str) -> str:
-        if not self.config.enabled or self.config.mode != "local_rules":
+    def apply(self, text: str, place: Place) -> str:
+        cfg = self.config
+        if not cfg.enabled or cfg.mode != "local_rules":
             return text
-        for pattern in self.config.blocked_patterns:
-            if re.search(pattern, text, flags=re.I):
-                raise GuardrailBlocked("Configured content rule blocked the request/response")
-        for pattern in self.config.redact_patterns:
-            text = re.sub(pattern, "[REDACTED]", text, flags=re.I)
+        if place in cfg.at(cfg.patterns_apply_to):
+            for pattern in cfg.blocked_patterns:
+                if re.search(pattern, text, flags=re.I):
+                    raise GuardrailBlocked("Configured content rule blocked the request/response")
+            for pattern in cfg.redact_patterns:
+                text = re.sub(pattern, "[REDACTED]", text, flags=re.I)
         for kind, (pattern, valid) in PERSONAL.items():
-            if kind in self.config.redact_types:
+            if kind in cfg.redact_types and place in cfg.at(cfg.redact_types_apply_to):
                 text = re.sub(
                     pattern, lambda found, valid=valid: "[REDACTED]" if valid(found[0]) else found[0], text
                 )

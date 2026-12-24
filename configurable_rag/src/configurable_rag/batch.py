@@ -127,7 +127,7 @@ def sync_database(rag: Rag, name: str, parameters: dict[str, Any], scope: dict[s
             if job.watermark_parameter in args:
                 raise ConfigurationError("The checkpoint owns the watermark parameter")
             args[job.watermark_parameter] = watermark
-        result = rag.query_tool(job.tool, args, scope=scope)
+        result = rag.query_tool(job.tool, args, scope=scope, _job=True)
         if result["truncated"]:
             raise IntegrationError(
                 "Sync query was truncated; increase max_rows or narrow the query. Checkpoint retained"

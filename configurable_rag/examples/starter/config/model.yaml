@@ -1,0 +1,40 @@
+# AI model. Passwords and keys belong in .env, not here.
+
+# Write answers. Empty: on when RAG_AI_MODEL is filled in.
+ai_enabled:
+
+# Model, for example openai/your-model.
+ai_model:
+
+# Address, only for a self-hosted or compatible server: AI model.
+ai_url:
+
+# 0 to 2, or none for reasoning models that refuse it.
+ai_temperature: "0"
+
+# Longest answer.
+ai_max_tokens: 1024
+
+# Withhold answers that name no source.
+require_sources: true
+
+# Use another model when the first is unavailable. Needs ai_enabled.
+backup_enabled: false
+
+# Backup model, for example openai/your-model.
+backup_model:
+
+# Address, only for a self-hosted or compatible server: Backup model.
+backup_url:
+
+# Try a failed model call again. Needs ai_enabled.
+retry_enabled: false
+
+# Share calls between deployments listed in rag.yaml. Needs ai_enabled.
+routing_enabled: false
+
+# Most model calls for one question.
+max_model_calls: 24
+
+# Longest time for one question.
+request_seconds: 120

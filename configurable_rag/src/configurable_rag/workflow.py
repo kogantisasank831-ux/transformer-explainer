@@ -12,7 +12,7 @@ from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Callable, TypedDict
 
 from . import __version__
-from .config import Condition, Config, Group
+from .config import WRITE_SQL, Condition, Config, Group
 from .errors import ConfigurationError, FeatureDisabled, IntegrationError
 from .intelligence import InvalidDecision, PlannedTool, plan_question, review_evidence, validate_tools
 from .models import Budget, evidence_view, prompt_json
@@ -79,7 +79,7 @@ def stop(run: Run, status: str, message: str, *, sources: bool = False) -> dict[
 
 
 def clarify(run: Run, message: str, *, sources: bool = False) -> dict[str, Any]:
-    clean = run.rag.rules.apply(message)
+    clean = run.rag.rules.apply(message, "answer")
     run.rag._semantic_check(clean, "output", run.budget)
     return stop(run, "needs_clarification", clean, sources=sources)
 
@@ -136,6 +136,8 @@ def plan(run: Run, state: State) -> dict[str, Any]:
             raise FeatureDisabled("Live data is disabled")
         if len(calls) > cfg.live_data.max_tools:
             raise IntegrationError("Too many live tools requested")
+        if any(call.name == WRITE_SQL for call in calls):
+            validate_tools(rag, calls, run.scope)
     else:
         try:
             validate_tools(rag, calls, run.scope)  # before any model sees the question
@@ -178,12 +180,34 @@ def plan(run: Run, state: State) -> dict[str, Any]:
     }
 
 
+def compose(run: Run, state: State) -> dict[str, Any]:
+    """Have the AI write the queries that no approved one covers. Each is checked and tried without reading rows."""
+    from .written_sql import write
+
+    calls = []
+    for call in state["tools"]:
+        if call["name"] == WRITE_SQL:
+            wanted = call["parameters"]
+            sql = write(
+                run.rag, wanted["database"], wanted["request"], state["resolved"], run.scope, run.budget
+            )
+            if sql is None:
+                continue
+            call = {"name": WRITE_SQL, "parameters": {"database": wanted["database"], "sql": sql}}
+        calls.append(call)
+    return {"tools": calls}
+
+
 def fetch(run: Run, state: State) -> dict[str, Any]:
     """Run the live queries first: a combined answer must not rest on documents alone if SQL fails."""
     live = []
     for call in state["tools"]:
         run.budget.remaining()
-        data = run.rag.live.execute(call["name"], call["parameters"], run.scope, run.budget)
+        if call["name"] == WRITE_SQL:
+            written = call["parameters"]
+            data = run.rag.live.execute_written(written["database"], written["sql"], run.scope, run.budget)
+        else:
+            data = run.rag.live.execute(call["name"], call["parameters"], run.scope, run.budget)
         run.rag._semantic_check(prompt_json(data), "tool", run.budget)
         live.append(data)
         run.budget.trace.append({"event": "planned_tool", "name": call["name"]})
@@ -303,7 +327,7 @@ def write(run: Run, state: State) -> dict[str, Any]:
         response = rag.gateway.call_structured(model, messages, run.budget, schema)
     else:
         response = rag.gateway.call(model, messages, run.budget)
-    return {"draft": {"text": rag.rules.apply(response.text), "model": response.model}}
+    return {"draft": {"text": rag.rules.apply(response.text, "answer"), "model": response.model}}
 
 
 def check(run: Run, state: State) -> dict[str, Any]:
@@ -365,6 +389,12 @@ def check(run: Run, state: State) -> dict[str, Any]:
 def after_plan(state: State) -> str:
     if "result" in state:
         return END
+    if any(call["name"] == WRITE_SQL for call in state["tools"]):
+        return "compose"
+    return after_compose(state)
+
+
+def after_compose(state: State) -> str:
     return "fetch" if state["tools"] else after_fetch(state)
 
 
@@ -400,7 +430,17 @@ def build(reviewed: bool) -> Any:
         return END if "result" in state else "search" if state["queries"] else "write"
 
     graph = StateGraph(State, context_schema=Run)
-    actions = [understand, plan, fetch, search, gather, write, check, *([review] if reviewed else [])]
+    actions = [
+        understand,
+        plan,
+        compose,
+        fetch,
+        search,
+        gather,
+        write,
+        check,
+        *([review] if reviewed else []),
+    ]
     for action in actions:
         graph.add_node(action.__name__, step(action))
     following = "review" if reviewed else "write"
@@ -410,7 +450,8 @@ def build(reviewed: bool) -> Any:
 
     graph.add_edge(START, "understand")
     graph.add_edge("understand", "plan")
-    choose("plan", after_plan, "fetch", "search", "gather", END)
+    choose("plan", after_plan, "compose", "fetch", "search", "gather", END)
+    choose("compose", after_compose, "fetch", "search", "gather")
     choose("fetch", after_fetch, "search", "gather")
     graph.add_edge("search", "gather")
     choose("gather", after_gather, following, END)
@@ -430,7 +471,7 @@ def run_workflow(run: Run, request_id: str, inputs: State | None, saver: Any) ->
     options: dict[str, Any] = {
         "configurable": {"thread_id": request_id},
         # A backstop: the call budget and deadline stop a request much earlier.
-        "recursion_limit": 12 + 3 * cfg.followup_retrieval.max_rounds + 2 * cfg.escalation.max_attempts,
+        "recursion_limit": 13 + 3 * cfg.followup_retrieval.max_rounds + 2 * cfg.escalation.max_attempts,
     }
     settings = fingerprint(cfg)
     try:

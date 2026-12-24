@@ -25,6 +25,7 @@ class Deployment(Strict):
     name: str
     model: str | None = None
     model_env: str | None = None
+    api_base: str | None = None
     api_base_env: str | None = None
     api_key_env: str | None = None
     weight: float = Field(1.0, gt=0)
@@ -50,6 +51,7 @@ class Routing(Feature):
 class Model(Strict):
     model: str | None = None
     model_env: str | None = None
+    api_base: str | None = None
     api_base_env: str | None = None
     api_key_env: str | None = None
     temperature: float | None = Field(0, ge=0, le=2)  # null: do not send (reasoning models)
@@ -60,7 +62,7 @@ class Model(Strict):
     @model_validator(mode="after")
     def check(self) -> Model:
         if self.deployments:
-            if self.model or self.model_env or self.api_base_env or self.api_key_env:
+            if self.model or self.model_env or self.api_base or self.api_base_env or self.api_key_env:
                 raise ValueError("Use deployments or a single model endpoint, not both")
             if len({d.name for d in self.deployments}) != len(self.deployments):
                 raise ValueError("Deployment names must be unique")
@@ -386,6 +388,10 @@ class EvaluationConfig(Feature):
     max_unanswered_rate: float | None = Field(None, ge=0, le=1)
 
 
+Place = Literal["question", "documents", "answer"]
+PLACES: tuple[Place, ...] = get_args(Place)
+
+
 class SemanticGuard(Feature):
     provider: Literal["llm", "transformers"] = "llm"
     model: str | None = None
@@ -393,7 +399,7 @@ class SemanticGuard(Feature):
     # What to look for, in your own words. The package adds the answer format around it.
     prompt: str | None = Field(None, min_length=1, max_length=8000)
     # Empty: the usual places for this guard, see Guardrails.semantic().
-    applies_to: list[Literal["question", "documents", "answer"]] | None = Field(None, min_length=1)
+    applies_to: list[Place] | None = Field(None, min_length=1)
     blocked_labels: list[str] = ["unsafe"]
     policies: list[str] = Field(default_factory=list)
     max_segment_chars: int = Field(2000, ge=100, le=20000)
@@ -437,6 +443,8 @@ class Retry(Feature):
 
 
 class Guardrails(Feature):
+    # When guardrails run at all: on the question, on what was found or added, on the written answer.
+    stages: list[Place] = Field(list(PLACES), min_length=1)
     injection_detection: SemanticGuard = Field(default_factory=SemanticGuard)
     content_safety: SemanticGuard = Field(default_factory=SemanticGuard)
     topic: SemanticGuard = Field(default_factory=SemanticGuard)  # prompt: what questions may be about
@@ -447,6 +455,8 @@ class Guardrails(Feature):
     blocked_patterns: list[str] = Field(default_factory=list)
     redact_patterns: list[str] = Field(default_factory=list)
     redact_types: list[Literal["email", "phone", "card", "iban"]] = Field(default_factory=list)
+    patterns_apply_to: list[Place] = Field(list(PLACES), min_length=1)  # blocked_ and redact_patterns
+    redact_types_apply_to: list[Place] = Field(list(PLACES), min_length=1)
     message: str | None = Field(None, max_length=1000)  # shown to the person whose question is refused
 
     @model_validator(mode="after")
@@ -456,18 +466,30 @@ class Guardrails(Feature):
         for name, guard in {"topic": self.topic, **self.custom}.items():
             if guard.enabled and guard.provider == "llm" and not guard.prompt:
                 raise ValueError(f"guard {name} needs a prompt")
+        # A rule that never runs would give a false sense of safety.
+        used = {name: guard.applies_to or [] for name, guard in self.semantic().items()}
+        if self.blocked_patterns or self.redact_patterns:
+            used["patterns"] = self.at(self.patterns_apply_to)
+        if self.redact_types:
+            used["redact_types"] = self.at(self.redact_types_apply_to)
+        for name, places in used.items():
+            if self.enabled and not places:
+                raise ValueError(f"guard {name} looks only at stages that are not in guardrails.stages")
         return self
+
+    def at(self, places: list[Place]) -> list[Place]:
+        return [place for place in places if place in self.stages]
 
     def semantic(self) -> dict[str, SemanticGuard]:
         """The guards that are on, each with the places where it looks."""
-        usual: list[tuple[str, SemanticGuard, list[str]]] = [
+        usual: list[tuple[str, SemanticGuard, list[Place]]] = [
             ("injection", self.injection_detection, ["question", "documents"]),
             ("content", self.content_safety, ["question", "documents", "answer"]),
             ("topic", self.topic, ["question"]),
             *((name, guard, ["question", "answer"]) for name, guard in self.custom.items()),
         ]
         return {
-            name: guard.model_copy(update={"applies_to": guard.applies_to or places})
+            name: guard.model_copy(update={"applies_to": self.at(guard.applies_to or places)})
             for name, guard, places in usual
             if guard.enabled
         }
@@ -486,13 +508,60 @@ class DataSource(Strict):
 class Tool(Strict):
     source: str
     description: str
-    query_file: str
+    query_file: str | None = None
+    sql: str | None = None  # the query itself, instead of a file
     parameters: dict[str, ToolParameter] = Field(default_factory=dict)
     max_rows: int = Field(100, ge=1, le=10000)
     timeout_seconds: int = Field(5, ge=1, le=60)
 
+    @model_validator(mode="after")
+    def check(self) -> Tool:
+        if bool(self.query_file) == bool(self.sql):
+            raise ValueError("A query needs either sql or query_file")
+        return self
+
+
+class ReadableTable(Strict):
+    """A table that AI-written SQL may read. Nothing outside these columns can be reached."""
+
+    description: str | None = Field(None, max_length=2000)
+    columns: dict[str, str | None] = Field(min_length=1)  # name: what it means
+    # Column: trusted value. Every query then sees only the rows of the person who asks.
+    scope: dict[str, str] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def names(self) -> ReadableTable:
+        for name in (*self.columns, *self.scope):
+            if not re.fullmatch(r"[\w$ ]{1,128}", name):
+                raise ValueError("column names may contain only letters, digits, spaces, _ and $")
+        return self
+
+
+class WrittenSQL(Strict):
+    """SQL that the AI writes. Used when live_data.mode is ai or both."""
+
+    model: str | None = None
+    rules: str | None = Field(None, max_length=20000)
+    tables: dict[str, dict[str, ReadableTable]] = Field(default_factory=dict)  # by source
+    max_rows: int = Field(100, ge=1, le=10000)
+    timeout_seconds: int = Field(10, ge=1, le=60)
+    repairs: int = Field(1, ge=0, le=3)  # how often a query that does not work may be corrected
+
+    @model_validator(mode="after")
+    def names(self) -> WrittenSQL:
+        for name in (name for tables in self.tables.values() for name in tables):
+            if not re.fullmatch(r"[\w$]{1,128}(\.[\w$]{1,128})?", name):
+                raise ValueError("write a readable table as table or schema.table")
+        return self
+
+
+WRITE_SQL = "write_sql"  # the name under which the AI asks for a query to be written
+
 
 class LiveData(Feature):
+    # approved: only the queries in tools; ai: only queries the AI writes; both: approved ones first.
+    mode: Literal["approved", "ai", "both"] = "approved"
+    written: WrittenSQL = Field(default_factory=WrittenSQL)
     sources: dict[str, DataSource] = Field(default_factory=dict)
     tools: dict[str, Tool] = Field(default_factory=dict)
     # Default is explicit tool invocation; automatic routing is separately opt-in.
@@ -772,7 +841,16 @@ class Config(Strict):
                 )
             # Lists are one-level: they are not recursively expanded.
         if self.live_data.enabled:
-            require(bool(self.live_data.tools), "live_data requires tools")
+            live = self.live_data
+            require(live.mode != "approved" or bool(live.tools), "live_data requires tools")
+            require(WRITE_SQL not in live.tools, f"{WRITE_SQL} is reserved; give the query another name")
+            if live.mode != "approved":
+                require(any(live.written.tables.values()), "AI-written SQL requires live_data.written.tables")
+                require(set(live.written.tables) <= set(live.sources), "tables reference an undefined source")
+                require(
+                    live.auto_route or self.planning.enabled, "AI-written SQL requires auto_route or planning"
+                )
+                model(live.written.model)
             for tool in self.live_data.tools.values():
                 require(tool.source in self.live_data.sources, "tool references undefined source")
             if self.live_data.auto_route:
@@ -910,6 +988,8 @@ class Config(Strict):
                     active.append(self.retrieval.recovery.model)
                 if self.live_data.enabled and self.live_data.auto_route:
                     active.append(self.live_data.router_model)
+                if self.live_data.enabled and self.live_data.mode != "approved":
+                    active.append(self.live_data.written.model)
                 if self.retrieval_scoring.enabled and self.retrieval_scoring.method == "llm_relevance":
                     active.append(self.retrieval_scoring.model)
                 if self.reads_files and self.ingestion.vision_model:
@@ -943,16 +1023,21 @@ def _mapping(loader: UniqueLoader, node: yaml.MappingNode, deep: bool = False) -
 UniqueLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _mapping)
 
 
-def read_yaml(path: Path) -> dict[str, Any]:
+def read_yaml(path: Path, *, empty: bool = False) -> dict[str, Any]:
     try:
         if path.stat().st_size > 1024 * 1024:
             raise ConfigurationError("Configuration file exceeds 1 MiB")
-        value = yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueLoader)
+        value = yaml.load(path.read_text(encoding="utf-8-sig"), Loader=UniqueLoader)
+        if value is None and empty:  # only comments
+            return {}
         if not isinstance(value, dict):
             raise ConfigurationError("Configuration must be a mapping")
         return value
-    except (OSError, yaml.YAMLError, RecursionError) as exc:
-        raise ConfigurationError(f"Cannot read configuration: {path.name}") from exc
+    except (OSError, UnicodeError, yaml.YAMLError, RecursionError) as exc:
+        # The place, but never the text around it: it could be a password.
+        mark = getattr(exc, "problem_mark", None)
+        where = f", line {mark.line + 1}: this is not valid YAML" if mark else ""
+        raise ConfigurationError(f"Cannot read configuration: {path.name}{where}") from exc
 
 
 def locate(path: str | Path | None = None) -> tuple[Path, Path | None]:
@@ -965,8 +1050,11 @@ def locate(path: str | Path | None = None) -> tuple[Path, Path | None]:
 
 
 def load_config(path: str | Path | None = None) -> Config:
-    """Read a folder's .env and rag.yaml. Either is enough; .env and the environment win over rag.yaml."""
-    from .settings import BY_NAME, apply, load_env_file, unknown_names
+    """Read a folder: secrets from .env, everything else from config/, rag.yaml or both.
+
+    Variables that are set win over .env, .env wins over config/, and config/ wins over rag.yaml.
+    """
+    from .settings import BY_NAME, apply, as_written, load_config_files, load_env_file, merge, unknown_names
 
     base, yaml_file = locate(path)
     if yaml_file is not None and not yaml_file.is_file():
@@ -976,9 +1064,15 @@ def load_config(path: str | Path | None = None) -> Config:
     unknown = unknown_names(env_file, data)
     if unknown:
         raise ConfigurationError(f"Unknown settings in .env: {', '.join(unknown)}")
-    if yaml_file is None and not env_file and not any(os.environ.get(name) for name in BY_NAME):
-        raise ConfigurationError(f"No .env or rag.yaml found in {base}")
-    data = apply(data, os.environ, lambda name: read_yaml(base / name), starter=yaml_file is None)
+    files, advanced = load_config_files(base)
+    if yaml_file is None and not (env_file or files or any(os.environ.get(name) for name in BY_NAME)):
+        raise ConfigurationError(f"No .env, config folder or rag.yaml found in {base}")
+    settings = {**files, **{name: value for name, value in os.environ.items() if value.strip()}}
+    merge(data, advanced)
+    try:
+        data = apply(data, settings, lambda name: read_yaml(base / name), starter=yaml_file is None)
+    except ConfigurationError as exc:
+        raise ConfigurationError(as_written(str(exc)) if files else str(exc)) from exc.__cause__
     try:
         return Config.model_validate(data)
     except (ValueError, RecursionError) as exc:

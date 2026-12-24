@@ -1,8 +1,9 @@
-# Your own document fields, used to filter searches. Turn this file on with RAG_FIELDS_FILE=fields.yaml.
+# Your own document fields, used to filter searches. Turn this file on with `fields_file: config/fields.yaml` in
+# config/ingestion.yaml.
 fields:
   updated_at: {type: string}
   department: {type: string, operators: [eq, in]}
 
 # To keep customers apart, declare a field such as tenant_id with required: true, and list it here. Every request must
-# then carry a trusted value for it, from your application or from RAG_API_SCOPE.
+# then carry a trusted value for it, from your application or from api_scope in service.yaml.
 # scope_fields: [tenant_id]

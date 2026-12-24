@@ -199,7 +199,7 @@ class Rag:
         if not cfg.enabled:
             raise FeatureDisabled("Guardrails are off: set RAG_GUARDRAILS_ENABLED or guardrails.enabled")
         try:
-            clean = self.rules.apply(text)
+            clean = self.rules.apply(text, where)
         except GuardrailBlocked as exc:
             return {"allowed": False, "text": None, "rules": [{"rule": "pattern", "reason": str(exc)}]}
         budget = Budget.from_config(self.config)
@@ -423,7 +423,7 @@ class Rag:
         for part in parts:
             self._semantic_check(part.text, "document", budget)
         budget.remaining()
-        parts = [replace(p, text=self.rules.apply(p.text)) for p in parts]
+        parts = [replace(p, text=self.rules.apply(p.text, "documents")) for p in parts]
         chunks = chunk_parts(
             parts,
             chunking,
@@ -492,7 +492,7 @@ class Rag:
             from .errors import ConfigurationError
 
             raise ConfigurationError("Question is empty or exceeds configured size")
-        return self.rules.apply(question)
+        return self.rules.apply(question, "question")
 
     def _recordable(self, question: str) -> str | None:
         """The question after redaction, or nothing when it is refused."""
@@ -558,7 +558,10 @@ class Rag:
                 budget.trace.append({"event": "freshness_selection", "excluded": before - len(hits)})
             if cfg.min_score is not None:
                 hits = [h for h in hits if h.score >= cfg.min_score]
-            hits = [replace(h, chunk=replace(h.chunk, text=self.rules.apply(h.chunk.text))) for h in hits]
+            hits = [
+                replace(h, chunk=replace(h.chunk, text=self.rules.apply(h.chunk.text, "documents")))
+                for h in hits
+            ]
             if guard_candidates:
                 for hit in hits:
                     self._semantic_check(hit.chunk.text, "retrieval", budget)
@@ -643,7 +646,9 @@ class Rag:
                 raise AccessDenied("Parent expansion returned evidence outside scope/version")
             if not chunks:
                 raise IntegrationError("Parent chunks unavailable")
-            text = "\n\n".join(self.rules.apply(c.text) for c in sorted(chunks, key=lambda c: c.chunk_index))
+            text = "\n\n".join(
+                self.rules.apply(c.text, "documents") for c in sorted(chunks, key=lambda c: c.chunk_index)
+            )
             if len(text) > cfg.max_chars:
                 raise IntegrationError("Parent section exceeds max_chars; no silent truncation")
             expanded.append(
@@ -654,25 +659,46 @@ class Rag:
         return expanded
 
     def query_tool(
-        self, name: str, parameters: dict[str, Any], *, scope: dict[str, Any] | None = None
+        self,
+        name: str,
+        parameters: dict[str, Any],
+        *,
+        scope: dict[str, Any] | None = None,
+        _job: bool = False,
     ) -> dict[str, Any]:
+        """Run one approved query. _job: for copying rows into the search, which also works in the mode ai."""
         live, budget = self.live, Budget.from_config(self.config)
+        if self.config.live_data.mode == "ai" and not _job:
+            raise AccessDenied("Approved queries are off: the SQL mode is ai")
         with self._recorded("tool", scope or {}, budget) as (_, record):
             record["detail"] = {"tool": name, "parameters": parameters}
             return live.execute(name, parameters, scope or {}, budget)
 
+    def try_sql(
+        self, question: str, database: str | None = None, *, scope: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """The SQL that the AI writes for a question, and its rows, to try out tables and rules."""
+        from .written_sql import write
+
+        cfg = self.config.live_data
+        if not cfg.enabled or cfg.mode == "approved":
+            raise FeatureDisabled("AI-written SQL is off: set RAG_SQL_MODE to ai or both")
+        database = database or next(name for name, tables in cfg.written.tables.items() if tables)
+        budget, question = Budget.from_config(self.config), self._question(question)
+        with self._recorded("sql", scope or {}, budget, question=question) as (_, record):
+            self._semantic_check(question, "question", budget)
+            sql = write(self, database, question, question, scope or {}, budget)
+            record["detail"] = {"database": database}
+            if sql is None:
+                return {"sql": None, "rows": [], "message": "The readable tables cannot answer this"}
+            result = self.live.execute_written(database, sql, scope or {}, budget)
+            self._semantic_check(prompt_json(result), "tool", budget)
+            return json.loads(self.rules.apply(prompt_json(result), "documents"))
+
     def _route(self, question: str, budget: Budget) -> Route:
-        tools = {
-            name: {
-                "description": tool.description,
-                "parameters": {
-                    key: rule.model_dump()
-                    for key, rule in tool.parameters.items()
-                    if rule.source == "request"
-                },
-            }
-            for name, tool in self.config.live_data.tools.items()
-        }
+        from .intelligence import offered_tools
+
+        tools = offered_tools(self.config)
         files = self.context_file_names()
         given = f" These files always reach the answer, so use no tool for them: {files}." if files else ""
         response = self.gateway.call(
@@ -783,7 +809,7 @@ class Rag:
             evidence.append(entry)
             remaining -= len(prompt_json(entry))
         for result in live:
-            text = self.rules.apply(prompt_json(result))
+            text = self.rules.apply(prompt_json(result), "documents")
             original_ref = None
             if self.config.tool_result_summary.enabled:
                 from .summarisation import compress

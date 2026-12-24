@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import Field
 
-from .config import Strict
+from .config import WRITE_SQL, Config, Strict
 from .errors import AccessDenied, ConfigurationError, IntegrationError
 from .filters import typed
 from .models import Budget, evidence_view, parse_json, prompt_json
@@ -62,7 +62,13 @@ def validate_tools(rag: Rag, calls: list[PlannedTool], scope: dict[str, Any]) ->
     if len(calls) > cfg.max_tools:
         raise InvalidDecision("Too many planned live calls")
     for call in calls:
-        tool = cfg.tools.get(call.name)
+        if call.name == WRITE_SQL and cfg.mode != "approved":
+            from .written_sql import valid_request
+
+            if not valid_request(rag.config, call.parameters):
+                raise InvalidDecision("Invalid request for a written query")
+            continue
+        tool = cfg.tools.get(call.name) if cfg.mode != "ai" else None
         if tool is None:
             raise InvalidDecision("Unapproved live tool")
         expected = {key for key, rule in tool.parameters.items() if rule.source == "request"}
@@ -80,23 +86,34 @@ def validate_tools(rag: Rag, calls: list[PlannedTool], scope: dict[str, Any]) ->
                 raise InvalidDecision("Invalid planned parameter type") from exc
 
 
+def now(config: Config) -> datetime:
+    zone = config.planning.timezone
+    return datetime.now(timezone.utc if zone == "UTC" else ZoneInfo(zone))
+
+
+def offered_tools(config: Config) -> dict[str, Any]:
+    """What the AI may choose from: the approved queries, having one written, or both."""
+    from .written_sql import offer
+
+    live = config.live_data
+    if not live.enabled:
+        return {}
+    approved = {
+        name: {
+            "description": tool.description,
+            "parameters": {
+                key: rule.model_dump() for key, rule in tool.parameters.items() if rule.source == "request"
+            },
+        }
+        for name, tool in live.tools.items()
+        if live.mode != "ai"
+    }
+    return {**approved, **offer(config)}
+
+
 def plan_question(rag: Rag, question: str, budget: Budget, explicit_tools: bool) -> QuestionPlan:
     cfg = rag.config.planning
-    tools = (
-        {}
-        if explicit_tools or not rag.config.live_data.enabled
-        else {
-            name: {
-                "description": tool.description,
-                "parameters": {
-                    key: rule.model_dump()
-                    for key, rule in tool.parameters.items()
-                    if rule.source == "request"
-                },
-            }
-            for name, tool in rag.config.live_data.tools.items()
-        }
-    )
+    tools = {} if explicit_tools else offered_tools(rag.config)
     files = rag.context_file_names()
     request = {
         **({"files_always_given": files} if files else {}),
@@ -104,9 +121,7 @@ def plan_question(rag: Rag, question: str, budget: Budget, explicit_tools: bool)
         "documents_enabled": rag.config.retrieval.enabled,
         "allowed_tools": tools,
         "explicit_tools_supplied": explicit_tools,
-        "reference_time": datetime.now(
-            timezone.utc if cfg.timezone == "UTC" else ZoneInfo(cfg.timezone)
-        ).isoformat(),
+        "reference_time": now(rag.config).isoformat(),
         "timezone": cfg.timezone,
         "max_requirements": cfg.max_requirements,
         "max_queries": cfg.max_queries,

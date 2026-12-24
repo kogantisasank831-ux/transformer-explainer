@@ -13,13 +13,8 @@ sys.path.insert(0, str(ROOT / "src"))
 from configurable_rag import __version__  # noqa: E402
 
 # Notes for the people who build the package, and a report about an old version.
-LEFT_OUT = ("PROJECT_LOGIC.md", "WORK_PROGRESS.md", "docs/RAG_Workflow_Code_and_Audit.docx")
-# Ready to edit, next to where .env goes.
+LEFT_OUT = ("PROJECT_LOGIC.md", "WORK_PROGRESS.md", "decisions/", "docs/RAG_Workflow_Code_and_Audit.docx")
 COPIES = {
-    "examples/starter/queries.yaml": "queries.yaml",
-    "examples/starter/queries/stock.sql": "queries/stock.sql",
-    "examples/starter/queries/products.sql": "queries/products.sql",
-    "examples/starter/fields.yaml": "fields.yaml",
     "examples/data/policy.md": "documents/example.md",
 }
 
@@ -27,8 +22,13 @@ COPIES = {
 def build(folder: Path) -> Path:
     # Only files known to git: never a local .env, a database or a cache.
     listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True, text=True)
-    files = {name: name for name in listed.stdout.split("\0") if name and name not in LEFT_OUT}
+    files = {name: name for name in listed.stdout.split("\0") if name and not name.startswith(LEFT_OUT)}
     files.update({target: source for source, target in COPIES.items()})
+    # The folder config, with everything switched off, ready to edit or to be replaced by the setup page.
+    starter = "examples/starter/"
+    files.update(
+        {name.removeprefix(starter): name for name in list(files) if name.startswith(f"{starter}config/")}
+    )
     top = f"configurable-rag-{__version__}"
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{top}.zip"

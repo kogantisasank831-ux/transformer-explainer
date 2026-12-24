@@ -6,7 +6,7 @@ behavior and limits are in [README.md](README.md). This is not a release candida
 
 The owner approved building the plug-and-play plan on 2026-12-24, starting with phase 1, PostgreSQL tracking
 (RAG-007 to RAG-012) and continuing with phase 2, settings from `.env` (RAG-013 to RAG-015), and phase 3, the
-LangGraph workflow (RAG-016 to RAG-020), phase 4, the setup page and download (RAG-021 to RAG-024), phase 5, MariaDB document search (RAG-025 to RAG-027), guardrails (RAG-028 to RAG-030) and document ingestion (RAG-031 to RAG-033) and optional ingestion (RAG-034 to RAG-036), all asked for on the same day. `G1` to `G3` pass for those phases only. Plan:
+LangGraph workflow (RAG-016 to RAG-020), phase 4, the setup page and download (RAG-021 to RAG-024), phase 5, MariaDB document search (RAG-025 to RAG-027), guardrails (RAG-028 to RAG-030) and document ingestion (RAG-031 to RAG-033) and optional ingestion (RAG-034 to RAG-036) and SQL modes, config files and guardrail stages (RAG-037 to RAG-043), all asked for on the same day. `G1` to `G3` pass for those phases only. Plan:
 https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 
 | ID | Behavior | Implementation | Verification |
@@ -22,15 +22,15 @@ https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 | RAG-010 | Deleting a chat removes its text and feedback and keeps the audit row (proposed, not confirmed by the owner) | implemented | `tests/integration/test_tracking.py` |
 | RAG-011 | Tables are versioned; released entries in `MIGRATIONS` are never edited | implemented | concurrent upgrade test |
 | RAG-012 | Text is stored for 365 days by default; both are settings (proposed, not confirmed by the owner) | implemented | unit and retention tests |
-| RAG-013 | Every optional part can be switched on and off from `.env` alone; only PostgreSQL is always on (owner, 2026-12-24) | implemented | `tests/test_settings.py`, one case per switch |
-| RAG-014 | Set variables win over `.env`, which wins over `rag.yaml`; mistakes name the setting and never show values | implemented | `tests/test_settings.py` |
-| RAG-015 | `SETTINGS` in `settings.py` is the only list of `.env` settings; the setup page must be built from it | implemented | completeness and template tests |
+| RAG-013 | Every optional part can be switched on and off by a setting; only PostgreSQL is always on (owner, 2026-12-24) | implemented | `tests/test_settings.py`, one case per switch |
+| RAG-014 | Set variables win over `.env`, which wins over `config/*.yaml`, which wins over `rag.yaml`; mistakes name the setting and never show values | implemented | `tests/test_settings.py` |
+| RAG-015 | `SETTINGS` in `settings.py` is the only list of settings, with the file of each; the setup page and the files in `config` must be built from it | implemented | completeness and template tests |
 | RAG-016 | Every answer runs as a LangGraph workflow whose state is in PostgreSQL (owner, 2026-12-24) | implemented | all answer and access tests run through it |
 | RAG-017 | A stopped or failed question resumes after its last finished step, on any server; finished model calls are not repeated | implemented | `tests/test_workflow.py`, one case per model call; `tests/integration/test_tracking.py`; API process killed and resumed on another |
 | RAG-018 | Resuming needs the same scope, settings and version, and only one attempt runs at a time | implemented | `tests/test_workflow.py`; six concurrent attempts on PostgreSQL |
 | RAG-019 | Saved steps are deleted with the finished question or its chat, otherwise after 1 hour (proposed, not confirmed by the owner) | implemented | `tests/test_workflow.py` |
 | RAG-020 | With `store_text: false` no step is saved | implemented | `tests/test_workflow.py` |
-| RAG-021 | An HTML page lets the user choose the parts and creates `.env` (owner, 2026-12-24) | implemented | `tests/test_setup_page.py`; every switch clicked in Chromium |
+| RAG-021 | An HTML page lets the user choose the parts and creates `.env` and `config` (owner, 2026-12-24) | implemented | `tests/test_setup_page.py`; every switch clicked in Chromium |
 | RAG-022 | The page and the package agree: a file the page calls complete loads, and one it rejects does not | implemented | 400 random combinations in `tests/test_setup_page.py` |
 | RAG-023 | Nothing typed on the page is sent anywhere | implemented | content security policy; no request seen in Chromium |
 | RAG-024 | The package is a ZIP that anyone can download, use and edit (owner, 2026-12-24) | implemented | from ZIP to answer on Linux with a stand-in model; Windows and macOS not verified |
@@ -46,7 +46,14 @@ https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 | RAG-034 | Ingestion and document search run only when switched on; a project can use SQL alone (owner, 2026-12-24) | implemented | `tests/test_settings.py`, `tests/test_context_files.py` |
 | RAG-035 | A few files can be turned into Markdown and used directly, without ingestion (owner, 2026-12-24) | implemented | `tests/test_context_files.py`; answer quality not verified with a real model |
 | RAG-036 | Context files are used whole or not at all: too much text or an unconverted file stops the question. The limit of 60,000 characters is proposed, not confirmed by the owner | implemented | `tests/test_context_files.py` |
+| RAG-037 | SQL comes from approved queries only, from the AI only, or from approved queries with AI-written SQL as addition; chosen in config (owner, 2026-12-24). `approved` is the default (proposed) | implemented | `tests/test_written_sql.py`; quality of the SQL not verified with a real model |
+| RAG-038 | AI-written SQL is parsed, checked against an allow-list and written again; the text from the model never runs. Only listed tables and columns, one read-only `SELECT`, row and time limits | implemented | `tests/test_written_sql.py`; `tests/integration/test_written_sql.py` on PostgreSQL 16 and MariaDB 10.11, not on MySQL |
+| RAG-039 | A table with `scope` shows only rows of the trusted scope, also in joins and subqueries; without a trusted value nothing runs | implemented | same tests |
+| RAG-040 | Only secrets are in `.env`; everything else is in separate files in `config` (owner, 2026-12-24). A secret in `config` is an error | implemented | `tests/test_settings.py` |
+| RAG-041 | Guardrails run on the question, after retrieval, on the answer, or not at all, as the user chooses (owner, 2026-12-24); a rule that would never run is an error | implemented | `tests/test_guardrails.py` |
+| RAG-042 | The licence is MIT (owner, 2026-12-24) | implemented | `LICENSE`, package metadata |
+| RAG-043 | No separate logins: the package is reused by many projects (owner, 2026-12-24) | implemented | nothing to build |
 | RAG-006 | Answer quality with a real model | implemented | not verified: only stand-in models were used |
 
-Change impact: workflow steps or state fields need a new `__version__`, so that older saved requests are refused; tracking table changes need a new entry in `MIGRATIONS` in `tracking.py`; SQLite search table layout changes need a migration in `adapters/sqlite.py`; metadata or embedding settings
+Change impact: workflow steps or state fields need a new `__version__`, so that older saved requests are refused; tracking table changes need a new entry in `MIGRATIONS` in `tracking.py`; SQLite search table layout changes need a migration in `adapters/sqlite.py`; a new SQL construct for the AI needs an entry in the allow-list of `written_sql.py` and a hostile test; metadata or embedding settings
 change the index name and need re-ingestion.

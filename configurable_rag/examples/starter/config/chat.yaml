@@ -1,0 +1,13 @@
+# Chat. Passwords and keys belong in .env, not here.
+
+# Understand follow-up questions. Needs ai_enabled.
+chat_enabled: false
+
+# Seconds a chat is remembered after the last question.
+chat_seconds: 3600
+
+# Trusted values that separate one person's chats from another's.
+chat_scope_fields: [user_id]
+
+# Summarise older turns instead of dropping them. Needs chat_enabled.
+chat_summary_enabled: false

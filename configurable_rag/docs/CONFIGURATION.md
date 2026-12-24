@@ -1,6 +1,6 @@
 # Configuration reference
 
-This is the reference for `rag.yaml`. Most projects need only a `.env` file: see [ENV.md](ENV.md).
+This is the reference for `rag.yaml`. Most projects use the folder `config` instead: see [ENV.md](ENV.md).
 
 The executable schema is `config.schema.json`; generate it with `rag schema`.
 Earlier chat YAML was illustrative. Use the examples shipped with this implementation.
@@ -29,8 +29,8 @@ bulk/database ingestion, structured output and offline evaluation.
 | `escalation` | Model alias and attempt limit; requires confidence |
 | `fallback` | One-level alias-to-backup lists for availability failures; lists are not recursively expanded |
 | `retry` | Additional attempts per alias and bounded exponential backoff |
-| `guardrails` | Local rules or LiteLLM Proxy forwarding |
-| `live_data` | Source connections, trusted query templates, typed parameters, optional automatic routing |
+| `guardrails` | `stages`, local rules or LiteLLM Proxy forwarding; see [GUARDRAILS.md](GUARDRAILS.md) |
+| `live_data` | Source connections, `mode`, trusted query templates, typed parameters, optional automatic routing; `written`: model, rules, tables and limits for AI-written SQL, see [SQL.md](SQL.md) |
 | `api` | API-key environment reference, host/port, trusted static scope |
 | `limits` | Overall model-call budget, model timeout, cooperative request deadline, question character limit |
 | `metadata` | Typed fields and permitted filter operators; mandatory filter and trusted scope fields |
@@ -53,7 +53,7 @@ are checked when an enabled operation first needs them; a missing extra produces
 `tools_file` loads a live-data mapping and combines it with `live_data: {enabled: true}`.
 It is not read when live data is disabled. These file contents are mappings, not wrapped in another top-level section.
 All referenced files and the SQLite storage path are relative to the main YAML's directory. CLI input paths are relative
-to the shell's working directory. Model secrets are never placed in YAML; `.env` loading is not automatic.
+to the shell's working directory. Model secrets are never placed in YAML. A `.env` file in the same folder is loaded.
 
 For PDF/image OCR install `[ocr]`; for local VLM conversion install `[vision]`.
 PNG and JPG files use `image_method`; a PDF is never sent to OCR or a model unless a setting or the call says so.

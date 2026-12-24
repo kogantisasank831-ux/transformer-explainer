@@ -1,0 +1,40 @@
+# Answer quality. Passwords and keys belong in .env, not here.
+
+# Check each answer against its sources. Needs ai_enabled.
+answer_check_enabled: false
+
+# Model for the checks. Empty: the AI model, for example openai/your-model.
+check_model:
+
+# Address, only for a self-hosted or compatible server: Model for the checks.
+check_url:
+
+# Try a stronger model when the check fails. Needs answer_check_enabled.
+escalation_enabled: false
+
+# Stronger model, for example openai/your-model.
+escalation_model:
+
+# Address, only for a self-hosted or compatible server: Stronger model.
+escalation_url:
+
+# Split difficult questions into parts. Needs ai_enabled.
+planning_enabled: false
+
+# Check that the results cover the question before answering. Needs ai_enabled.
+evidence_check_enabled: false
+
+# Search again for what is missing. Needs evidence_check_enabled, search_enabled.
+followup_search_enabled: false
+
+# Shorten long passages before answering. Needs ai_enabled, search_enabled.
+document_summary_enabled: false
+
+# Answer in a fixed JSON format. Needs ai_enabled.
+json_answer_enabled: false
+
+# JSON Schema file.
+json_schema_file:
+
+# Score the system on your own questions. Needs search_enabled.
+evaluation_enabled: false

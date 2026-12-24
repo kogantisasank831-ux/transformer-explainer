@@ -3,9 +3,12 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, get_args
+
+import yaml
 
 from .adapters import index_name
 from .check import check as check_connections
@@ -20,9 +23,9 @@ from .config import (
     load_config,
     locate,
 )
-from .errors import RagError
+from .errors import ConfigurationError, RagError
 from .pipeline import Rag, ToolCall
-from .settings import render_env
+from .settings import BY_NAME, SOURCES, load_env_file, render_env, render_files
 from .setup_page import render_page
 
 
@@ -58,14 +61,54 @@ def json_file(path: str | None) -> dict[str, Any]:
     return value
 
 
+def write_config(target: Path, base: Path) -> None:
+    """Write config/ with the values that .env has now, so that an older .env can be split up."""
+    found = load_env_file(base)
+    target.mkdir(parents=True, exist_ok=True)
+    for name, text in render_files({key: value for key, value in found.items() if value}).items():
+        path = target / Path(name).name
+        print(f"{'Kept' if path.exists() else 'Wrote'} {path}")
+        if not path.exists():
+            path.write_text(text, encoding="utf-8")
+    moved = [name for name in found if name in BY_NAME and BY_NAME[name].kind != "secret"]
+    if moved:
+        print(f"Now delete these lines from .env, because it wins over the files: {', '.join(moved)}")
+
+
+def readable_tables(base: Path, database: str | None) -> str:
+    from .live import LiveTools
+
+    load_env_file(base)
+    sources = {
+        name: {"dialect": dialect, "connection_env": f"{prefix}_URL"}
+        for name, (prefix, dialect) in SOURCES.items()
+        if os.environ.get(f"{prefix}_URL") and database in (None, name)
+    }
+    if not sources:
+        raise ConfigurationError(
+            "Fill in RAG_MARIADB_URL, RAG_MYSQL_URL or RAG_BUSINESS_POSTGRES_URL in .env"
+        )
+    live = LiveTools(Config.model_validate({"live_data": {"sources": sources}}), base)
+    try:
+        found = {"tables": {name: live.readable_tables(name) for name in sources}}
+    finally:
+        live.close()
+    head = "# Copy into config/queries.yaml. Keep only what the AI may read, and say what it means.\n"
+    return head + yaml.safe_dump(found, sort_keys=False, allow_unicode=True, width=1000)
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Configurable RAG: only YAML-enabled features run")
-    parser.add_argument("--config", help="Folder with .env or rag.yaml, or a YAML file. Default: this folder")
+    parser = argparse.ArgumentParser(description="Configurable RAG: only what you switch on runs")
+    parser.add_argument(
+        "--config", help="Folder with .env and config, or a rag.yaml file. Default: this folder"
+    )
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("validate")
     sub.add_parser("schema")
-    sub.add_parser("env", help="Print a .env file with every setting")
-    setup = sub.add_parser("setup", help="Write the setup page, which creates a .env file in the browser")
+    sub.add_parser("env", help="Print a .env file with every secret")
+    folder = sub.add_parser("config", help="Write the files of the folder config, with every setting")
+    folder.add_argument("--output", default="config", help="Folder to create. Existing files are kept")
+    setup = sub.add_parser("setup", help="Write the setup page, which creates the settings in the browser")
     setup.add_argument("--output", default="setup.html")
     sub.add_parser("extras", help="Print the pip extras that the settings need")
     check = sub.add_parser("check", help="Test every connection")
@@ -130,6 +173,14 @@ def main() -> None:
     guard = sub.add_parser("guard", help="Try the guardrails on a text")
     guard.add_argument("text")
     guard.add_argument("--as", dest="where", choices=("question", "documents", "answer"), default="question")
+    tables = sub.add_parser(
+        "tables", help="Print every table of the business databases, for config/queries.yaml"
+    )
+    tables.add_argument("database", nargs="?", choices=tuple(SOURCES))
+    written = sub.add_parser("sql", help="Try the SQL that the AI writes for a question")
+    written.add_argument("question")
+    written.add_argument("--database")
+    written.add_argument("--scope")
     for name in ("retrieve", "ask"):
         command = sub.add_parser(name)
         command.add_argument("question")
@@ -157,6 +208,12 @@ def main() -> None:
             return
         if args.command == "env":
             print(render_env(), end="")
+            return
+        if args.command == "config":
+            write_config(Path(args.output), locate(args.config)[0])
+            return
+        if args.command == "tables":  # before the settings are complete, because they need this list
+            print(readable_tables(locate(args.config)[0], args.database), end="")
             return
         if args.command == "setup":
             Path(args.output).write_text(render_page(), encoding="utf-8")
@@ -247,6 +304,8 @@ def main() -> None:
                 output = {"cases": rag.export_feedback(args.output, scope=scope)}
             elif args.command == "guard":
                 output = rag.try_guardrails(args.text, args.where)
+            elif args.command == "sql":
+                output = rag.try_sql(args.question, args.database, scope=scope)
             elif args.command == "resume":
                 output = asdict(rag.resume(args.request_id, scope=scope))
             elif args.command == "delete-session":

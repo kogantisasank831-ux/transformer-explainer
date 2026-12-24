@@ -1,0 +1,13 @@
+# PostgreSQL (required). Passwords and keys belong in .env, not here.
+
+# Use another one for each application in a shared database.
+table_prefix: rag
+
+# Days to keep records.
+history_days: 365
+
+# Keep questions and answers, not only numbers.
+save_text: true
+
+# Hours in which a stopped request can continue; 0 is off.
+resume_hours: 1

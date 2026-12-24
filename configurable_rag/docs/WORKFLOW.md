@@ -9,11 +9,15 @@ graph TD;
 	__start__ --> understand;
 	check -.-> __end__;
 	check -.-> write;
+	compose -.-> fetch;
+	compose -.-> gather;
+	compose -.-> search;
 	fetch -.-> gather;
 	fetch -.-> search;
 	gather -.-> __end__;
 	gather -.-> review;
 	plan -.-> __end__;
+	plan -.-> compose;
 	plan -.-> fetch;
 	plan -.-> gather;
 	plan -.-> search;
@@ -29,6 +33,7 @@ graph TD;
 |---|---|---|
 | `understand` | Checks the question; in a chat, rewrites a follow-up so that it stands alone | always |
 | `plan` | Chooses document searches and approved live queries | always; uses a model only with `planning` or `auto_route` |
+| `compose` | Writes SQL for the listed tables, checks it, and corrects it once if refused | `sql_mode` is `ai` or `both` and SQL is needed |
 | `fetch` | Runs the live queries | live data is needed |
 | `search` | Searches the documents, always with the scope filter | documents are needed |
 | `gather` | Reads the context files, fits the evidence into the context, and compresses it if that is on | always |
