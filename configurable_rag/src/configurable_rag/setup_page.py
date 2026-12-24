@@ -7,13 +7,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 from pydantic import BaseModel
 
 from . import __version__
-from .config import Config
-from .settings import SETTINGS, Setting
+from .config import Config, SplitMethod
+from .settings import EARLIER, SETTINGS, Setting
 
 TEMPLATE = Path(__file__).with_name("setup_page.html")
 MARK = "/*SETTINGS*/null"
@@ -35,7 +35,15 @@ MAIN = {
     "RAG_EMBEDDING_KEY",
     "RAG_EMBEDDING_DIMENSIONS",
     "RAG_FILE_TYPES",
-    "RAG_PDF_MODE",
+    "RAG_PDF_METHOD",
+    "RAG_PDF_PAGE_CHECK_ENABLED",
+    "RAG_PDF_PAGE_CHECK_METHOD",
+    "RAG_IMAGE_METHOD",
+    "RAG_SPLIT_METHOD",
+    "RAG_SPLIT_SIZE",
+    "RAG_SPLIT_OVERLAP",
+    "RAG_SPLIT_SEPARATOR",
+    "RAG_SPLIT_TOKENIZER",
     "RAG_VISION_MODEL",
     "RAG_VISION_URL",
     "RAG_VISION_KEY",
@@ -67,16 +75,27 @@ MAIN = {
     "RAG_BUSINESS_POSTGRES_URL",
     "RAG_API_ENABLED",
     "RAG_API_KEY",
+    "RAG_API_DOCUMENTS_ENABLED",
     "RAG_METRICS_ENABLED",
     "RAG_FEEDBACK_ENABLED",
 }
 
+OFFICE = " | ".join(f"RAG_FILE_TYPES~{kind}" for kind in ("docx", "pptx", "html", "csv", "xlsx"))
 BUSINESS = "RAG_MARIADB_ENABLED | RAG_MYSQL_ENABLED | RAG_BUSINESS_POSTGRES_ENABLED"
 CHECKS = (
     "RAG_ANSWER_CHECK_ENABLED | RAG_EVIDENCE_CHECK_ENABLED"
     " | RAG_INJECTION_CHECK_ENABLED | RAG_CONTENT_SAFETY_ENABLED | RAG_TOPIC_CHECK_ENABLED"
     " | RAG_OWN_RULE_1_ENABLED | RAG_OWN_RULE_2_ENABLED | RAG_OWN_RULE_3_ENABLED"
 )
+SPLITTERS = [method for method in get_args(SplitMethod) if method != "none"]
+
+
+def reads_with(method: str) -> str:
+    """The choices that make the package use an extraction method."""
+    places = ("PDF_METHOD=", "PDF_PAGE_CHECK_METHOD=", "IMAGE_METHOD=", "PER_CALL_METHODS~")
+    return " | ".join(f"RAG_{place}{method}" for place in places)
+
+
 # When a setting has a meaning, besides its `needs`. "A & B" is both, "A | B" is either, "A=x" compares a
 # choice, and "A~x" looks in a list.
 WHEN = {
@@ -99,11 +118,22 @@ WHEN = {
     "RAG_RERANKING_MODEL": "RAG_RERANKING_ENABLED",
     "RAG_FRESHNESS_FIELD": "RAG_FRESHNESS_ENABLED",
     "RAG_FILE_TYPES": "RAG_INGESTION_ENABLED",
-    "RAG_PDF_MODE": "RAG_FILE_TYPES~pdf | RAG_FILE_TYPES~png | RAG_FILE_TYPES~jpg",
+    "RAG_PDF_METHOD": "RAG_FILE_TYPES~pdf",
     "RAG_PDF_PAGE_CHECK_ENABLED": "RAG_FILE_TYPES~pdf",
-    "RAG_VISION_MODEL": "RAG_PDF_MODE=remote",
-    "RAG_VISION_URL": "RAG_PDF_MODE=remote",
-    "RAG_VISION_KEY": "RAG_PDF_MODE=remote",
+    "RAG_PDF_PAGE_CHECK_METHOD": "RAG_PDF_PAGE_CHECK_ENABLED",
+    "RAG_IMAGE_METHOD": "RAG_FILE_TYPES~png | RAG_FILE_TYPES~jpg",
+    "RAG_OFFICE_METHOD": OFFICE,
+    "RAG_PER_CALL_METHODS": "RAG_INGESTION_ENABLED",
+    **dict.fromkeys(("RAG_VISION_MODEL", "RAG_VISION_URL", "RAG_VISION_KEY"), reads_with("llm")),
+    "RAG_EXTRACTION_PROMPT": f"{reads_with('llm')} | {reads_with('vlm')}",
+    "RAG_TESSERACT_LANGUAGES": reads_with("tesseract"),
+    "RAG_SPLIT_METHOD": "RAG_INGESTION_ENABLED",
+    "RAG_SPLIT_SIZE": " | ".join(f"RAG_SPLIT_METHOD={method}" for method in SPLITTERS),
+    # Passages split by meaning do not overlap.
+    "RAG_SPLIT_OVERLAP": " | ".join(f"RAG_SPLIT_METHOD={m}" for m in SPLITTERS if m != "semantic"),
+    "RAG_SPLIT_SEPARATOR": "RAG_SPLIT_METHOD=separator",
+    "RAG_SPLIT_TOKENIZER": "RAG_SPLIT_METHOD=token",
+    "RAG_DOWNLOAD_HOSTS": "RAG_INGESTION_ENABLED",
     "RAG_FIELDS_FILE": "RAG_SEARCH_ENABLED",
     **dict.fromkeys(("RAG_AI_MODEL", "RAG_AI_URL", "RAG_AI_KEY"), "RAG_AI_ENABLED"),
     **dict.fromkeys(("RAG_AI_TEMPERATURE", "RAG_AI_MAX_TOKENS", "RAG_REQUIRE_SOURCES"), "RAG_AI_ENABLED"),
@@ -135,6 +165,7 @@ WHEN = {
     "RAG_DATA_SUMMARY_ENABLED": BUSINESS,
     "RAG_DATABASE_IMPORT_ENABLED": BUSINESS,
     **dict.fromkeys(("RAG_API_KEY", "RAG_API_HOST", "RAG_API_PORT", "RAG_API_SCOPE"), "RAG_API_ENABLED"),
+    "RAG_API_DOCUMENTS_FOLDER": "RAG_API_DOCUMENTS_ENABLED",
 }
 # Must be filled in when they are shown, besides the `requires` of a switch.
 REQUIRED = (
@@ -143,6 +174,8 @@ REQUIRED = (
     "RAG_ELASTICSEARCH_URL",
     "RAG_QDRANT_URL",
     "RAG_VISION_MODEL",
+    "RAG_SPLIT_SEPARATOR",
+    "RAG_SPLIT_TOKENIZER",
 )
 # Filled in when a switch that requires them is turned on. The download contains these files.
 SUGGESTED = {
@@ -151,7 +184,7 @@ SUGGESTED = {
 }
 # What to install, as pip extras. check.extras() says the same for a loaded configuration.
 EXTRAS = (
-    ("llm", "RAG_AI_ENABLED | RAG_EMBEDDING_PROVIDER=api | RAG_PDF_MODE=remote"),
+    ("llm", "RAG_AI_ENABLED | RAG_EMBEDDING_PROVIDER=api | " + reads_with("llm")),
     ("elasticsearch", "RAG_SEARCH_DATABASE=elasticsearch"),
     ("qdrant", "RAG_SEARCH_DATABASE=qdrant"),
     ("postgres", "RAG_SEARCH_DATABASE=postgresql & RAG_EMBEDDING_ENABLED"),
@@ -159,14 +192,15 @@ EXTRAS = (
     ("mysql", "RAG_SEARCH_DATABASE=mariadb | RAG_MARIADB_ENABLED | RAG_MYSQL_ENABLED"),
     ("api", "RAG_API_ENABLED"),
     ("structured", "RAG_JSON_ANSWER_ENABLED"),
+    ("files", f"RAG_FILE_TYPES~pdf | RAG_FILE_TYPES~png | RAG_FILE_TYPES~jpg | {OFFICE}"),
     (
         "documents",
-        " | ".join(f"RAG_FILE_TYPES~{kind}" for kind in ("docx", "pptx", "html", "csv", "xlsx", "png", "jpg"))
-        + " | RAG_FILE_TYPES~pdf & RAG_PDF_MODE=native",
+        "RAG_PDF_METHOD=docling | RAG_OFFICE_METHOD=docling | RAG_PER_CALL_METHODS~docling",
     ),
-    ("pdf", "RAG_FILE_TYPES~pdf & RAG_PDF_MODE=remote | RAG_PDF_PAGE_CHECK_ENABLED"),
-    ("ocr", "RAG_PDF_MODE=ocr | RAG_PDF_PAGE_CHECK_ENABLED"),
-    ("vision", "RAG_PDF_MODE=vlm"),
+    ("tokenizers", "RAG_SPLIT_METHOD=token"),
+    ("ocr", reads_with("ocr")),
+    ("tesseract", reads_with("tesseract")),
+    ("vision", reads_with("vlm")),
 )
 
 
@@ -216,6 +250,7 @@ def render_page() -> str:
         "settings": [describe(setting) for setting in SETTINGS],
         "required": REQUIRED,
         "extras": EXTRAS,
+        "earlier": EARLIER,
     }
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     page = TEMPLATE.read_text(encoding="utf-8")

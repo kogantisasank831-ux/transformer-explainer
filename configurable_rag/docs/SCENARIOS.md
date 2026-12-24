@@ -321,15 +321,8 @@ ingestion:
     min_chars: 40
 ```
 
-Run `init` then `ingest /path/to/document.pdf` using this profile. Only pages that fail configured quality checks
-need the next extractor. Increase call/time budgets for many pages rather than assuming one PDF equals one call.
-Other page stages are `ocr` and `vlm`, with the appropriate extras and local model assets. Existing `examples/pdf.yaml`
-shows more settings. Default PDF conversion outside the explicit page router uses Docling; the `pdf` extra alone
-is sufficient for the native/remote page-router path, not every PDF workflow.
-
-The implemented file allowlist is TXT, Markdown, PDF, DOCX, PPTX, HTML, CSV, XLSX, PNG and JPG. Office/web/image
-formats route through Docling. PNG/JPG require an explicitly selected OCR/VLM mode. This is a supported set,
-not an extractor for every file format. Real Docling OCR/VLM execution remains an external validation step.
+Run `init` then `ingest /path/to/document.pdf` using this profile. Only pages that fail the quality checks go to the
+model, with one call for each page. All methods, for all file types, are in [INGESTION.md](INGESTION.md).
 
 ## Scenario 10 Choose chunking and improve retrieved context
 
@@ -338,9 +331,12 @@ Replace `ingestion.chunking` in your chosen profile with one variant:
 | Strategy | Example settings | Meaning |
 |---|---|---|
 | Recursive | `{strategy: recursive, size: 1000, overlap: 100}` | Split text around boundaries, within character size |
-| Structure | `{strategy: structure, size: 1000, overlap: 100}` | Retain Markdown sections, then split long sections |
+| Heading | `{strategy: heading, size: 1000, overlap: 100}` | Retain sections, then split long sections |
+| Paragraph | `{strategy: paragraph, size: 1000, overlap: 200}` | Whole paragraphs, repeated whole |
 | Token | `{strategy: token, size: 256, overlap: 32, tokenizer: your-tokenizer}` | Split by tokens using a local tokenizer |
 | Semantic | `{strategy: semantic, size: 1000, overlap: 0, semantic_threshold: 0.65}` | Group adjacent units using embedding similarity |
+
+The others are `fixed`, `sentence`, `page`, `separator` and `none`; see [INGESTION.md](INGESTION.md#splitting).
 
 Token chunking requires the tokenizers extra and a real tokenizer identifier/path. Semantic chunking requires enabled
 embeddings and zero overlap. Its size bound is still characters. Re-ingest documents after changing chunking.
@@ -408,7 +404,7 @@ curl http://127.0.0.1:8000/ask \
 
 CLI commands perform one operation and exit; FastAPI is a running HTTP service. Both call the same `Rag` methods.
 The API supports authenticated retrieval, asking, tools, metrics, feedback and session deletion only when those
-features are enabled. It does not expose file uploads or server filesystem paths for ingestion.
+features are enabled. Callers can add documents only with `api.documents.enabled`; see [INGESTION.md](INGESTION.md).
 
 Workers reuse their clients; excess requests receive 429 with `Retry-After`. Capacity is per server process and
 local model memory can be duplicated across workers. It is not evidence that a chosen model supports that throughput.

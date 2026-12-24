@@ -114,7 +114,7 @@ cooldowns therefore need a long-lived SDK instance or shared Redis when you use 
 
 ## Page-by-page PDF extraction
 
-Install `[pdf,llm]` for native text plus remote vision; add `[ocr]` or `[vision]` for local Docling stages.
+All extraction and splitting methods, and the ways to send a file, are in [INGESTION.md](INGESTION.md).
 
 ```yaml
 ingestion:
@@ -124,7 +124,7 @@ ingestion:
   extraction_prompt_file: prompts/extract.txt
   page_routing:
     enabled: true
-    stages: [native, remote]
+    stages: [pypdf, ocr, llm]
     min_chars: 40
     min_alphanumeric_ratio: 0.35
     max_replacement_ratio: 0.02
@@ -133,18 +133,13 @@ ingestion:
   max_image_pixels: 16000000
 ```
 
-Each page tries stages in order until quality thresholds pass. Stages are `native` (pypdf), `ocr` (Docling RapidOCR),
-`vlm` (local Docling model), and `remote` (render PNG with PDFium, send to configured LiteLLM vision alias).
-The selected extraction method and original page number are retained on chunks. Remote calls count toward the
-same ingestion budget; local native/Docling conversion is bounded by file/page limits and a cooperative deadline.
-Heuristics assess text quantity/character quality, not transcription accuracy. `on_low_quality: keep` explicitly
-permits the last nonempty result even if below threshold; the default stops ingestion, preserving existing data.
+Each page tries the stages in order until its text passes the thresholds. Any PDF method can be a stage. The method and
+the page number stay with every passage. The heuristics look at the amount of text and its characters, not at whether
+it is right. `on_low_quality: error` (the default here) refuses the whole file and keeps the earlier version;
+`keep` stores what was found, and is what the setting `RAG_PDF_PAGE_CHECK_ENABLED` uses.
 
-Alternatively, `pdf_mode: remote` sends every page to vision. `pdf_fallback: remote` tries native/selected mode
-first and routes low-text pages remotely. Page routing and `pdf_fallback` cannot both be enabled. Pure legacy
-Docling native/OCR/VLM modes remain available. Extraction prompt files apply to remote/local VLM stages; native
-parsers and OCR do not accept natural-language instructions. Remote mode currently handles PDFs; standalone image
-files use explicit local `ocr` or `vlm` mode. Encrypted PDFs and configured size/page limits are rejected.
+`pdf_fallback: ocr` is the short form: pages with fewer than `min_extracted_chars` characters are read again. Use
+either `page_routing` or `pdf_fallback`. If a method fails on a page and no other one reads it, the file is refused.
 
 ## Semantic guardrails
 
@@ -190,7 +185,7 @@ parent_expansion:
 
 Small chunks are searched/scored first, then matched parent sections are fetched with the same filters, tenant scope
 and document version. `mode: document` expands the entire source document. Parents are deduplicated and chunks
-ordered by their original index. Use `chunking.strategy: structure` for Markdown heading sections; page provenance
+ordered by their original index. Use `chunking.strategy: heading` for Markdown heading sections; page provenance
 also creates page boundaries. Plain text without section markers has one document parent. Oversized parents fail
 explicitly instead of silently presenting incomplete context. Overlapping source chunks may repeat boundary text.
 Generation still has its separate context budget and reports any final context truncation.

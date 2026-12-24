@@ -33,5 +33,9 @@ class IntegrationError(RagError):
     """External integration failed; inspect server-side diagnostics."""
 
 
+class DocumentError(IntegrationError):
+    """The document cannot be used as it was sent."""
+
+
 class Busy(RagError):
     """Request capacity or the session is already in use; retry later."""

@@ -76,6 +76,8 @@ def random_choices(seed: int) -> dict[str, Any]:
                 values[setting.name] = pick.choice(["", "", "", *setting.choices])
         elif setting.name in FILLED or setting.name.endswith("_MODEL"):
             values[setting.name] = FILLED.get(setting.name, "openai/m") if pick.random() < 0.95 else ""
+    values["RAG_SPLIT_SIZE"] = pick.choice(["1200", "1200", "300", "100"])
+    values["RAG_PER_CALL_METHODS"] = pick.choice(["", "", "docling,ocr", "llm", "tesseract,vlm"])
     kinds = ["txt", "md", "pdf", "docx", "html", *(["png"] if pick.random() < 0.3 else [])]
     values["RAG_FILE_TYPES"] = ",".join(["md", *pick.sample(kinds, pick.randint(0, 3))])
     values["RAG_SEARCH_MARIADB_URL"] = "mysql://u:p@localhost/x"

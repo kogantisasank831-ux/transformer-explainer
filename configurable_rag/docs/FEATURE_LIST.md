@@ -5,10 +5,10 @@
 3. Search databases: Elasticsearch, Qdrant, PostgreSQL/pgvector, MariaDB and SQLite.
 4. Retrieval: keyword, vector and hybrid search.
 5. Metadata filters: field types, AND/OR rules, mandatory filters and tenant separation.
-6. Document extraction: text, Markdown, PDF and supported Office/web/image formats.
-7. PDF extraction: native text, OCR, local vision models and remote vision through LiteLLM.
+6. Documents: text, Markdown, PDF, Word, PowerPoint, Excel, CSV, HTML, PNG and JPG, sent as a path, base64, link, text or upload.
+7. Extraction: pypdf, pdfplumber, PDFium, Docling, RapidOCR, Tesseract, local vision models and AI models with your own prompt.
 8. Page-level extraction routing: try the next configured extractor when text quality is low.
-9. Chunking: recursive, token-based, structure-based and semantic.
+9. Splitting: automatic, equal length, sentence, paragraph, heading, page, own mark, token, semantic or none, for each document.
 10. Reranking and parent-section/document expansion.
 11. Query rewriting and another retrieval attempt when too few suitable chunks are found.
 12. Retrieved-chunk scoring: raw, linear, sigmoid, LLM-based and registered custom methods.

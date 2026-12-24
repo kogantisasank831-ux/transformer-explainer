@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 
 from configurable_rag import Condition, Group, Rag
-from configurable_rag.errors import AccessDenied, ConfigurationError
-from configurable_rag.ingestion import recursive_split
+from configurable_rag.errors import AccessDenied, ConfigurationError, DocumentError
+from configurable_rag.splitting import recursive_split
 
 
 def test_scope_filters_before_ranking(corpus: Rag) -> None:
@@ -72,7 +72,7 @@ def test_metadata_scope_conflict(corpus: Rag, tmp_path: Path) -> None:
 def test_failed_extraction_retains_old_version(corpus: Rag, tmp_path: Path) -> None:
     path = tmp_path / "bad.txt"
     path.write_bytes(b"\xff")
-    with pytest.raises(ConfigurationError):
+    with pytest.raises(DocumentError):
         corpus.ingest(path, scope={"tenant": "A"}, document_id="policy")
     assert "20 days" in corpus.retrieve("leave", scope={"tenant": "A"})[0].chunk.text
 
@@ -87,7 +87,7 @@ def test_chunk_boundaries_and_progress() -> None:
 
 def test_semantic_chunking_groups_related_paragraphs() -> None:
     from configurable_rag.config import Chunking
-    from configurable_rag.ingestion import TextPart, chunk_parts
+    from configurable_rag.splitting import TextPart, chunk_parts
 
     class Encoder:
         def encode(self, texts, budget):

@@ -17,23 +17,34 @@ from pydantic import Field
 
 from .adapters import create_store
 from .adapters.common import optional
-from .config import Config, Filter, Strict, load_config, locate
+from .config import Chunking, Config, Filter, Strict, load_config, locate
 from .errors import (
     AccessDenied,
     BudgetExceeded,
     Busy,
     ConfigurationError,
+    DocumentError,
     FeatureDisabled,
     GuardrailBlocked,
     IntegrationError,
     RagError,
 )
+from .extraction import extract
 from .filters import combine, matches, validate_metadata
 from .guardrails import Rules
-from .ingestion import TextPart, chunk_parts, extract
+from .ingestion import (
+    BytesRequest,
+    IngestOptions,
+    IngestRequest,
+    chunking_for,
+    opened,
+    source_name,
+    validated,
+)
 from .models import Budget, Embedder, LiteLLMGateway, evidence_view, parse_json, prompt_json
+from .splitting import chunk_parts
 from .tracking import FeedbackInput, TrackingStore, create_tracking, scope_key
-from .types import Answer, Assessment, Chunk, Gateway, Hit, Store
+from .types import Answer, Assessment, Chunk, Gateway, Hit, Store, TextPart
 
 logger = logging.getLogger(__name__)
 
@@ -307,19 +318,18 @@ class Rag:
         metadata: dict[str, Any] | None = None,
         scope: dict[str, Any] | None = None,
         document_id: str | None = None,
+        splitting: dict[str, Any] | None = None,
+        extraction: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        if not self.config.ingestion.enabled:
-            raise FeatureDisabled("Ingestion is disabled")
-        scope = scope or {}
-        path = Path(path).resolve()
-        budget = Budget.for_ingestion(self.config)
-        with self._recorded("ingest", scope, budget) as (_, record):
-            record["detail"] = {"document_id": document_id or path.name, "source": path.name}
-            self._metadata_policy(metadata, scope)  # authorize before remote PDF extraction
-            parts = extract(path, self.config.ingestion, gateway=self.gateway, budget=budget, base=self.base)
-            result = self._store_parts(parts, document_id or path.name, path.name, metadata, scope, budget)
-            record["detail"].update(chunks=result["chunks"], version=result["version"])
-            return result
+        """Add a file from this computer. ingest_document takes files that arrive in another way."""
+        request = {
+            "source": {"type": "path", "path": str(path)},
+            "document_id": document_id,
+            "metadata": metadata or {},
+            "splitting": splitting,
+            "extraction": extraction,
+        }
+        return self.ingest_document(request, scope=scope)
 
     def ingest_text(
         self,
@@ -329,20 +339,74 @@ class Rag:
         source: str,
         metadata: dict[str, Any] | None = None,
         scope: dict[str, Any] | None = None,
+        splitting: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        if not self.config.ingestion.enabled:
-            raise FeatureDisabled("Ingestion is disabled")
-        if not text.strip() or len(text.encode("utf-8")) > self.config.ingestion.max_file_bytes:
-            from .errors import ConfigurationError
+        given = {"document_id": document_id, "metadata": metadata or {}, "splitting": splitting}
+        return self._add(
+            TextPart(text, method="record"), source, validated(IngestOptions, given), scope, None
+        )
 
-            raise ConfigurationError("Text is empty or exceeds ingestion size limit")
-        budget = Budget.for_ingestion(self.config)
-        with self._recorded("ingest", scope or {}, budget) as (_, record):
-            record["detail"] = {"document_id": document_id, "source": source}
-            result = self._store_parts(
-                [TextPart(text, method="record")], document_id, source, metadata, scope or {}, budget
+    def ingest_document(
+        self,
+        request: IngestRequest | BytesRequest | dict[str, Any],
+        *,
+        scope: dict[str, Any] | None = None,
+        folder: Path | None = None,
+    ) -> dict[str, Any]:
+        """Add a document that is sent as a path, base64, a link, text or bytes; source.type says which.
+
+        Give `folder` when the path comes from someone else: only files inside it can be read then.
+        """
+        if isinstance(request, dict):
+            sent = request.get("source")
+            is_bytes = isinstance(sent, dict) and sent.get("type") == "bytes"
+            request = validated(BytesRequest if is_bytes else IngestRequest, request)
+        source = request.source
+        if source.type == "text":
+            if not request.document_id:
+                raise ConfigurationError("document_id is needed for a text")
+            if request.extraction:
+                raise ConfigurationError("extraction does not apply to a text")
+            return self._add(TextPart(source.text, method="text"), request.document_id, request, scope, None)
+        return self._add(source, source_name(source), request, scope, folder)
+
+    def _add(
+        self,
+        source: Any,
+        name: str,
+        options: IngestOptions,
+        scope: dict[str, Any] | None,
+        folder: Path | None,
+    ) -> dict[str, Any]:
+        cfg, scope = self.config.ingestion, scope or {}
+        if not cfg.enabled:
+            raise FeatureDisabled("Ingestion is disabled")
+        chunking = chunking_for(cfg.chunking, options.splitting)
+        if chunking.strategy == "semantic" and not self.config.embeddings.enabled:
+            raise ConfigurationError("Splitting by meaning needs RAG_EMBEDDING_ENABLED")
+        document_id, budget = options.document_id or name, Budget.for_ingestion(self.config)
+        with self._recorded("ingest", scope, budget) as (_, record):
+            sent_as = "text" if isinstance(source, TextPart) else source.type
+            record["detail"] = {"document_id": document_id, "source": name, "sent_as": sent_as}
+            self._metadata_policy(options.metadata, scope)  # authorize before a download or a paid model
+            if isinstance(source, TextPart):
+                if not source.text.strip() or len(source.text.encode("utf-8")) > cfg.max_file_bytes:
+                    raise DocumentError("Text is empty or exceeds ingestion size limit")
+                parts = [source]
+            else:
+                with opened(source, cfg, budget, folder) as path:
+                    parts = extract(
+                        path,
+                        cfg,
+                        gateway=self.gateway,
+                        budget=budget,
+                        base=self.base,
+                        wanted=options.extraction,
+                    )
+            result = self._store_parts(parts, document_id, name, options.metadata, scope, budget, chunking)
+            record["detail"].update(
+                {key: result[key] for key in ("chunks", "version", "splitting", "extraction")}
             )
-            record["detail"].update(chunks=result["chunks"], version=result["version"])
             return result
 
     def _store_parts(
@@ -353,6 +417,7 @@ class Rag:
         metadata: dict[str, Any] | None,
         scope: dict[str, Any],
         budget: Budget,
+        chunking: Chunking,
     ) -> dict[str, Any]:
         metadata, policy = self._metadata_policy(metadata, scope)
         for part in parts:
@@ -361,8 +426,8 @@ class Rag:
         parts = [replace(p, text=self.rules.apply(p.text)) for p in parts]
         chunks = chunk_parts(
             parts,
-            self.config.ingestion.chunking,
-            self.embedder if self.config.ingestion.chunking.strategy == "semantic" else None,
+            chunking,
+            self.embedder if chunking.strategy == "semantic" else None,
             budget,
         )
         if not chunks:
@@ -373,7 +438,7 @@ class Rag:
                 [
                     [(p.text, p.page, p.section, p.parent_key) for p in chunks],
                     metadata,
-                    self.config.ingestion.chunking.model_dump(),
+                    chunking.model_dump(),
                 ],
                 sort_keys=True,
             ).encode()
@@ -407,6 +472,8 @@ class Rag:
             "source_key": document_id,
             "version": version,
             "chunks": len(records),
+            "splitting": chunking.strategy,
+            "extraction": sorted({part.method for part in parts}),
             "model_calls": budget.calls,
             "trace": list(budget.trace),
         }

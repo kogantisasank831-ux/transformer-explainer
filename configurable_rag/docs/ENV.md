@@ -29,6 +29,8 @@ in [examples/starter/.env.example](../examples/starter/.env.example), next to ex
 | Elasticsearch or Qdrant for documents | `RAG_SEARCH_DATABASE=elasticsearch` and `RAG_ELASTICSEARCH_URL`, or the same for `qdrant` |
 | Live data from MariaDB | `RAG_MARIADB_ENABLED=true`, `RAG_MARIADB_URL` and a query in `queries.yaml` |
 | Search by meaning | `RAG_EMBEDDING_ENABLED=true`, the model and its dimensions; PostgreSQL also needs `CREATE EXTENSION vector` |
+| PDFs, scans, Office files, another way to split | `RAG_FILE_TYPES` and the settings in [INGESTION.md](INGESTION.md) |
+| Documents sent to the API | `RAG_API_DOCUMENTS_ENABLED=true` |
 | Follow-up questions | `RAG_CHAT_ENABLED=true` |
 | Answer checks | `RAG_ANSWER_CHECK_ENABLED=true` |
 

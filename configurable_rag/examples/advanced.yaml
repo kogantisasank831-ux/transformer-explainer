@@ -16,7 +16,7 @@ ingestion:
   file_types: [md, txt, pdf]
   vision_model: vision
   extraction_prompt_file: prompts/extract.txt
-  page_routing: {enabled: true, stages: [native, remote], min_chars: 40}
+  page_routing: {enabled: true, stages: [pypdf, llm], min_chars: 40}
   chunking: {strategy: structure, size: 800, overlap: 80}
 retrieval: {enabled: true, strategy: keyword, candidate_count: 10, top_k: 3}
 retrieval_scoring:

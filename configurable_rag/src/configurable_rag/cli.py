@@ -5,12 +5,21 @@ import json
 import logging
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 from .adapters import index_name
 from .check import check as check_connections
 from .check import extras
-from .config import Condition, Config, Group, load_config, locate
+from .config import (
+    Condition,
+    Config,
+    Group,
+    OfficeMethod,
+    PdfMethod,
+    SplitMethod,
+    load_config,
+    locate,
+)
 from .errors import RagError
 from .pipeline import Rag, ToolCall
 from .settings import render_env
@@ -65,8 +74,18 @@ def main() -> None:
     )
     sub.add_parser("init")
     sub.add_parser("serve")
-    ingest = sub.add_parser("ingest")
-    ingest.add_argument("path")
+    ingest = sub.add_parser("ingest", help="Add a document")
+    sent = ingest.add_mutually_exclusive_group(required=True)
+    sent.add_argument("path", nargs="?", help="A file on this computer")
+    sent.add_argument("--url", help="A link to download from a server in RAG_DOWNLOAD_HOSTS")
+    ingest.add_argument("--filename", help="With --url: the name, when the link does not end in one")
+    ingest.add_argument("--split", choices=get_args(SplitMethod), help="How to split. Default: the settings")
+    ingest.add_argument("--split-size", type=int)
+    ingest.add_argument("--split-overlap", type=int)
+    ingest.add_argument("--split-separator")
+    methods = sorted({*get_args(PdfMethod), *get_args(OfficeMethod)})
+    ingest.add_argument("--extract", choices=methods, help="How to read. Default: the settings")
+    ingest.add_argument("--extract-prompt", help="What the model should do, for llm and vlm")
     ingest.add_argument("--metadata")
     ingest.add_argument("--scope")
     ingest.add_argument("--document-id")
@@ -183,9 +202,23 @@ def main() -> None:
                     "index_name": index_name(cfg) if cfg.storage.enabled else None,
                 }
             elif args.command == "ingest":
-                output = rag.ingest(
-                    args.path, metadata=json_file(args.metadata), scope=scope, document_id=args.document_id
-                )
+                if args.url:
+                    source = {"type": "url", "url": args.url, "filename": args.filename}
+                else:
+                    source = {"type": "path", "path": args.path}
+                request = {
+                    "source": source,
+                    "document_id": args.document_id,
+                    "metadata": json_file(args.metadata),
+                    "splitting": {
+                        "method": args.split,
+                        "size": args.split_size,
+                        "overlap": args.split_overlap,
+                        "separator": args.split_separator,
+                    },
+                    "extraction": {"method": args.extract, "prompt": args.extract_prompt},
+                }
+                output = rag.ingest_document(request, scope=scope)
             elif args.command == "ingest-manifest":
                 output = rag.ingest_manifest(args.path, scope=scope)
             elif args.command == "sync-db":

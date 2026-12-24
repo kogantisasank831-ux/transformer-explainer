@@ -194,3 +194,16 @@ HTTP 503, and it recovered without a restart.
 an off-topic question, a hidden instruction and an answer that broke an own rule, each with the chosen message. An email
 address was hidden in the answer. A question with four AI rules used three judge calls. How well a real model
 follows the prompts was not tested. The database servers were not tested again, because search did not change.
+
+## Release 0.7.0, 24 December 2026
+
+406 local tests pass, with real PDF, Word, PowerPoint, Excel, CSV, HTML, PNG and JPG files made by the tests. The
+setup page and the package agree on 400 random combinations. From the ZIP, with a file from the setup page and PostgreSQL
+17, the API took a PDF by path, a Word file by base64, an Excel file and a picture by upload and a text by link, and
+found each in the search. A PDF with a scanned page used pdfplumber for the text and RapidOCR for the scan. Tesseract
+read the picture. A path outside the folder and a server that is not listed were refused.
+
+A PDF with 150 full pages took 0.4 seconds with PDFium, 1 second with pypdf and 18 seconds with pdfplumber, including
+the search database. AI extraction ran with a stand-in model, not a real one. Docling, the local vision model and
+splitting by tokens download files from Hugging Face, which was not reachable, so they were not run. The other search
+databases were not tested again.

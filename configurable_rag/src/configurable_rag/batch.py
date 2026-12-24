@@ -12,7 +12,7 @@ from pydantic import Field
 
 from .adapters import index_name
 from .adapters.common import env
-from .config import Strict
+from .config import Extraction, Splitting, Strict
 from .errors import ConfigurationError, FeatureDisabled, IntegrationError, RagError
 from .filters import combine
 
@@ -24,6 +24,8 @@ class ManifestRecord(Strict):
     path: str = Field(min_length=1)
     document_id: str = Field(min_length=1)
     metadata: dict[str, Any] = Field(default_factory=dict)
+    splitting: Splitting | None = None
+    extraction: Extraction | None = None
 
 
 def read_jsonl(path: Path, max_bytes: int, max_records: int) -> list[dict[str, Any]]:
@@ -66,6 +68,8 @@ def ingest_manifest(rag: Rag, path: Path, scope: dict[str, Any]) -> dict[str, An
                 document_id=record.document_id,
                 metadata=record.metadata,
                 scope=scope,
+                splitting=record.splitting and record.splitting.model_dump(),
+                extraction=record.extraction and record.extraction.model_dump(),
             )
             results.append({"status": "ok", **result})
         except (RagError, ValueError, OSError) as exc:

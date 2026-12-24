@@ -8,8 +8,9 @@ import pytest
 from configurable_rag import Config, Rag, load_config
 from configurable_rag.config import Chunking
 from configurable_rag.errors import GuardrailBlocked
-from configurable_rag.ingestion import TextPart, chunk_parts, extract
+from configurable_rag.extraction import extract
 from configurable_rag.models import Budget, Embedder, LiteLLMGateway
+from configurable_rag.splitting import TextPart, chunk_parts
 
 from .conftest import require_env
 
@@ -79,14 +80,16 @@ def test_proxy_guardrail() -> None:
         gateway.close()
 
 
-@pytest.mark.parametrize("mode", ["native", "ocr", "vlm", "remote"])
+@pytest.mark.parametrize(
+    "mode", ["pypdf", "pdfplumber", "pdfium", "docling", "ocr", "tesseract", "vlm", "llm"]
+)
 def test_pdf_extraction(mode: str) -> None:
     profile = Path(require_env("RAG_TEST_PDF_CONFIG")).resolve()
     sample = Path(require_env("RAG_TEST_PDF_" + mode.upper())).resolve()
     expected = require_env("RAG_TEST_PDF_EXPECT").casefold()
     values = load_config(profile).model_dump()
     values["ingestion"].update(
-        enabled=True, file_types=["pdf"], pdf_mode=mode, pdf_fallback=None, page_routing={"enabled": False}
+        enabled=True, file_types=["pdf"], pdf_method=mode, pdf_fallback=None, page_routing={"enabled": False}
     )
     config = Config.model_validate(values)
     gateway = LiteLLMGateway(config)

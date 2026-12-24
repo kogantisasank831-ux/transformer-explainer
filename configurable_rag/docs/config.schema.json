@@ -8,6 +8,9 @@
           "title": "Enabled",
           "type": "boolean"
         },
+        "documents": {
+          "$ref": "#/$defs/APIDocuments"
+        },
         "concurrency": {
           "$ref": "#/$defs/Concurrency"
         },
@@ -42,6 +45,25 @@
         }
       },
       "title": "API",
+      "type": "object"
+    },
+    "APIDocuments": {
+      "additionalProperties": false,
+      "description": "Let API callers add and delete documents.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "folder": {
+          "default": "documents",
+          "minLength": 1,
+          "title": "Folder",
+          "type": "string"
+        }
+      },
+      "title": "APIDocuments",
       "type": "object"
     },
     "BulkIngestion": {
@@ -81,9 +103,15 @@
           "default": "recursive",
           "enum": [
             "recursive",
+            "fixed",
+            "sentence",
+            "paragraph",
+            "heading",
+            "page",
+            "separator",
             "token",
-            "structure",
-            "semantic"
+            "semantic",
+            "none"
           ],
           "title": "Strategy",
           "type": "string"
@@ -100,6 +128,20 @@
           "minimum": 0,
           "title": "Overlap",
           "type": "integer"
+        },
+        "separator": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Separator"
         },
         "tokenizer": {
           "anyOf": [
@@ -992,6 +1034,18 @@
         "content_safety": {
           "$ref": "#/$defs/SemanticGuard"
         },
+        "topic": {
+          "$ref": "#/$defs/SemanticGuard"
+        },
+        "custom": {
+          "patternProperties": {
+            "^[a-z][a-z0-9_]{0,39}$": {
+              "$ref": "#/$defs/SemanticGuard"
+            }
+          },
+          "title": "Custom",
+          "type": "object"
+        },
         "mode": {
           "default": "local_rules",
           "enum": [
@@ -1014,6 +1068,32 @@
           },
           "title": "Redact Patterns",
           "type": "array"
+        },
+        "redact_types": {
+          "items": {
+            "enum": [
+              "email",
+              "phone",
+              "card",
+              "iban"
+            ],
+            "type": "string"
+          },
+          "title": "Redact Types",
+          "type": "array"
+        },
+        "message": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message"
         }
       },
       "title": "Guardrails",
@@ -1050,25 +1130,19 @@
           "title": "File Types",
           "type": "array"
         },
-        "extractor": {
-          "default": "auto",
+        "pdf_method": {
+          "default": "pypdf",
           "enum": [
-            "auto",
-            "text",
-            "docling"
-          ],
-          "title": "Extractor",
-          "type": "string"
-        },
-        "pdf_mode": {
-          "default": "native",
-          "enum": [
-            "native",
+            "pypdf",
+            "pdfplumber",
+            "pdfium",
+            "docling",
             "ocr",
+            "tesseract",
             "vlm",
-            "remote"
+            "llm"
           ],
-          "title": "Pdf Mode",
+          "title": "Pdf Method",
           "type": "string"
         },
         "pdf_fallback": {
@@ -1076,8 +1150,9 @@
             {
               "enum": [
                 "ocr",
+                "tesseract",
                 "vlm",
-                "remote"
+                "llm"
               ],
               "type": "string"
             },
@@ -1091,6 +1166,40 @@
         "page_routing": {
           "$ref": "#/$defs/PageRouting"
         },
+        "image_method": {
+          "default": "ocr",
+          "enum": [
+            "ocr",
+            "tesseract",
+            "vlm",
+            "llm"
+          ],
+          "title": "Image Method",
+          "type": "string"
+        },
+        "office_method": {
+          "default": "simple",
+          "enum": [
+            "simple",
+            "docling"
+          ],
+          "title": "Office Method",
+          "type": "string"
+        },
+        "per_call_methods": {
+          "items": {
+            "enum": [
+              "docling",
+              "ocr",
+              "tesseract",
+              "vlm",
+              "llm"
+            ],
+            "type": "string"
+          },
+          "title": "Per Call Methods",
+          "type": "array"
+        },
         "vision_model": {
           "anyOf": [
             {
@@ -1103,6 +1212,20 @@
           "default": null,
           "title": "Vision Model"
         },
+        "extraction_prompt": {
+          "anyOf": [
+            {
+              "maxLength": 8000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Extraction Prompt"
+        },
         "extraction_prompt_file": {
           "anyOf": [
             {
@@ -1114,6 +1237,12 @@
           ],
           "default": null,
           "title": "Extraction Prompt File"
+        },
+        "tesseract_languages": {
+          "default": "eng",
+          "pattern": "^[A-Za-z_]+(\\+[A-Za-z_]+)*$",
+          "title": "Tesseract Languages",
+          "type": "string"
         },
         "render_scale": {
           "default": 1.5,
@@ -1156,6 +1285,13 @@
           "minimum": 1,
           "title": "Max File Bytes",
           "type": "integer"
+        },
+        "download_hosts": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Download Hosts",
+          "type": "array"
         },
         "chunking": {
           "$ref": "#/$defs/Chunking"
@@ -1405,15 +1541,19 @@
         },
         "stages": {
           "default": [
-            "native",
+            "pypdf",
             "ocr"
           ],
           "items": {
             "enum": [
-              "native",
+              "pypdf",
+              "pdfplumber",
+              "pdfium",
+              "docling",
               "ocr",
+              "tesseract",
               "vlm",
-              "remote"
+              "llm"
             ],
             "type": "string"
           },
@@ -1855,6 +1995,41 @@
           "title": "Threshold",
           "type": "number"
         },
+        "prompt": {
+          "anyOf": [
+            {
+              "maxLength": 8000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt"
+        },
+        "applies_to": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "question",
+                  "documents",
+                  "answer"
+                ],
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Applies To"
+        },
         "blocked_labels": {
           "default": [
             "unsafe"
@@ -1997,7 +2172,8 @@
             "sqlite",
             "qdrant",
             "pgvector",
-            "elasticsearch"
+            "elasticsearch",
+            "mariadb"
           ],
           "title": "Backend",
           "type": "string"

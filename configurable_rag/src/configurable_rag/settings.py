@@ -9,9 +9,11 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Literal
+from typing import Any, Callable, Literal, get_args
 
+from .config import METHODS, SplitMethod
 from .errors import ConfigurationError
+from .extraction import DEFAULT_PROMPT
 from .guardrails import CONTENT, INJECTION
 
 Kind = Literal["switch", "choice", "text", "secret", "integer", "number", "list", "prompt"]
@@ -213,28 +215,125 @@ SETTINGS: tuple[Setting, ...] = (
     Setting(
         "RAG_FILE_TYPES",
         FILES,
-        "Any of txt, md, pdf, docx, pptx, html, csv, xlsx, png, jpg",
+        "File types to accept",
         "list",
         "txt,md",
         "ingestion.file_types",
+        ("txt", "md", "pdf", "docx", "pptx", "html", "csv", "xlsx", "png", "jpg"),
     ),
     Setting(
-        "RAG_PDF_MODE",
+        "RAG_PDF_METHOD",
         FILES,
-        "native text, ocr for scans, vlm (local) or remote AI vision",
+        "How to read PDFs. pypdf is simple and fast, pdfplumber keeps tables, pdfium is the fastest, docling "
+        "understands layout; for scans: ocr, tesseract, vlm (local vision model) or llm (AI model)",
         "choice",
-        "native",
-        "ingestion.pdf_mode",
-        ("native", "ocr", "vlm", "remote"),
+        "pypdf",
+        "ingestion.pdf_method",
+        METHODS["pdf"],
     ),
     switch(
         "RAG_PDF_PAGE_CHECK_ENABLED",
         FILES,
-        "Try OCR on pages without readable text",
+        "Read PDF pages without usable text again with another method",
         "ingestion.page_routing.enabled",
         needs=("RAG_INGESTION_ENABLED",),
     ),
-    *model("RAG_VISION", FILES, "Vision model for RAG_PDF_MODE=remote"),
+    Setting(
+        "RAG_PDF_PAGE_CHECK_METHOD",
+        FILES,
+        "The other method, for scanned pages",
+        "choice",
+        "ocr",
+        choices=METHODS["image"],
+    ),
+    Setting(
+        "RAG_IMAGE_METHOD",
+        FILES,
+        "How to read png and jpg files",
+        "choice",
+        "ocr",
+        "ingestion.image_method",
+        METHODS["image"],
+    ),
+    Setting(
+        "RAG_OFFICE_METHOD",
+        FILES,
+        "How to read docx, pptx, xlsx, html and csv: simple libraries, or docling",
+        "choice",
+        "simple",
+        "ingestion.office_method",
+        METHODS["office"],
+    ),
+    Setting(
+        "RAG_PER_CALL_METHODS",
+        FILES,
+        "More methods that one call may ask for. The simple libraries are always allowed",
+        "list",
+        path="ingestion.per_call_methods",
+        choices=("docling", "ocr", "tesseract", "vlm", "llm"),
+    ),
+    *model("RAG_VISION", FILES, "Model for the method llm; it must be able to read pictures"),
+    Setting(
+        "RAG_EXTRACTION_PROMPT",
+        FILES,
+        "What the methods llm and vlm should do with a page",
+        "prompt",
+        DEFAULT_PROMPT,
+        "ingestion.extraction_prompt",
+    ),
+    Setting(
+        "RAG_TESSERACT_LANGUAGES",
+        FILES,
+        "Languages for tesseract, such as eng+deu",
+        default="eng",
+        path="ingestion.tesseract_languages",
+    ),
+    Setting(
+        "RAG_SPLIT_METHOD",
+        FILES,
+        "How to split documents into passages. recursive: paragraphs first, then sentences and words; fixed: "
+        "equal length with overlap; sentence, paragraph; heading: sections; page; separator: at your own mark; "
+        "token: counted in tokens; semantic: where the meaning changes; none: keep whole",
+        "choice",
+        "recursive",
+        "ingestion.chunking.strategy",
+        get_args(SplitMethod),
+    ),
+    Setting(
+        "RAG_SPLIT_SIZE",
+        FILES,
+        "Longest passage, in characters; in tokens for token",
+        "integer",
+        1200,
+        "ingestion.chunking.size",
+    ),
+    Setting(
+        "RAG_SPLIT_OVERLAP",
+        FILES,
+        "How much of a passage the next one repeats",
+        "integer",
+        120,
+        "ingestion.chunking.overlap",
+    ),
+    Setting(
+        "RAG_SPLIT_SEPARATOR",
+        FILES,
+        "The mark to split at, for separator. \\n is a new line",
+        path="ingestion.chunking.separator",
+    ),
+    Setting(
+        "RAG_SPLIT_TOKENIZER",
+        FILES,
+        "Tokenizer on Hugging Face, for token",
+        path="ingestion.chunking.tokenizer",
+    ),
+    Setting(
+        "RAG_DOWNLOAD_HOSTS",
+        FILES,
+        "Servers that files may be downloaded from, such as files.example.com. Empty: no downloads",
+        "list",
+        path="ingestion.download_hosts",
+    ),
     switch(
         "RAG_BULK_IMPORT_ENABLED",
         FILES,
@@ -497,6 +596,20 @@ SETTINGS: tuple[Setting, ...] = (
     ),
     switch("RAG_API_ENABLED", OPERATIONS, "Offer an HTTP API", "api.enabled", requires=("RAG_API_KEY",)),
     Setting("RAG_API_KEY", OPERATIONS, "A long random password that API callers must send", "secret"),
+    switch(
+        "RAG_API_DOCUMENTS_ENABLED",
+        OPERATIONS,
+        "Let API callers add and delete documents",
+        "api.documents.enabled",
+        needs=("RAG_API_ENABLED", "RAG_INGESTION_ENABLED"),
+    ),
+    Setting(
+        "RAG_API_DOCUMENTS_FOLDER",
+        OPERATIONS,
+        "Folder on the server. A path in an API call must stay inside it",
+        default="documents",
+        path="api.documents.folder",
+    ),
     Setting(
         "RAG_API_HOST", OPERATIONS, "0.0.0.0 accepts other computers", default="127.0.0.1", path="api.host"
     ),
@@ -516,6 +629,13 @@ SETTINGS: tuple[Setting, ...] = (
         needs=("RAG_API_ENABLED",),
     ),
 )
+# Names of earlier versions, with their values. They keep working.
+EARLIER = {
+    "RAG_PDF_MODE": (
+        "RAG_PDF_METHOD",
+        {"native": "docling", "ocr": "ocr", "vlm": "vlm", "remote": "llm"},
+    )
+}
 BY_NAME = {setting.name: setting for setting in SETTINGS}
 SOURCES = {
     "mariadb": ("RAG_MARIADB", "mysql"),
@@ -627,7 +747,7 @@ def unknown_names(names: Any, data: dict[str, Any]) -> list[str]:
             return set().union(*(referenced(item) for item in value))
         return set()
 
-    known = BY_NAME.keys() | referenced(data)
+    known = BY_NAME.keys() | EARLIER.keys() | referenced(data)
     return sorted(name for name in names if name.startswith("RAG_") and name not in known)
 
 
@@ -647,6 +767,10 @@ def apply(
                 given[setting.name] = parse(setting, raw)
             except ValueError as exc:
                 problems.append(str(exc))
+    for name, (setting_name, meaning) in EARLIER.items():
+        raw = str(environ.get(name) or "").strip().lower()
+        if raw in meaning:
+            given.setdefault(setting_name, meaning[raw])
     if problems:
         raise ConfigurationError("; ".join(problems))
     values = dict(given)
@@ -709,15 +833,54 @@ def apply(
             put(data, "api.trusted_scope", {name.strip(): value.strip() for name, _, value in pairs})
         else:
             problems.append("RAG_API_SCOPE must look like name=value, separated by commas")
-    images = {"png", "jpg"} & set(given.get("RAG_FILE_TYPES", ()))
-    if images and get(data, "ingestion.enabled") and get(data, "ingestion.pdf_mode") not in ("ocr", "vlm"):
-        problems.append("RAG_PDF_MODE must be ocr or vlm to read png and jpg files")
+    _files(data, values, given, starter, problems)
     sources = get(data, "retrieval.enabled") or get(data, "live_data.enabled")
     if starter and values.get("RAG_AI_ENABLED") and not sources and not problems:
         problems.append("RAG_AI_ENABLED needs RAG_SEARCH_ENABLED or a business database to answer from")
     if problems:
         raise ConfigurationError("; ".join(problems))
     return data
+
+
+def _files(
+    data: dict[str, Any], values: dict[str, Any], given: dict[str, Any], starter: bool, problems: list[str]
+) -> None:
+    if not get(data, "ingestion.enabled"):
+        return
+    routing = "ingestion.page_routing"
+    if values.get("RAG_PDF_PAGE_CHECK_ENABLED") and (
+        not get(data, f"{routing}.stages") or {"RAG_PDF_METHOD", "RAG_PDF_PAGE_CHECK_METHOD"} & given.keys()
+    ):
+        stages = [values.get("RAG_PDF_METHOD", "pypdf"), values.get("RAG_PDF_PAGE_CHECK_METHOD", "ocr")]
+        put(data, f"{routing}.stages", list(dict.fromkeys(stages)))
+        if not get(data, f"{routing}.on_low_quality"):
+            put(data, f"{routing}.on_low_quality", "keep")  # an empty page must not refuse the whole file
+    method = get(data, "ingestion.chunking.strategy")
+    if method == "semantic":
+        if not get(data, "embeddings.enabled"):
+            problems.append("RAG_SPLIT_METHOD=semantic needs RAG_EMBEDDING_ENABLED to be on")
+        put(data, "ingestion.chunking.overlap", 0)
+    if "RAG_SPLIT_SEPARATOR" in given:
+        mark = given["RAG_SPLIT_SEPARATOR"].replace("\\n", "\n").replace("\\t", "\t")
+        put(data, "ingestion.chunking.separator", mark)
+    size, overlap = get(data, "ingestion.chunking.size"), get(data, "ingestion.chunking.overlap")
+    if "RAG_SPLIT_OVERLAP" not in given and isinstance(size, int) and overlap and overlap >= size:
+        put(data, "ingestion.chunking.overlap", size // 10)
+    elif isinstance(size, int) and isinstance(overlap, int) and overlap >= size:
+        problems.append("RAG_SPLIT_OVERLAP must be smaller than RAG_SPLIT_SIZE")
+    for wanted, name in (("separator", "RAG_SPLIT_SEPARATOR"), ("token", "RAG_SPLIT_TOKENIZER")):
+        if method == wanted and not get(data, BY_NAME[name].path):
+            problems.append(f"RAG_SPLIT_METHOD={wanted} needs {name} to be filled in")
+    if starter:
+        kinds = set(get(data, "ingestion.file_types") or ())
+        used = {*(get(data, "ingestion.per_call_methods") or ())}
+        if "pdf" in kinds:
+            used |= {get(data, "ingestion.pdf_method")}
+            used |= set(get(data, f"{routing}.stages") or ()) if get(data, f"{routing}.enabled") else set()
+        if kinds & {"png", "jpg"}:
+            used.add(get(data, "ingestion.image_method"))
+        if "llm" in used and "RAG_VISION_MODEL" not in given:
+            problems.append("The extraction method llm needs RAG_VISION_MODEL to be filled in")
 
 
 def _search(

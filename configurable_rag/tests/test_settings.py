@@ -50,6 +50,8 @@ FILLED = {
     "RAG_JSON_SCHEMA_FILE": "schema.json",
     "RAG_FIELDS_FILE": "fields.yaml",
     "RAG_API_KEY": "k",
+    "RAG_SPLIT_SEPARATOR": "---",
+    "RAG_SPLIT_TOKENIZER": "org/tokenizer",
     "RAG_TOPIC_PROMPT": "Travel",
     **{f"RAG_OWN_RULE_{number}_PROMPT": 'Don\'t mention $prices # or "x"' for number in (1, 2, 3)},
     "RAG_MARIADB_URL": "mysql://u:p@localhost/x",

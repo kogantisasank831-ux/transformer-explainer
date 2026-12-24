@@ -1,219 +1,207 @@
-"""Extraction and chunking with source provenance and explicit heavy opt-ins."""
+"""The door for documents: how a file is sent, and what one call may choose for it.
+
+Every call names the way it sends the file in `source.type`: path, base64, url or text. An HTTP upload is the
+fifth way. See docs/INGESTION.md.
+"""
 
 from __future__ import annotations
 
-import re
-from dataclasses import dataclass
+import base64
+import binascii
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Iterator, Literal
 
-from .adapters.common import cosine, optional
-from .config import Chunking, Ingestion
-from .errors import ConfigurationError, IntegrationError
+from pydantic import Field, ValidationError
 
+from .config import Chunking, Extraction, Ingestion, Splitting, Strict
+from .errors import AccessDenied, ConfigurationError, DocumentError, IntegrationError
+from .extraction import file_type
 
-@dataclass(frozen=True)
-class TextPart:
-    text: str
-    page: int | None = None
-    section: str | None = None
-    method: str = "text"
-    parent_key: str = ""
+Name = Annotated[str, Field(min_length=1, max_length=255)]
 
 
-def extract(
-    path: Path, cfg: Ingestion, *, gateway: Any = None, budget: Any = None, base: Path | None = None
-) -> list[TextPart]:
-    suffix = path.suffix.lower().lstrip(".")
-    if suffix not in cfg.file_types:
-        raise ConfigurationError("File extension is not enabled")
-    if not path.is_file() or path.stat().st_size > cfg.max_file_bytes:
-        raise ConfigurationError("File missing or exceeds ingestion size limit")
-    if suffix == "pdf" and (
-        cfg.page_routing.enabled or cfg.pdf_mode == "remote" or cfg.pdf_fallback == "remote"
-    ):
-        from .pdf_extraction import extract_pages
+class PathSource(Strict):
+    """A file that the package can open itself."""
 
-        return extract_pages(path, cfg, gateway, budget, base or path.parent)
-    if suffix in ("txt", "md") and cfg.extractor != "docling":
-        try:
-            with path.open("rb") as stream:
-                data = stream.read(cfg.max_file_bytes + 1)
-            if len(data) > cfg.max_file_bytes:
-                raise ConfigurationError("File exceeds ingestion size limit")
-            text = data.decode("utf-8", errors="strict")
-        except UnicodeError as exc:
-            raise ConfigurationError("Text must be UTF-8") from exc
-        if not text.strip():
-            raise IntegrationError("Document is empty")
-        return [TextPart(text)]
-    if cfg.extractor == "text":
-        raise ConfigurationError("text extractor supports only txt/md")
-    if suffix in ("png", "jpg") and cfg.pdf_mode not in ("ocr", "vlm"):
-        raise ConfigurationError("Image files require explicit pdf_mode: ocr or vlm")
-    prompt = (
-        ((base or path.parent) / cfg.extraction_prompt_file).read_text(encoding="utf-8")
-        if cfg.extraction_prompt_file
-        else None
+    type: Literal["path"]
+    path: str = Field(min_length=1)
+
+
+class Base64Source(Strict):
+    """The file itself, as base64 text."""
+
+    type: Literal["base64"]
+    filename: Name  # its ending says what kind of file it is
+    data: str = Field(min_length=1)
+
+
+class UrlSource(Strict):
+    """A link that the package downloads, such as a signed link from cloud storage."""
+
+    type: Literal["url"]
+    url: str = Field(min_length=1, max_length=8000)
+    filename: Name | None = None  # needed when the link does not end in a file name
+
+
+class TextSource(Strict):
+    """Text that is already extracted. Markdown headings are understood."""
+
+    type: Literal["text"]
+    text: str = Field(min_length=1)
+
+
+class BytesSource(Strict):
+    """An uploaded file, or bytes in Python."""
+
+    type: Literal["bytes"] = "bytes"
+    filename: Name
+    data: bytes
+
+
+class IngestOptions(Strict):
+    document_id: str | None = Field(None, min_length=1, max_length=1000)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    splitting: Splitting | None = None
+    extraction: Extraction | None = None
+
+
+class IngestRequest(IngestOptions):
+    source: Annotated[PathSource | Base64Source | UrlSource | TextSource, Field(discriminator="type")]
+
+
+class BytesRequest(IngestOptions):
+    source: BytesSource
+
+
+def explain(exc: ValidationError) -> str:
+    """Which field is wrong, without repeating the value: it can be a whole file."""
+    return "; ".join(
+        f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}" for error in exc.errors()
     )
-    result = _docling(path, cfg, cfg.pdf_mode, prompt)
-    if (
-        suffix == "pdf"
-        and cfg.pdf_fallback
-        and sum(len(p.text.strip()) for p in result) < cfg.min_extracted_chars
-    ):
-        result = _docling(path, cfg, cfg.pdf_fallback, prompt)
-    if not any(p.text.strip() for p in result):
-        raise IntegrationError("No text extracted; enable OCR/VLM explicitly if needed")
-    return result
 
 
-def _docling(path: Path, cfg: Ingestion, mode: str, prompt: str | None = None) -> list[TextPart]:
-    optional("docling", "documents")
-    from docling.datamodel.base_models import InputFormat
-    from docling.datamodel.pipeline_options import PdfPipelineOptions, RapidOcrOptions
-    from docling.document_converter import DocumentConverter, ImageFormatOption, PdfFormatOption
+def validated(model: Any, value: Any) -> Any:
+    try:
+        return model.model_validate(value)
+    except ValidationError as exc:
+        raise ConfigurationError(explain(exc)) from None
 
-    if mode == "vlm":
-        optional("transformers", "vision")
-        from docling.datamodel import vlm_model_specs
-        from docling.datamodel.pipeline_options import VlmPipelineOptions
-        from docling.pipeline.vlm_pipeline import VlmPipeline
 
-        model = (
-            vlm_model_specs.SMOLDOCLING_TRANSFORMERS
-            if cfg.vlm_model == "smoldocling"
-            else vlm_model_specs.GRANITEDOCLING_TRANSFORMERS
+def chunking_for(cfg: Chunking, wanted: Splitting | None) -> Chunking:
+    """The settings of the package, changed by what one call names."""
+    if wanted is None:
+        return cfg
+    given = wanted.model_dump(exclude_none=True)
+    method = given.pop("method", cfg.strategy)
+    if "size" not in given and (method == "token") != (cfg.strategy == "token"):
+        raise ConfigurationError(
+            "splitting.size is needed: token counts in tokens, other methods in characters"
         )
-        if prompt:
-            model = model.model_copy(update={"prompt": prompt})
-        option = PdfFormatOption(
-            pipeline_cls=VlmPipeline, pipeline_options=VlmPipelineOptions(vlm_options=model)
-        )
+    values = {**cfg.model_dump(), **given, "strategy": method}
+    if "overlap" not in given:
+        values["overlap"] = 0 if method == "semantic" else min(cfg.overlap, values["size"] // 4)
+    return validated(Chunking, values)
+
+
+@contextmanager
+def opened(source: Any, cfg: Ingestion, budget: Any, folder: Path | None = None) -> Iterator[Path]:
+    """A local file with the right name. `folder` limits which paths a caller may name."""
+    if source.type == "path":
+        yield _inside(source.path, folder)
+        return
+    if source.type == "url":
+        name = source.filename or urllib.parse.unquote(urllib.parse.urlsplit(source.url).path)
     else:
-        opts = PdfPipelineOptions(do_ocr=mode == "ocr")
-        if mode == "ocr":
-            optional("rapidocr", "ocr")
-            opts.ocr_options = RapidOcrOptions(force_full_page_ocr=True)
-        option = PdfFormatOption(pipeline_options=opts)
-    image_option = ImageFormatOption(
-        pipeline_cls=option.pipeline_cls, pipeline_options=option.pipeline_options
-    )
-    converter = DocumentConverter(format_options={InputFormat.PDF: option, InputFormat.IMAGE: image_option})
-    result = converter.convert(path, max_num_pages=cfg.max_pages, max_file_size=cfg.max_file_bytes)
-    if str(result.status.value) != "success":
-        raise IntegrationError("Document conversion was incomplete; nothing indexed")
-    doc = result.document
-    if doc.pages:
-        return [
-            TextPart(doc.export_to_markdown(page_no=n), page=int(n), method=f"docling_{mode}")
-            for n in sorted(doc.pages)
-        ]
-    return [TextPart(doc.export_to_markdown(), method="docling")]
+        name = source.filename
+    name = Path(name.replace("\\", "/")).name.replace("\0", "")
+    if not Path(name).suffix:
+        raise ConfigurationError("source.filename is needed, with an ending such as .pdf")
+    kind = file_type(name, cfg)  # before anything is decoded or downloaded
+    if source.type == "base64":
+        data = _decode(source.data, cfg.max_file_bytes)
+    elif source.type == "url":
+        data = _download(source.url, cfg, budget)
+    else:
+        data = source.data
+    if len(data) > cfg.max_file_bytes:
+        raise DocumentError(f"File is larger than {cfg.max_file_bytes} bytes")
+    with tempfile.TemporaryDirectory(prefix="rag-file-") as temporary:
+        path = Path(temporary) / f"document.{kind}"
+        path.write_bytes(data)
+        yield path
 
 
-def recursive_split(text: str, size: int, overlap: int) -> list[str]:
-    """Character-bounded splitting preferring paragraph/sentence/word boundaries."""
-    result: list[str] = []
-    start = 0
-    while start < len(text):
-        end = min(start + size, len(text))
-        if end < len(text):
-            minimum = start + max(size // 2, overlap + 1)
-            for separator in ("\n\n", "\n", ". ", " "):
-                split = text.rfind(separator, minimum, end)
-                if split >= minimum:
-                    end = split + len(separator)
-                    break
-        piece = text[start:end].strip()
-        if piece:
-            result.append(piece)
-        if end == len(text):
-            break
-        start = max(start + 1, end - overlap)
-    return result
+def source_name(source: Any) -> str:
+    """What answers show as the source. A link is left out: a signed one works like a password."""
+    name = source.path if source.type == "path" else source.filename
+    if name is None:
+        name = urllib.parse.unquote(urllib.parse.urlsplit(source.url).path)
+    return Path(name.replace("\\", "/")).name
 
 
-HEADING = re.compile(r"#{1,6}\s+")
-FENCE = re.compile(r" {0,3}(```|~~~)")
+def _inside(path: str, folder: Path | None) -> Path:
+    if folder is None:
+        return Path(path).resolve()
+    root = folder.resolve()
+    try:
+        chosen = (root / path).resolve()  # follows links, so a link cannot lead out of the folder
+    except (OSError, ValueError):
+        raise AccessDenied("source.path is not a valid path") from None
+    if not chosen.is_relative_to(root):
+        raise AccessDenied("source.path must stay inside the documents folder of the server")
+    return chosen
 
 
-def split_sections(text: str) -> list[str]:
-    """Split at Markdown headings, ignoring # comments inside closed code fences."""
-    lines = text.splitlines(keepends=True)
-    fences = [(i, match[1]) for i, line in enumerate(lines) if (match := FENCE.match(line))]
-    code: set[int] = set()
-    opened: tuple[int, str] | None = None
-    for index, marker in fences:
-        if opened is None:
-            opened = (index, marker)
-        elif marker == opened[1]:
-            code.update(range(opened[0], index + 1))
-            opened = None
-    sections = [""]
-    for index, line in enumerate(lines):
-        if index not in code and HEADING.match(line):
-            sections.append("")
-        sections[-1] += line
-    return sections
+def _decode(text: str, limit: int) -> bytes:
+    if text.startswith("data:"):
+        text = text.partition(",")[2]
+    if len(text) > limit * 1.4 + 100:  # base64 is a third longer, plus line breaks
+        raise DocumentError(f"File is larger than {limit} bytes")
+    try:
+        return base64.b64decode("".join(text.split()), validate=True)
+    except (binascii.Error, ValueError):
+        raise DocumentError("source.data is not valid base64") from None
 
 
-def chunk_parts(
-    parts: list[TextPart], cfg: Chunking, embedder: Any = None, budget: Any = None
-) -> list[TextPart]:
-    result: list[TextPart] = []
-    tokenizer: Any = None
-    if cfg.strategy == "token":
-        sdk = optional("transformers", "tokenizers")
-        tokenizer = sdk.AutoTokenizer.from_pretrained(cfg.tokenizer, trust_remote_code=False)
-    for part_index, part in enumerate(parts):
-        if cfg.strategy == "token":
-            ids = tokenizer.encode(part.text, add_special_tokens=False)
-            pieces = [
-                tokenizer.decode(ids[start : start + cfg.size], skip_special_tokens=True)
-                # Stop once a window reaches the end; another would only repeat the overlap.
-                for start in range(0, max(1, len(ids) - cfg.overlap), cfg.size - cfg.overlap)
-            ]
-            result.extend(TextPart(t, part.page, part.section, part.method) for t in pieces if t.strip())
-        elif cfg.strategy == "structure":
-            heading: str | None = part.section
-            for section_index, section in enumerate(split_sections(part.text)):
-                if not section.strip():
-                    continue
-                if HEADING.match(section):
-                    heading = section.splitlines()[0].lstrip("# ")
-                result.extend(
-                    TextPart(t, part.page, heading, part.method, f"{part_index}:{section_index}")
-                    for t in recursive_split(section, cfg.size, cfg.overlap)
-                )
-        elif cfg.strategy == "semantic":
-            if embedder is None:
-                raise ConfigurationError("Semantic chunking needs an embedder")
-            units = [
-                u
-                for paragraph in re.split(r"\n\s*\n", part.text)
-                for u in recursive_split(paragraph, cfg.size, 0)
-                if u.strip()
-            ]
-            if not units:
-                continue
-            vectors = embedder.encode(units, budget)
-            current = units[0]
-            groups: list[str] = []
-            for i in range(1, len(units)):
-                if (
-                    cosine(vectors[i - 1], vectors[i]) < cfg.semantic_threshold
-                    or len(current) + len(units[i]) + 2 > cfg.size
-                ):
-                    groups.append(current)
-                    current = units[i]
-                else:
-                    current += "\n\n" + units[i]
-            groups.append(current)
-            result.extend(TextPart(t, part.page, part.section, part.method) for t in groups)
-        else:
-            result.extend(
-                TextPart(t, part.page, part.section, part.method)
-                for t in recursive_split(part.text, cfg.size, cfg.overlap)
-            )
-    return result
+def _allowed(url: str, hosts: list[str]) -> None:
+    try:
+        parts = urllib.parse.urlsplit(url)
+        fine = parts.scheme == "https" and parts.port in (None, 443) and not parts.username
+    except ValueError:
+        raise ConfigurationError("source.url is not a valid address") from None
+    if not fine:
+        raise ConfigurationError("source.url must be a plain https address")
+    if (parts.hostname or "") not in {host.lower() for host in hosts}:
+        raise AccessDenied(f"Files may not be downloaded from {parts.hostname}. Add it to RAG_DOWNLOAD_HOSTS")
+
+
+def _download(url: str, cfg: Ingestion, budget: Any) -> bytes:
+    """Only from the listed servers. Otherwise a caller could make this server read its own network."""
+
+    class Redirects(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> Any:
+            _allowed(newurl, cfg.download_hosts)
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+    _allowed(url, cfg.download_hosts)
+    data = bytearray()
+    try:
+        request = urllib.request.Request(url, headers={"User-Agent": "configurable-rag"})
+        with urllib.request.build_opener(Redirects).open(
+            request, timeout=min(30, budget.remaining())
+        ) as reply:
+            while block := reply.read(1 << 16):
+                budget.remaining()
+                data += block
+                if len(data) > cfg.max_file_bytes:
+                    raise DocumentError(f"File is larger than {cfg.max_file_bytes} bytes")
+    except urllib.error.HTTPError as exc:
+        raise DocumentError(f"The download failed with status {exc.code}") from None
+    except (OSError, ValueError) as exc:
+        raise IntegrationError("The download failed") from exc
+    return bytes(data)

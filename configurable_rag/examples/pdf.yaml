@@ -6,14 +6,14 @@ storage:
 ingestion:
   enabled: true
   file_types: [pdf, docx, pptx, html, csv, xlsx, png, jpg]
-  extractor: docling
-  pdf_mode: native
-  pdf_fallback: vlm
+  pdf_method: pypdf            # or pdfplumber, pdfium, docling, ocr, tesseract, vlm, llm
+  pdf_fallback: ocr            # for pages without usable text, such as scans
+  image_method: ocr
+  office_method: simple        # or docling
   min_extracted_chars: 40
   max_pages: 100
-  vlm_model: granite_docling
   chunking:
-    strategy: structure
+    strategy: heading
     size: 1500
     overlap: 100
 retrieval:

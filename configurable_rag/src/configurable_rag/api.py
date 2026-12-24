@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hmac
+import json
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -11,7 +12,16 @@ from typing import Any
 from . import __version__
 from .adapters.common import env, optional
 from .config import Condition, Group, Strict, load_config, locate
-from .errors import AccessDenied, Busy, ConfigurationError, FeatureDisabled, GuardrailBlocked, RagError
+from .errors import (
+    AccessDenied,
+    Busy,
+    ConfigurationError,
+    DocumentError,
+    FeatureDisabled,
+    GuardrailBlocked,
+    RagError,
+)
+from .ingestion import BytesRequest, BytesSource, IngestOptions, IngestRequest, validated
 from .pipeline import Rag, ToolCall
 from .tracking import FeedbackInput, create_tracking
 
@@ -28,9 +38,58 @@ class ToolRequest(Strict):
     parameters: dict[str, Any]
 
 
+class BodyLimit:
+    """Refuse a large or unauthorized body before it is read into memory."""
+
+    def __init__(self, app: Any, limit: int, key: str) -> None:
+        self.app, self.limit, self.key = app, limit, key.encode()
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] != "http" or scope["method"] != "POST":
+            return await self.app(scope, receive, send)
+        headers = dict(scope["headers"])
+        kind, _, sent = headers.get(b"authorization", b"").partition(b" ")
+        if kind.lower() != b"bearer" or not hmac.compare_digest(sent.strip(), self.key):
+            return await self._refuse(send, 401, "AccessDenied", "Invalid API credentials")
+        length = headers.get(b"content-length", b"")
+        if length.isdigit() and int(length) > self.limit:
+            return await self._refuse(send, 413, "DocumentError", "The request is too large")
+        read, answered = 0, False
+
+        async def limited() -> Any:
+            nonlocal read
+            message = await receive()
+            read += len(message.get("body", b""))
+            if read > self.limit:
+                raise TooLarge
+            return message
+
+        async def watched(message: Any) -> None:
+            nonlocal answered
+            answered = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited, watched)
+        except TooLarge:
+            if not answered:
+                await self._refuse(send, 413, "DocumentError", "The request is too large")
+
+    async def _refuse(self, send: Any, status: int, error: str, message: str) -> None:
+        body = json.dumps({"error": error, "message": message}).encode()
+        headers = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
+        await send({"type": "http.response.start", "status": status, "headers": headers})
+        await send({"type": "http.response.body", "body": body})
+
+
+class TooLarge(BaseException):
+    """Not an Exception, so that nothing between the reader and BodyLimit turns it into another error."""
+
+
 def create_app(config_path: str | Path | None = None) -> Any:
     optional("fastapi", "api")
-    from fastapi import Depends, FastAPI, HTTPException
+    from fastapi import Depends, FastAPI, File, Form, HTTPException
+    from fastapi.exceptions import RequestValidationError
     from fastapi.responses import JSONResponse
     from fastapi.security import HTTPBearer
     from starlette.concurrency import run_in_threadpool
@@ -94,6 +153,15 @@ def create_app(config_path: str | Path | None = None) -> Any:
         redoc_url=None,
     )
 
+    # A file grows by a third as base64. The rest is room for the other fields.
+    app.add_middleware(BodyLimit, limit=cfg.ingestion.max_file_bytes * 3 // 2 + 1_000_000, key=expected_key)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request: Any, exc: RequestValidationError) -> JSONResponse:
+        # Without the value that was sent, which can be a whole file.
+        details = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
+        return JSONResponse(status_code=422, content={"detail": details})
+
     @app.exception_handler(RagError)
     async def error_handler(request: Any, exc: RagError) -> JSONResponse:
         if isinstance(exc, Busy):
@@ -103,7 +171,7 @@ def create_app(config_path: str | Path | None = None) -> Any:
         status = (
             403
             if isinstance(exc, (AccessDenied, GuardrailBlocked))
-            else (422 if isinstance(exc, (ConfigurationError, FeatureDisabled)) else 503)
+            else (422 if isinstance(exc, (ConfigurationError, DocumentError, FeatureDisabled)) else 503)
         )
         return JSONResponse(status_code=status, content={"error": type(exc).__name__, "message": str(exc)})
 
@@ -178,5 +246,30 @@ def create_app(config_path: str | Path | None = None) -> Any:
             await execute(lambda rag: rag.delete_session(session_id, scope=scope))
             return {"deleted": True}
 
-    # Files are ingested by trusted CLI/SDK operators, never arbitrary server paths over HTTP.
+    if cfg.api.documents.enabled:
+        folder = base / cfg.api.documents.folder
+
+        @app.post("/documents")
+        async def add_document(request: IngestRequest) -> Any:
+            """source.type says how the file is sent: path, base64, url or text."""
+            return await execute(lambda rag: rag.ingest_document(request, scope=scope, folder=folder))
+
+        @app.post("/documents/upload")
+        async def upload_document(file: Any = File(...), options: str = Form("{}")) -> Any:
+            """The file as a form upload. `options` is JSON with the other fields of /documents."""
+            if not getattr(file, "filename", None):
+                raise ConfigurationError("The form field file must be a file with a name")
+            try:
+                given = validated(IngestOptions, json.loads(options))
+            except ValueError:
+                raise ConfigurationError("The form field options must be JSON") from None
+            source = BytesSource(filename=Path(file.filename).name[-255:], data=await file.read())
+            sent = BytesRequest(source=source, **dict(given))
+            return await execute(lambda rag: rag.ingest_document(sent, scope=scope))
+
+        @app.delete("/documents/{document_id:path}")
+        async def delete_document(document_id: str) -> Any:
+            await execute(lambda rag: rag.delete(document_id, scope=scope))
+            return {"deleted": True}
+
     return app
