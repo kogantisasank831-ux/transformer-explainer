@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from helpers import MemoryHistory, problem
+from helpers import MemoryHistory, problem, run_record
 
 from agentic_jade.common.errors import AdvisorError, InvalidProblem
 from agentic_jade.core.advisors import FallbackAdvisor, PlainAdvisor, RuleAdvisor
@@ -93,7 +93,25 @@ def test_interrupted_run_is_remembered():
 
     with pytest.raises(RuntimeError):
         optimize(problem(), breaks, budget=1000, advisor=Scripted(), history=history)
-    assert history.records[0].status == "interrupted" and history.records[0].elites
+    assert history.records[0].status == "interrupted" and history.records[0].population
+
+
+def test_only_the_given_runs_are_used():
+    history, advisor = MemoryHistory([run_record([([1, 1, 1], 3)])]), Scripted()
+    chosen = run_record([([2, 2, 2], 12)])
+    optimize(problem(), sphere, budget=100, advisor=advisor, history=history, previous=[chosen], seed=0)
+    assert advisor.seen_runs == [chosen]
+    assert len(history.records) == 2
+
+
+def test_run_leaves_its_whole_population_and_progress():
+    history = MemoryHistory()
+    result = optimize(problem(day="2026-12-24"), sphere, budget=1000, advisor=Scripted(), history=history, seed=0)
+    [record] = history.records
+    assert record.day == "2026-12-24"
+    assert [q.fitness for q in record.population] == result.population_values.tolist()
+    assert len(record.population) == 20 and len(record.progress) == 8
+    assert record.progress[0][0] == 20 and record.progress[-1] == (1000, result.fitness)
 
 
 def test_target_stops_early():

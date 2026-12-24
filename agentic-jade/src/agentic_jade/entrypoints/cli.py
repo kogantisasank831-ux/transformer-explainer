@@ -10,11 +10,13 @@ import sys
 from collections.abc import Callable, Sequence
 from typing import Any
 
+import numpy as np
+
 from agentic_jade.adapters.sqlite_history import SqliteHistory
 from agentic_jade.common.errors import AgenticJadeError, InvalidProblem
 from agentic_jade.core.functions import FUNCTIONS
 from agentic_jade.core.models import Decision
-from agentic_jade.entrypoints.api import DEFAULT_HISTORY, minimize
+from agentic_jade.entrypoints.api import DEFAULT_HISTORY, Population, Previous, minimize
 from agentic_jade.entrypoints.bench import run_benchmark
 
 
@@ -33,7 +35,7 @@ def _run(args: argparse.Namespace) -> None:
     result = minimize(
         objective, lower, upper, name=args.name or args.objective, family=args.family,
         description=args.description, budget=args.budget, advisor=args.advisor, model=args.model,
-        history=None if args.no_history else args.history, seed=args.seed, reviews=args.reviews,
+        day=args.day, previous=_previous(args, len(lower)), history=None if args.no_history else args.history, seed=args.seed, reviews=args.reviews,
         target=args.target, vectorized=vectorized, on_decision=None if args.json else _show)
     if args.json:
         print(json.dumps({
@@ -43,6 +45,20 @@ def _run(args: argparse.Namespace) -> None:
         return
     print(f"\nBest value {result.fitness:.6g} after {result.evals} evaluations")
     print("x =", [float(f"{v:.6g}") for v in result.x])
+
+
+def _previous(args: argparse.Namespace, dim: int) -> list[Previous] | None:
+    if not args.previous and not args.previous_file:
+        return None
+    chosen: list[Previous] = [int(w) if w.isdigit() else w for w in args.previous or []]
+    if args.previous_file:
+        try:
+            rows = np.loadtxt(args.previous_file, delimiter=",", ndmin=2)
+        except (OSError, ValueError) as error:
+            raise InvalidProblem(f"cannot read {args.previous_file}: {error}") from error
+        values = rows[:, dim] if rows.shape[1] == dim + 1 else None
+        chosen.append(Population(rows[:, :dim] if values is not None else rows, values, args.previous_file_day))
+    return chosen
 
 
 def _show(decision: Decision) -> None:
@@ -87,8 +103,8 @@ def _history(args: argparse.Namespace) -> None:
     if not os.path.exists(args.history):
         raise InvalidProblem(f"no history at {args.history}")
     for r in SqliteHistory(args.history).latest(args.limit):
-        print(f"#{r.run_id} {r.created_at} {r.problem} ({r.dim} variables): best {r.best_fitness:.6g} after "
-              f"{r.evals} evaluations, population {r.params.pop_size}, {r.warm_started} seeded, {r.status}")
+        print(f"#{r.run_id} day {r.day} {r.problem} ({r.dim} variables): best {r.best_fitness:.6g} after "
+              f"{r.evals} evaluations, population {len(r.population)}, {r.warm_started} seeded, {r.status}")
 
 
 def _bench(args: argparse.Namespace) -> None:
@@ -113,6 +129,12 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--name", help="problem name for the history (default: the objective)")
     run.add_argument("--family", default="", help="group of related problems that may learn from each other")
     run.add_argument("--description", default="", help="what the advisor should know about the problem")
+    run.add_argument("--day", help="day the simulation stands for, YYYY-MM-DD (default: today)")
+    run.add_argument("--previous", nargs="+", metavar="WHICH",
+                     help="use only these earlier populations: same-day, a day (YYYY-MM-DD) or a run number")
+    run.add_argument("--previous-file", metavar="CSV",
+                     help="use this population: one point per row, optionally followed by its value")
+    run.add_argument("--previous-file-day", default="", help="day the population in the file comes from")
     run.add_argument("--advisor", choices=["claude", "rules", "plain"], default="claude")
     run.add_argument("--model", help="Claude model ID")
     run.add_argument("--reviews", type=int, default=4, help="advisor reviews during the run")

@@ -43,6 +43,13 @@ agentic-jade bench --advisor rules
 
 - **Advisor:** `claude` (default), `rules` (offline, fixed rules) or `plain` (the paper's settings, no reuse; the baseline).
   Without credentials or when Claude fails, the rules take over and the decision says so.
+- **Previous population:** every run belongs to a simulation day, today unless you pass `day="2026-12-24"`. By default all
+  stored runs count, that day's first. To use only certain ones, pass `previous=`: `"same-day"`, a day such as
+  `"2026-12-23"`, a run number, your own `agentic_jade.Population(points, values, day)`, or a list of these. On the command
+  line: `--day`, `--previous` and `--previous-file population.csv`. If the problem does not change from day to day, use one
+  fixed `day` for all runs.
+- **What Claude learns from them:** the day, how the best value developed, how spread out the final population was, its
+  best, median and worst value, the settings, and what was changed during the run.
 - **Names:** use a new `name` when the objective changes. Give variants, such as the same model on new data, a common
   `family` and they learn from each other.
 - **To maximize,** return the negative value.

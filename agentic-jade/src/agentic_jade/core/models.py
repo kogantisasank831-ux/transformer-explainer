@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 
 import numpy as np
 from numpy.typing import NDArray
@@ -15,15 +16,27 @@ BatchObjective = Callable[[Array], Array]
 """Takes an (n, dim) array of candidates and returns n values to minimize."""
 
 
+def check_day(day: str) -> str:
+    try:
+        return date.fromisoformat(day).isoformat()
+    except ValueError as error:
+        raise InvalidProblem(f"{day!r} is not a day; write it as YYYY-MM-DD") from error
+
+
 @dataclass(frozen=True)
 class Problem:
-    """What is being minimized. `name` identifies the objective; `family` groups variants of it."""
+    """What is being minimized.
+
+    `name` identifies the objective, `family` groups variants of it, and `day` (YYYY-MM-DD) is the day the
+    simulation stands for. Values are only comparable between runs of the same name and day.
+    """
 
     name: str
     lower: Array
     upper: Array
     family: str = ""
     description: str = ""
+    day: str = ""
 
     def __post_init__(self) -> None:
         lower = np.atleast_1d(np.asarray(self.lower, dtype=float))
@@ -34,6 +47,8 @@ class Problem:
             raise InvalidProblem("lower and upper bounds must be lists of the same length")
         if not (np.isfinite(lower).all() and np.isfinite(upper).all() and (lower < upper).all()):
             raise InvalidProblem("every lower bound must be finite and below its upper bound")
+        if self.day:
+            object.__setattr__(self, "day", check_day(self.day))
         object.__setattr__(self, "lower", lower)
         object.__setattr__(self, "upper", upper)
 
@@ -105,7 +120,7 @@ class Decision:
 
 
 @dataclass(frozen=True)
-class Elite:
+class Point:
     x: list[float]
     fitness: float
 
@@ -123,12 +138,16 @@ class RunRecord:
     seed: int | None
     status: str
     best_fitness: float
-    params: HyperParams
+    params: HyperParams | None
     learned_mu_cr: float
     learned_mu_f: float
     warm_started: int
-    elites: list[Elite]
+    population: list[Point]
+    """The final population, best first."""
     decisions: list[Decision]
+    day: str = ""
+    progress: list[tuple[int, float]] = field(default_factory=list)
+    """A few (evaluations used, best value so far) pairs, first to last."""
     created_at: str = ""
     run_id: int | None = None
 

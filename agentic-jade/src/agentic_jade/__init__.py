@@ -2,6 +2,6 @@
 
 from agentic_jade.core.models import Problem
 from agentic_jade.core.optimizer import RunResult
-from agentic_jade.entrypoints.api import minimize
+from agentic_jade.entrypoints.api import Population, minimize
 
-__all__ = ["Problem", "RunResult", "minimize"]
+__all__ = ["Population", "Problem", "RunResult", "minimize"]

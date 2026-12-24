@@ -32,9 +32,9 @@ The defaults were chosen with other random seeds on the same functions.
 | sphere | rules, history from a far variant | 6.10e-15 | 7.53e-01 | 10/25 |
 | rosenbrock | plain JADE | 9.03e-01 | 5.34e+01 |  |
 | rosenbrock | rules, no history | 9.03e-01 | 5.34e+01 | 0/25 |
-| rosenbrock | rules, history from the same optimum | 1.61e-05 | 1.24e+00 | 23/25 |
-| rosenbrock | rules, history from a near variant | 6.00e-02 | 1.08e+01 | 18/25 |
-| rosenbrock | rules, history from a far variant | 7.80e-01 | 6.79e+01 | 13/25 |
+| rosenbrock | rules, history from the same optimum | 2.15e-05 | 1.21e+00 | 22/25 |
+| rosenbrock | rules, history from a near variant | 6.46e-02 | 1.08e+01 | 18/25 |
+| rosenbrock | rules, history from a far variant | 8.48e-01 | 7.78e+01 | 13/25 |
 | rastrigin | plain JADE | 9.15e-05 | 2.70e+01 |  |
 | rastrigin | rules, no history | 9.15e-05 | 2.70e+01 | 0/25 |
 | rastrigin | rules, history from the same optimum | 4.48e-11 | 1.23e-04 | 25/25 |

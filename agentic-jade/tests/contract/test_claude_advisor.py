@@ -6,13 +6,14 @@ import anthropic
 import httpx2
 import numpy as np
 import pytest
-from helpers import problem, run_record
+from helpers import MemoryHistory, problem, run_record
 
 from agentic_jade.adapters.claude_advisor import ClaudeAdvisor
 from agentic_jade.common.errors import AdvisorError
 from agentic_jade.core.advisors import FallbackAdvisor, RuleAdvisor
 from agentic_jade.core.functions import sphere
 from agentic_jade.core.optimizer import optimize
+from agentic_jade.core.warm_start import provided_population
 
 START = {"reason": "Small budget.", "pop_size": 25, "p": 0.1, "c": 0.1, "mu_cr": 0.6, "mu_f": 0.5,
          "use_archive": True, "seed_fraction": 0.4}
@@ -60,6 +61,23 @@ def test_candidate_solutions_stay_out_of_the_request():
     claude.plan_start(problem(), 1000, [run_record([([1.2345, 2.3456, 3.4567], 0.5)])])
     sent = json.dumps(requests)
     assert "0.5" in sent and "1.2345" not in sent
+
+
+def test_claude_learns_how_the_simulation_performed():
+    claude, requests = advisor(answer)
+    now = problem(day="2026-12-24")
+    history = MemoryHistory()
+    for day in ("2026-12-24", "2026-12-23"):
+        optimize(problem(day=day), sphere, budget=300, advisor=RuleAdvisor(), history=history, seed=0)
+    brought = provided_population(now, [[1, 1, 1], [2, 2, 2]], day="2026-12-22")
+    claude.plan_start(now, 1000, [*history.records, brought])
+    sent = json.loads(requests[0]["messages"][0]["content"].split("\n\n", 1)[1])
+    same, other, own = sent["previous_runs"]
+    assert sent["problem"]["day"] == same["day"] == "2026-12-24"
+    assert same["relation"] == "same problem, same day" and other["relation"] == "same problem, other day"
+    assert same["progress"][-1][0] == 300 and same["final_population"]["points"] == 10
+    assert own["status"] == "provided" and own["final_population"]["points"] == 2
+    assert "best" not in own and "settings" not in own
 
 
 def test_infinite_values_can_be_sent():

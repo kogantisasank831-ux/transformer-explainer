@@ -10,3 +10,4 @@ Append-only, oldest first. Change a status with `log_decision.py status`; never 
 | 2026-12-24 | D-20261224-04 | Seed half of the population from previous runs with mixed spread | proposed | [2026-12-24-04-seed-half-of-the-population-from-previous-runs-with-mixed.md](2026-12-24-04-seed-half-of-the-population-from-previous-runs-with-mixed.md) |
 | 2026-12-24 | D-20261224-05 | Do not reuse learned CR and F by default | proposed | [2026-12-24-05-do-not-reuse-learned-cr-and-f-by-default.md](2026-12-24-05-do-not-reuse-learned-cr-and-f-by-default.md) |
 | 2026-12-24 | D-20261224-06 | Keep run history in a SQLite file | proposed | [2026-12-24-06-keep-run-history-in-a-sqlite-file.md](2026-12-24-06-keep-run-history-in-a-sqlite-file.md) |
+| 2026-12-24 | D-20261224-07 | Tie every run to a simulation day | proposed | [2026-12-24-07-tie-every-run-to-a-simulation-day.md](2026-12-24-07-tie-every-run-to-a-simulation-day.md) |

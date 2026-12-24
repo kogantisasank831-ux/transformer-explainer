@@ -21,11 +21,13 @@ from agentic_jade.core.models import (
     RunRecord,
     Snapshot,
 )
-from agentic_jade.core.warm_start import elites_of, initial_population, relevant_runs
+from agentic_jade.core.warm_start import initial_population, points_of, relevant_runs
+
+PROGRESS_POINTS = 8
 
 
 class RunHistory(Protocol):
-    def runs(self, dim: int, problem: str, family: str) -> list[RunRecord]: ...
+    def runs(self, problem: Problem) -> list[RunRecord]: ...
 
     def save(self, record: RunRecord) -> int: ...
 
@@ -34,6 +36,9 @@ class RunHistory(Protocol):
 class RunResult:
     x: Array
     fitness: float
+    population: Array
+    """The final population, one row per point, best first."""
+    population_values: Array
     evals: int
     generations: int
     params: HyperParams
@@ -44,9 +49,12 @@ class RunResult:
 
 
 def optimize(problem: Problem, evaluate: BatchObjective, *, budget: int, advisor: Advisor,
-             history: RunHistory | None = None, seed: int | None = None, reviews: int = 4,
+             history: RunHistory | None = None, previous: list[RunRecord] | None = None, seed: int | None = None, reviews: int = 4,
              target: float | None = None, on_decision: Callable[[Decision], None] | None = None) -> RunResult:
-    """Minimize `evaluate` with at most `budget` evaluations and `reviews` advisor reviews along the way."""
+    """Minimize `evaluate` with at most `budget` evaluations and `reviews` advisor reviews along the way.
+
+    `previous` names the only earlier runs to use. Without it, they are looked up in the history.
+    """
     if budget < MIN_BUDGET:
         raise InvalidProblem(f"the budget must be at least {MIN_BUDGET} evaluations")
     if reviews < 0:
@@ -60,7 +68,8 @@ def optimize(problem: Problem, evaluate: BatchObjective, *, budget: int, advisor
         if on_decision:
             on_decision(decision)
 
-    previous = history.runs(problem.dim, problem.name, problem.family) if history else []
+    if previous is None:
+        previous = history.runs(problem) if history else []
     runs = relevant_runs(problem, previous)
     plan, limited = limit_start(advisor.plan_start(problem, budget, runs), problem.dim, budget)
     params = plan.params
@@ -87,8 +96,9 @@ def optimize(problem: Problem, evaluate: BatchObjective, *, budget: int, advisor
     finally:
         # BR-HIST-002: evaluations can be expensive, so a run that breaks off is remembered as well.
         if history and len(jade.x) and np.isfinite(jade.best):
-            history.save(_to_record(problem, jade, params, budget, seed, status, warm, decisions))
-    return RunResult(jade.best_x, jade.best, jade.evals, jade.generation, params, warm, decisions, trace)
+            history.save(_to_record(problem, jade, params, budget, seed, status, warm, decisions, trace))
+    order = np.argsort(jade.fitness, kind="stable")
+    return RunResult(jade.best_x, jade.best, jade.x[order], jade.fitness[order], jade.evals, jade.generation, params, warm, decisions, trace)
 
 
 class _Segment:
@@ -130,11 +140,20 @@ def _review(problem: Problem, jade: Jade, advisor: Advisor, budget: int, decisio
 
 
 def _to_record(problem: Problem, jade: Jade, params: HyperParams, budget: int, seed: int | None, status: str,
-               warm: int, decisions: list[Decision]) -> RunRecord:
+               warm: int, decisions: list[Decision], trace: list[tuple[int, float]]) -> RunRecord:
     learned = np.mean(jade.mu_history, axis=0) if jade.mu_history else (params.mu_cr, params.mu_f)
     return RunRecord(
         problem=problem.name, family=problem.family, lower=problem.lower.tolist(), upper=problem.upper.tolist(),
         budget=budget, evals=jade.evals, seed=seed, status=status, best_fitness=jade.best, params=params,
         learned_mu_cr=float(learned[0]), learned_mu_f=float(learned[1]), warm_started=warm,
-        elites=elites_of(problem, jade.x, jade.fitness), decisions=decisions,
+        population=points_of(jade.x, jade.fitness), decisions=decisions, day=problem.day,
+        progress=_thin(trace, PROGRESS_POINTS),
     )
+
+
+def _thin(trace: list[tuple[int, float]], count: int) -> list[tuple[int, float]]:
+    """Evenly spread entries of the trace that have a finite value, including the first and the last."""
+    finite = [entry for entry in trace if np.isfinite(entry[1])]
+    if len(finite) <= count:
+        return finite
+    return [finite[int(i)] for i in np.linspace(0, len(finite) - 1, count)]

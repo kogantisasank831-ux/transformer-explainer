@@ -7,10 +7,12 @@ the objective's code or any candidate solution.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import asdict
 from typing import Any, Literal, TypeVar
 
 import anthropic
+import numpy as np
 from pydantic import BaseModel, Field, ValidationError
 
 from agentic_jade.common.errors import AdvisorError
@@ -55,9 +57,12 @@ benchmark 0.5 was best when the old optimum was near and cost little when it was
 random points. The best half always survives. It costs evaluations.
 
 How to read the data:
-- Runs with relation "same problem" have comparable best values. Compare them at similar evaluation counts. \
-Runs with relation "same family" solved a variant: their settings and points can help, but their best values \
-are not comparable and their optimum may have moved.
+- The objective is usually a simulation of one day. previous_runs tells you how it performed: "progress" lists \
+(evaluations used, best value so far), and "final_population" shows where the run ended.
+- "same problem, same day" runs have comparable values. Compare them at similar evaluation counts.
+- "same problem, other day" and "same family" runs show how hard the problem is and which settings worked, but \
+their values are not comparable and their optimum may have moved.
+- A final population with low diversity had converged. One with high diversity ran out of budget.
 - One run is noisy evidence. Prefer a pattern over several runs to a single good result.
 - diversity is the mean standard deviation per variable as a share of its range; uniform sampling is about 0.29.
 - mean_mu_cr and mean_mu_f are what earlier runs settled on. Starting from them helped on some functions and \
@@ -154,17 +159,41 @@ class ClaudeAdvisor:
 def _describe(problem: Problem) -> dict[str, Any]:
     width = problem.upper - problem.lower
     return {"name": problem.name, "family": problem.family, "description": problem.description,
-            "variables": problem.dim, "range_width_min": float(width.min()), "range_width_max": float(width.max())}
+            "day": problem.day or None, "variables": problem.dim, "range_width_min": float(width.min()), "range_width_max": float(width.max())}
 
 
 def _summarize(run: RunRecord, problem: Problem) -> dict[str, Any]:
-    return {
-        "relation": "same problem" if run.problem == problem.name else "same family",
-        "best": run.best_fitness, "evaluations": run.evals, "status": run.status,
+    if run.problem != problem.name:
+        relation = "same family"
+    elif not run.day or not problem.day:
+        relation = "same problem, same day" if run.day == problem.day else "same problem, day unknown"
+    else:
+        relation = "same problem, " + ("same day" if run.day == problem.day else "other day")
+    summary: dict[str, Any] = {"relation": relation, "day": run.day or None, "status": run.status,
+                               "final_population": _spread(run)}
+    if math.isfinite(run.best_fitness):
+        summary["best"] = run.best_fitness
+    if run.params is None:  # a population the caller brought along; nothing is known about the run itself
+        return summary
+    return summary | {
+        "evaluations": run.evals, "progress": [list(entry) for entry in run.progress],
         "settings": asdict(run.params), "mean_mu_cr": run.learned_mu_cr, "mean_mu_f": run.learned_mu_f,
         "seeded_points": run.warm_started,
-        "reviews_that_changed_something": sum(d.stage == "review" and bool(d.applied) for d in run.decisions),
+        "changes_at_reviews": [{"evals": d.evals, **d.applied} for d in run.decisions
+                               if d.stage == "review" and d.applied],
     }
+
+
+def _spread(run: RunRecord) -> dict[str, Any]:
+    if not run.population:
+        return {"points": 0}
+    x = np.array([point.x for point in run.population])
+    width = np.array(run.upper) - np.array(run.lower)
+    values = [point.fitness for point in run.population]
+    result: dict[str, Any] = {"points": len(x), "diversity": float((x.std(axis=0) / width).mean())}
+    if all(math.isfinite(v) for v in values):
+        result |= {"best": min(values), "median": float(np.median(values)), "worst": max(values)}
+    return result
 
 
 def _finite(value: Any) -> Any:
