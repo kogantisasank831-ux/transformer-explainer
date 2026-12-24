@@ -1,0 +1,5 @@
+models:
+  embedding: {model_env: RAG_TEST_EMBEDDING_MODEL, api_base_env: RAG_TEST_EMBEDDING_URL, api_key_env: RAG_TEST_EMBEDDING_KEY}
+embeddings: {enabled: true, provider: litellm, model: embedding, dimensions: 384}
+# Set dimensions to the actual embedding model output size.
+storage: {enabled: true, backend: sqlite, path: data/embedding-test.sqlite3}

@@ -1,0 +1,82 @@
+# Full optional context/runtime profile. Delete a section or set enabled:false to omit it.
+# Uses the existing model aliases; no new libraries are required beyond selected extras.
+models_file: models.yaml
+storage: {enabled: true, backend: sqlite, path: data/context.sqlite3}
+ingestion:
+  enabled: true
+  file_types: [txt, md]
+  chunking: {strategy: structure, size: 6000, overlap: 100}
+retrieval: {enabled: true, strategy: keyword, top_k: 4, candidate_count: 20}
+metadata:
+  fields:
+    tenant_id: {type: string, required: true}
+    updated_at: {type: string, required: true}
+    policy_id: {type: string, required: true}
+    authority: {type: string, required: true}
+  scope_fields: [tenant_id]
+generation: {enabled: true, model: primary, context_max_chars: 24000}
+planning: {enabled: true, model: primary, timezone: Asia/Kolkata}
+evidence_check: {enabled: true, model: judge}
+followup_retrieval: {enabled: true, max_rounds: 1, max_queries_per_round: 1}
+confidence: {enabled: true, evaluator_model: judge}
+retrieved_text_summary:
+  enabled: true
+  model: judge
+  trigger_chars: 4000
+  max_input_chars: 60000
+  max_output_chars: 2000
+# Requires your existing approved SQL view and connection environment variable.
+live_data:
+  enabled: true
+  sources:
+    operations: {dialect: postgresql, connection_env: OPERATIONS_DB_URL}
+  tools:
+    production:
+      source: operations
+      description: Get daily production for a plant on a supplied date
+      query_file: queries/production.sql
+      max_rows: 100
+      parameters:
+        plant_id: {type: integer}
+        production_date: {type: date}
+        tenant_id: {type: string, source: scope}
+tool_result_summary:
+  enabled: true
+  model: judge
+  trigger_chars: 6000
+  max_input_chars: 60000
+  max_output_chars: 4000
+sessions:
+  enabled: true
+  scope_fields: [tenant_id, user_id]
+  rewrite_model: primary
+  ttl_seconds: 3600
+  recent_turns: 4
+  max_history_chars: 16000
+  summarisation:
+    enabled: true
+    model: judge
+    max_input_chars: 60000
+    max_output_chars: 3000
+freshness:
+  enabled: true
+  timestamp_field: updated_at
+  max_age_days: 365
+  document_key_field: policy_id
+  authority_field: authority
+  authority_order: [approved, draft]
+  missing: exclude
+monitoring: {enabled: true}
+feedback: {enabled: true}
+api:
+  enabled: true
+  api_key_env: RAG_API_KEY
+  # This deployment's one trusted principal. Never accept these fields from a request body.
+  trusted_scope: {tenant_id: example-company, user_id: demo-user}
+  concurrency: {enabled: true, max_requests: 4}
+evaluation:
+  enabled: true
+  metrics: [context_precision, context_recall, faithfulness]
+  minimum_scores: {context_precision: 0.7, context_recall: 0.8, faithfulness: 0.9}
+  max_unanswered_rate: 0.2
+limits: {max_total_model_calls: 24, request_deadline_seconds: 180, model_timeout_seconds: 30}

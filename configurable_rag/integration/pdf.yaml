@@ -1,0 +1,10 @@
+models:
+  vision: {model_env: RAG_TEST_VISION_MODEL, api_base_env: RAG_TEST_VISION_URL, api_key_env: RAG_TEST_VISION_KEY}
+storage: {enabled: true, backend: sqlite, path: data/pdf-test.sqlite3}
+ingestion:
+  enabled: true
+  file_types: [pdf]
+  vision_model: vision
+  max_pages: 4
+  vlm_model: granite_docling
+limits: {max_total_model_calls: 8, request_deadline_seconds: 300, model_timeout_seconds: 90}

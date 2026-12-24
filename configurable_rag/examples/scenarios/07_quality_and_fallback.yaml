@@ -1,0 +1,56 @@
+# Complete configuration. Paths are relative to this YAML unless supplied on the CLI.
+storage:
+  enabled: true
+  backend: sqlite
+  path: data/scenarios.sqlite3
+ingestion:
+  enabled: true
+  file_types:
+  - txt
+  - md
+  chunking:
+    strategy: structure
+    size: 1000
+    overlap: 100
+retrieval:
+  enabled: true
+  strategy: keyword
+  top_k: 3
+  candidate_count: 8  # each candidate costs one guard call and one scoring call
+models_file: ../models.yaml
+generation:
+  enabled: true
+  model: primary
+retrieval_scoring:
+  enabled: true
+  method: llm_relevance
+  model: judge
+  threshold: 0.6
+confidence:
+  enabled: true
+  method: claim_support
+  evaluator_model: judge
+  min_support_score: 0.85
+  min_completeness_score: 0.8
+escalation:
+  enabled: true
+  model: advanced
+  max_attempts: 1
+fallback:
+  enabled: true
+  models:
+    primary:
+    - backup
+retry:
+  enabled: true
+  attempts: 1
+guardrails:
+  enabled: true
+  mode: local_rules
+  injection_detection:
+    enabled: true
+    provider: llm
+    model: judge
+limits:
+  max_total_model_calls: 40
+  request_deadline_seconds: 180

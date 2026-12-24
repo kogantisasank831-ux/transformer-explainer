@@ -1,0 +1,45 @@
+# Disposable local test services. These are not production configurations.
+# Start only the services you are testing. No host data volumes are mounted.
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.3
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports: ["127.0.0.1:19200:9200"]
+  qdrant:
+    image: qdrant/qdrant:v1.19.0
+    ports: ["127.0.0.1:16333:6333"]
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: ragtest
+      POSTGRES_PASSWORD: ragtest
+      POSTGRES_DB: ragtest
+    ports: ["127.0.0.1:15432:5432"]
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ragtestroot
+      MYSQL_DATABASE: ragtest
+      MYSQL_USER: ragtest
+      MYSQL_PASSWORD: ragtest
+    ports: ["127.0.0.1:13306:3306"]
+  mariadb-search:
+    image: mariadb:11.8
+    command: [--mhnsw-max-cache-size=1G]
+    environment:
+      MARIADB_ROOT_PASSWORD: ragtestroot
+      MARIADB_DATABASE: ragtest
+      MARIADB_USER: ragtest
+      MARIADB_PASSWORD: ragtest
+    ports: ["127.0.0.1:13308:3306"]
+  mariadb:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: ragtestroot
+      MARIADB_DATABASE: ragtest
+      MARIADB_USER: ragtest
+      MARIADB_PASSWORD: ragtest
+    ports: ["127.0.0.1:13307:3306"]

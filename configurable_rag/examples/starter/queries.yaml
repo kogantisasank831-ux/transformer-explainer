@@ -1,0 +1,22 @@
+# The SQL queries that may run on your business databases. Nothing else can run.
+# source is mariadb, mysql or postgresql, whichever you switched on in .env.
+tools:
+  stock:
+    source: mariadb
+    description: How many pieces of an item are in stock   # the AI reads this to choose a query
+    query_file: queries/stock.sql
+    parameters:
+      item: {type: string}
+  products:
+    source: mariadb
+    description: All products
+    query_file: queries/products.sql
+    max_rows: 10000
+
+# Only for RAG_DATABASE_IMPORT_ENABLED: results copied into the document search with `rag sync-db products`.
+jobs:
+  products:
+    tool: products
+    id_column: id
+    text_columns: [name, description]
+    metadata_columns: {updated_at: updated_at}

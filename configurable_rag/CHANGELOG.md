@@ -1,0 +1,134 @@
+# Changelog
+
+## 0.5.0 (2026-12-24)
+
+Answers now run as a LangGraph workflow, and a stopped question can be resumed; see
+[docs/WORKFLOW.md](docs/WORKFLOW.md). Every part can now be switched on or off in a `.env` file; see [docs/ENV.md](docs/ENV.md). PostgreSQL is now
+required. It keeps the chat history, token counts, response times, feedback and a full audit trail.
+See [docs/TRACKING.md](docs/TRACKING.md).
+
+### Upgrade
+
+1. Set `RAG_POSTGRES_URL`. The tables are created on first use.
+2. Delete `path` and `retention_days` from `sessions`, `monitoring` and `feedback`, and `state_path` from
+   `db_ingestion`. The error message names any that are left. Retention is now `tracking.retention_days`.
+3. With pgvector storage, run `rag init` once to add the new indexes. Writes to the table wait while they are built.
+
+Data in the old local SQLite files is not copied. Export reviewed feedback with 0.4.1 first if you need it. The first
+database import starts from the beginning, and cannot know which rows were deleted since the last one.
+
+### Added
+
+- MariaDB 11.8 or later as a document database, for keyword, vector and hybrid search; see
+  [docs/ENV.md](docs/ENV.md#documents-in-mariadb).
+- Setup page `setup.html`: choose the parts in a browser and download the `.env` file. It works offline and has no
+  network access. `rag setup` creates it from the package's own list of settings.
+- `start.py` installs what `.env` needs, starts the chosen databases with Docker, tests every connection and creates the
+  tables. `START_HERE.md` is the guide, and `scripts/build_download.py` builds the ZIP.
+- `rag extras` prints the pip extras that the settings need.
+- LangGraph workflow with its state in PostgreSQL. `rag.resume()`, `rag resume` and `POST /requests/{id}/resume`
+  continue a stopped or failed question after its last finished step, on any server.
+- `request_id` for `ask`, chosen by the caller, so that a question can be resumed after a crash.
+- `tracking.resume_hours` and `RAG_RESUME_HOURS`.
+- `.env` is loaded automatically and is enough by itself. Without `rag.yaml`, documents are stored in PostgreSQL.
+- `rag env` prints every setting, `rag check` tests every connection, and `Rag.from_folder()` uses a folder.
+- A `jobs` section in the tools file, for database imports.
+- `tracking` section, always on. One row per question, search, live query, ingestion, deletion and import, written
+  before the work starts, so failures and crashes are recorded too.
+- `rag audit`, `rag history`, `Rag.audit()`, `Rag.history()` and `GET /sessions/{id}`.
+- Chats, leases and database imports are shared safely between servers. A chat no longer depends on the folder the
+  package runs from.
+- `tracking.store_text: false` keeps questions, answers and tool parameters out of the record.
+- HNSW vector index and an index on the tenant fields for pgvector.
+
+### Changed
+
+- Settings that cannot work together are refused earlier: AI answers without anything to search, png and jpg without
+  OCR, and database import without a job.
+- A `.env` file next to an existing `rag.yaml` is now read, and its values win. Unknown `RAG_` names in it are errors.
+- `--config` also accepts a folder. The container starts with the folder `/config`.
+- Self-hosted models no longer need a made-up key.
+- PostgreSQL keyword search works without the pgvector client or extension.
+- Every answer has a `request_id`. `monitoring` only switches the usage totals; recording does not depend on it.
+- `delete_session` also removes the chat's text and feedback from the record.
+- SQLAlchemy, psycopg, LangGraph and its PostgreSQL store are core dependencies.
+- The `evaluation` extra uses the current langchain-core, so it can be installed next to LangGraph. It pins
+  langchain-community 0.4.1, because Ragas 0.4.3 cannot be imported with 0.4.2.
+- `source_unavailable` answers always have the same message. A live query planned twice runs once.
+- `options` in a PostgreSQL address, for example to choose a schema, are no longer ignored.
+- `rag init` works without document storage, to prepare the tracking tables.
+
+### Measured
+
+pgvector, 100,000 generated chunks with 384 dimensions, top 20, PostgreSQL 17 in a small container:
+
+| Search | Exact | With index | Right results found |
+|---|---|---|---|
+| Tenant with 70,000 chunks | 34 ms | 5 ms | 99% |
+| Tenant with 2,000 chunks, index only | 4 ms | 20 ms | 87% |
+
+The index is slower and misses results for small tenants, so up to 10,000 permitted rows are compared exactly.
+Recording a request takes about 3 ms on a local PostgreSQL.
+
+## 0.4.1 (2026-12-23)
+
+### Upgrade
+
+Run `rag init` once per configuration. It upgrades existing Qdrant collections in place (word weighting and
+payload indexes). SQLite indexes move to the new layout automatically on first use, which is one-way: 0.4.0
+cannot read them afterwards. No re-ingestion is needed. If you set `retrieval.min_score` for PostgreSQL or
+Qdrant keyword search, choose it again, because those raw scores changed.
+
+### Fixed
+
+- PostgreSQL keyword search required every word of the question to be in one chunk, so ordinary questions
+  returned nothing. It now matches any word and ranks by how many match.
+- Qdrant keyword search gave "how" and "the" the same weight as meaningful words. It now uses inverse document
+  frequency.
+- Documents above roughly 280 KB could not be ingested with embeddings: embedding batches used up the 8-call
+  request limit. Batches no longer count against it, and ingestion has its own
+  `limits.ingestion_deadline_seconds` (900). Other model calls during ingestion are still limited.
+- Answers citing `[S1, S2]` were rejected as uncited.
+- Non-English text was sent to models as `\uXXXX` escapes, and redaction/blocking patterns could not match it in
+  live SQL results.
+- A search database outage raised a raw client exception (HTTP 500). It now returns `source_unavailable`.
+- Searching before `init` crashed. It now says to run init.
+- Model, SQL and storage failures left no trace of their cause. The error type and status are now logged, without
+  message text, which can contain prompts or credentials.
+- `temperature: null` leaves the parameter out for reasoning models that reject `temperature: 0`.
+- `#` comments inside Markdown code blocks were treated as headings.
+- Token chunking added a final chunk that only repeated the previous overlap.
+- Dates such as `20260928` were accepted but compared incorrectly in range filters.
+- SQL templates could not contain an escaped colon, as in `'HH24\:MI'`.
+- A non-ASCII API key returned HTTP 500 instead of 401.
+- Large Elasticsearch documents were sent as one bulk request that could exceed the server limit.
+- `constraints-tested.txt` could not be installed (`fsspec` conflicted with `datasets`).
+- The MySQL timeout integration test used `SLEEP`, which MySQL ends without an error.
+
+### Faster and cheaper
+
+- SQLite search keeps an inverted index and separate vectors instead of parsing every chunk on each query.
+  Rankings and scores are identical. Ingestion does more work per chunk in exchange.
+- Prompts leave out hashes, scores and empty fields. API and SDK results still contain them.
+- LLM guard checks run once per text and only on the chunks that will be used, unless a scoring model reads all
+  candidates.
+
+### Measured
+
+| | 0.4.0 | 0.4.1 |
+|---|---|---|
+| SQLite keyword search, 5,000 chunks | 615 ms | 4 ms |
+| SQLite vector search, 5,000 chunks x 384 dimensions | 571 ms | 41 ms |
+| SQLite ingestion, 5,000 chunks | 2.7 s | 7.3 s |
+| Prompt for five very short chunks | 2,232 characters | 482 characters |
+| Prompt for a 510-character Hindi chunk | 3,153 characters | 639 characters |
+
+Keyword search quality: 71 documents (this repository's skills), each queried with its own description as a
+question. This is a small comparison between versions, not a benchmark for your data.
+
+| Backend | Right document first | Right document in top 5 |
+|---|---|---|
+| PostgreSQL | 0 → 40 | 0 → 57 |
+| Qdrant | 21 → 44 | 38 → 61 |
+| Elasticsearch | 51 → 51 | 63 → 63 |
+| SQLite | 50 → 50 | 65 → 65 |

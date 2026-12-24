@@ -1,0 +1,22 @@
+config_version: 1
+storage:
+  enabled: true
+  backend: sqlite
+  path: data/local.sqlite3
+  namespace: knowledge
+retrieval:
+  enabled: true
+  strategy: keyword
+metadata:
+  fields:
+    department:
+      type: string
+      operators: [eq, in]
+    year:
+      type: integer
+      operators: [eq, in, gte, lte]
+api:
+  enabled: true
+  api_key_env: RAG_API_KEY
+  host: 127.0.0.1
+  port: 8000

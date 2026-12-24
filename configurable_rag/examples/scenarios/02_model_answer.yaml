@@ -1,0 +1,23 @@
+# Complete configuration. Paths are relative to this YAML unless supplied on the CLI.
+storage:
+  enabled: true
+  backend: sqlite
+  path: data/scenarios.sqlite3
+ingestion:
+  enabled: true
+  file_types:
+  - txt
+  - md
+  chunking:
+    strategy: structure
+    size: 1000
+    overlap: 100
+retrieval:
+  enabled: true
+  strategy: keyword
+  top_k: 3
+  candidate_count: 20
+models_file: ../models.yaml
+generation:
+  enabled: true
+  model: primary

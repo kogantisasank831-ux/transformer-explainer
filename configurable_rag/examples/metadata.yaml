@@ -1,0 +1,13 @@
+fields:
+  tenant_id:
+    type: string
+    required: true
+    operators: [eq, in]
+  department:
+    type: string
+    required: true
+    operators: [eq, in]
+  document_date:
+    type: date
+    operators: [eq, in, gte, lte]
+scope_fields: [tenant_id]

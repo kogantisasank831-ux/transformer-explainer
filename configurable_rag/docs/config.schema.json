@@ -1,0 +1,2358 @@
+{
+  "$defs": {
+    "API": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "concurrency": {
+          "$ref": "#/$defs/Concurrency"
+        },
+        "api_key_env": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Api Key Env"
+        },
+        "host": {
+          "default": "127.0.0.1",
+          "title": "Host",
+          "type": "string"
+        },
+        "port": {
+          "default": 8000,
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Port",
+          "type": "integer"
+        },
+        "trusted_scope": {
+          "additionalProperties": true,
+          "title": "Trusted Scope",
+          "type": "object"
+        }
+      },
+      "title": "API",
+      "type": "object"
+    },
+    "BulkIngestion": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "max_records": {
+          "default": 1000,
+          "maximum": 100000,
+          "minimum": 1,
+          "title": "Max Records",
+          "type": "integer"
+        },
+        "max_manifest_bytes": {
+          "default": 10485760,
+          "minimum": 1,
+          "title": "Max Manifest Bytes",
+          "type": "integer"
+        },
+        "continue_on_error": {
+          "default": false,
+          "title": "Continue On Error",
+          "type": "boolean"
+        }
+      },
+      "title": "BulkIngestion",
+      "type": "object"
+    },
+    "Chunking": {
+      "additionalProperties": false,
+      "properties": {
+        "strategy": {
+          "default": "recursive",
+          "enum": [
+            "recursive",
+            "token",
+            "structure",
+            "semantic"
+          ],
+          "title": "Strategy",
+          "type": "string"
+        },
+        "size": {
+          "default": 1200,
+          "maximum": 100000,
+          "minimum": 16,
+          "title": "Size",
+          "type": "integer"
+        },
+        "overlap": {
+          "default": 120,
+          "minimum": 0,
+          "title": "Overlap",
+          "type": "integer"
+        },
+        "tokenizer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tokenizer"
+        },
+        "semantic_threshold": {
+          "default": 0.65,
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Semantic Threshold",
+          "type": "number"
+        }
+      },
+      "title": "Chunking",
+      "type": "object"
+    },
+    "Compression": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "trigger_chars": {
+          "default": 4000,
+          "maximum": 1000000,
+          "minimum": 1,
+          "title": "Trigger Chars",
+          "type": "integer"
+        },
+        "max_input_chars": {
+          "default": 60000,
+          "maximum": 1000000,
+          "minimum": 256,
+          "title": "Max Input Chars",
+          "type": "integer"
+        },
+        "max_output_chars": {
+          "default": 3000,
+          "maximum": 100000,
+          "minimum": 64,
+          "title": "Max Output Chars",
+          "type": "integer"
+        }
+      },
+      "title": "Compression",
+      "type": "object"
+    },
+    "Concurrency": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "max_requests": {
+          "default": 4,
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Max Requests",
+          "type": "integer"
+        }
+      },
+      "title": "Concurrency",
+      "type": "object"
+    },
+    "Condition": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "op": {
+          "default": "eq",
+          "enum": [
+            "eq",
+            "in",
+            "gt",
+            "gte",
+            "lt",
+            "lte"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "field",
+        "value"
+      ],
+      "title": "Condition",
+      "type": "object"
+    },
+    "Confidence": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "method": {
+          "default": "claim_support",
+          "enum": [
+            "claim_support",
+            "llm_rubric",
+            "citation_coverage",
+            "custom"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "custom_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Custom Name"
+        },
+        "aggregation": {
+          "default": "all",
+          "enum": [
+            "all",
+            "weighted"
+          ],
+          "title": "Aggregation",
+          "type": "string"
+        },
+        "support_weight": {
+          "default": 0.5,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Support Weight",
+          "type": "number"
+        },
+        "min_combined_score": {
+          "default": 0.8,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Min Combined Score",
+          "type": "number"
+        },
+        "evaluator_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evaluator Model"
+        },
+        "min_support_score": {
+          "default": 0.85,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Min Support Score",
+          "type": "number"
+        },
+        "min_completeness_score": {
+          "default": 0.8,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Min Completeness Score",
+          "type": "number"
+        }
+      },
+      "title": "Confidence",
+      "type": "object"
+    },
+    "DBIngestion": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "jobs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/DBSyncJob"
+          },
+          "title": "Jobs",
+          "type": "object"
+        }
+      },
+      "title": "DBIngestion",
+      "type": "object"
+    },
+    "DBSyncJob": {
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "title": "Tool",
+          "type": "string"
+        },
+        "id_column": {
+          "title": "Id Column",
+          "type": "string"
+        },
+        "text_columns": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Text Columns",
+          "type": "array"
+        },
+        "metadata_columns": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Metadata Columns",
+          "type": "object"
+        },
+        "static_metadata": {
+          "additionalProperties": true,
+          "title": "Static Metadata",
+          "type": "object"
+        },
+        "mode": {
+          "default": "snapshot",
+          "enum": [
+            "snapshot",
+            "incremental"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "delete_missing": {
+          "default": false,
+          "title": "Delete Missing",
+          "type": "boolean"
+        },
+        "watermark_column": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Watermark Column"
+        },
+        "watermark_parameter": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Watermark Parameter"
+        },
+        "initial_watermark": {
+          "default": null,
+          "title": "Initial Watermark"
+        },
+        "deleted_column": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deleted Column"
+        }
+      },
+      "required": [
+        "tool",
+        "id_column",
+        "text_columns"
+      ],
+      "title": "DBSyncJob",
+      "type": "object"
+    },
+    "DataSource": {
+      "additionalProperties": false,
+      "properties": {
+        "dialect": {
+          "enum": [
+            "postgresql",
+            "mysql",
+            "sqlite"
+          ],
+          "title": "Dialect",
+          "type": "string"
+        },
+        "connection_env": {
+          "title": "Connection Env",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dialect",
+        "connection_env"
+      ],
+      "title": "DataSource",
+      "type": "object"
+    },
+    "Deployment": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "model_env": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Env"
+        },
+        "api_base_env": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Api Base Env"
+        },
+        "api_key_env": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Api Key Env"
+        },
+        "weight": {
+          "default": 1.0,
+          "exclusiveMinimum": 0,
+          "title": "Weight",
+          "type": "number"
+        },
+        "rpm": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rpm"
+        },
+        "tpm": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tpm"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Deployment",
+      "type": "object"
+    },
+    "Embeddings": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "provider": {
+          "default": "litellm",
+          "enum": [
+            "litellm",
+            "sentence_transformers"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "dimensions": {
+          "default": 384,
+          "maximum": 65536,
+          "minimum": 1,
+          "title": "Dimensions",
+          "type": "integer"
+        },
+        "batch_size": {
+          "default": 32,
+          "maximum": 256,
+          "minimum": 1,
+          "title": "Batch Size",
+          "type": "integer"
+        },
+        "revision": {
+          "default": "default",
+          "title": "Revision",
+          "type": "string"
+        }
+      },
+      "title": "Embeddings",
+      "type": "object"
+    },
+    "Escalation": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "max_attempts": {
+          "default": 1,
+          "maximum": 2,
+          "minimum": 1,
+          "title": "Max Attempts",
+          "type": "integer"
+        }
+      },
+      "title": "Escalation",
+      "type": "object"
+    },
+    "EvaluationConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "engine": {
+          "default": "builtin",
+          "enum": [
+            "builtin",
+            "ragas"
+          ],
+          "title": "Engine",
+          "type": "string"
+        },
+        "metrics": {
+          "default": [
+            "context_precision",
+            "context_recall"
+          ],
+          "items": {
+            "enum": [
+              "context_precision",
+              "context_recall",
+              "answer_exact_match",
+              "faithfulness"
+            ],
+            "type": "string"
+          },
+          "title": "Metrics",
+          "type": "array"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "max_cases": {
+          "default": 100,
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Max Cases",
+          "type": "integer"
+        },
+        "minimum_scores": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Minimum Scores",
+          "type": "object"
+        },
+        "max_unanswered_rate": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Unanswered Rate"
+        }
+      },
+      "title": "EvaluationConfig",
+      "type": "object"
+    },
+    "EvidenceCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        }
+      },
+      "title": "EvidenceCheck",
+      "type": "object"
+    },
+    "Fallback": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "models": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Models",
+          "type": "object"
+        }
+      },
+      "title": "Fallback",
+      "type": "object"
+    },
+    "Feedback": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "title": "Feedback",
+      "type": "object"
+    },
+    "FieldRule": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "string",
+            "integer",
+            "number",
+            "boolean",
+            "date"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "required": {
+          "default": false,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "operators": {
+          "default": [
+            "eq",
+            "in"
+          ],
+          "items": {
+            "enum": [
+              "eq",
+              "in",
+              "gt",
+              "gte",
+              "lt",
+              "lte"
+            ],
+            "type": "string"
+          },
+          "title": "Operators",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "FieldRule",
+      "type": "object"
+    },
+    "FollowupRetrieval": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "max_rounds": {
+          "default": 2,
+          "maximum": 2,
+          "minimum": 1,
+          "title": "Max Rounds",
+          "type": "integer"
+        },
+        "max_queries_per_round": {
+          "default": 2,
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Max Queries Per Round",
+          "type": "integer"
+        }
+      },
+      "title": "FollowupRetrieval",
+      "type": "object"
+    },
+    "Freshness": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "timestamp_field": {
+          "default": "updated_at",
+          "title": "Timestamp Field",
+          "type": "string"
+        },
+        "max_age_days": {
+          "anyOf": [
+            {
+              "maximum": 36500,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Age Days"
+        },
+        "document_key_field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Document Key Field"
+        },
+        "authority_field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Authority Field"
+        },
+        "authority_order": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Authority Order",
+          "type": "array"
+        },
+        "missing": {
+          "default": "exclude",
+          "enum": [
+            "exclude",
+            "error"
+          ],
+          "title": "Missing",
+          "type": "string"
+        }
+      },
+      "title": "Freshness",
+      "type": "object"
+    },
+    "Generation": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "require_citations": {
+          "default": true,
+          "title": "Require Citations",
+          "type": "boolean"
+        },
+        "prompt_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt File"
+        },
+        "context_max_chars": {
+          "default": 24000,
+          "maximum": 1000000,
+          "minimum": 256,
+          "title": "Context Max Chars",
+          "type": "integer"
+        }
+      },
+      "title": "Generation",
+      "type": "object"
+    },
+    "Group": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "and",
+            "or"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "conditions": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Condition"
+              },
+              {
+                "$ref": "#/$defs/Group"
+              }
+            ]
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Conditions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "op",
+        "conditions"
+      ],
+      "title": "Group",
+      "type": "object"
+    },
+    "Guardrails": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "injection_detection": {
+          "$ref": "#/$defs/SemanticGuard"
+        },
+        "content_safety": {
+          "$ref": "#/$defs/SemanticGuard"
+        },
+        "mode": {
+          "default": "local_rules",
+          "enum": [
+            "local_rules",
+            "litellm_proxy"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "blocked_patterns": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Blocked Patterns",
+          "type": "array"
+        },
+        "redact_patterns": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Redact Patterns",
+          "type": "array"
+        }
+      },
+      "title": "Guardrails",
+      "type": "object"
+    },
+    "Ingestion": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "file_types": {
+          "default": [
+            "txt",
+            "md"
+          ],
+          "items": {
+            "enum": [
+              "txt",
+              "md",
+              "pdf",
+              "docx",
+              "pptx",
+              "html",
+              "csv",
+              "xlsx",
+              "png",
+              "jpg"
+            ],
+            "type": "string"
+          },
+          "title": "File Types",
+          "type": "array"
+        },
+        "extractor": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "text",
+            "docling"
+          ],
+          "title": "Extractor",
+          "type": "string"
+        },
+        "pdf_mode": {
+          "default": "native",
+          "enum": [
+            "native",
+            "ocr",
+            "vlm",
+            "remote"
+          ],
+          "title": "Pdf Mode",
+          "type": "string"
+        },
+        "pdf_fallback": {
+          "anyOf": [
+            {
+              "enum": [
+                "ocr",
+                "vlm",
+                "remote"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pdf Fallback"
+        },
+        "page_routing": {
+          "$ref": "#/$defs/PageRouting"
+        },
+        "vision_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vision Model"
+        },
+        "extraction_prompt_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Extraction Prompt File"
+        },
+        "render_scale": {
+          "default": 1.5,
+          "maximum": 3,
+          "minimum": 0.5,
+          "title": "Render Scale",
+          "type": "number"
+        },
+        "max_image_pixels": {
+          "default": 16000000,
+          "minimum": 10000,
+          "title": "Max Image Pixels",
+          "type": "integer"
+        },
+        "min_extracted_chars": {
+          "default": 40,
+          "minimum": 1,
+          "title": "Min Extracted Chars",
+          "type": "integer"
+        },
+        "max_pages": {
+          "default": 200,
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Max Pages",
+          "type": "integer"
+        },
+        "vlm_model": {
+          "default": "granite_docling",
+          "enum": [
+            "smoldocling",
+            "granite_docling"
+          ],
+          "title": "Vlm Model",
+          "type": "string"
+        },
+        "max_file_bytes": {
+          "default": 20971520,
+          "maximum": 1073741824,
+          "minimum": 1,
+          "title": "Max File Bytes",
+          "type": "integer"
+        },
+        "chunking": {
+          "$ref": "#/$defs/Chunking"
+        }
+      },
+      "title": "Ingestion",
+      "type": "object"
+    },
+    "Limits": {
+      "additionalProperties": false,
+      "properties": {
+        "max_total_model_calls": {
+          "default": 8,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Max Total Model Calls",
+          "type": "integer"
+        },
+        "request_deadline_seconds": {
+          "default": 60,
+          "exclusiveMinimum": 0,
+          "maximum": 3600,
+          "title": "Request Deadline Seconds",
+          "type": "number"
+        },
+        "ingestion_deadline_seconds": {
+          "default": 900,
+          "exclusiveMinimum": 0,
+          "maximum": 86400,
+          "title": "Ingestion Deadline Seconds",
+          "type": "number"
+        },
+        "model_timeout_seconds": {
+          "default": 20,
+          "exclusiveMinimum": 0,
+          "maximum": 300,
+          "title": "Model Timeout Seconds",
+          "type": "number"
+        },
+        "max_question_chars": {
+          "default": 16000,
+          "maximum": 1000000,
+          "minimum": 1,
+          "title": "Max Question Chars",
+          "type": "integer"
+        }
+      },
+      "title": "Limits",
+      "type": "object"
+    },
+    "LiveData": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "sources": {
+          "additionalProperties": {
+            "$ref": "#/$defs/DataSource"
+          },
+          "title": "Sources",
+          "type": "object"
+        },
+        "tools": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tool"
+          },
+          "title": "Tools",
+          "type": "object"
+        },
+        "auto_route": {
+          "default": false,
+          "title": "Auto Route",
+          "type": "boolean"
+        },
+        "router_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Router Model"
+        },
+        "max_tools": {
+          "default": 2,
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Max Tools",
+          "type": "integer"
+        }
+      },
+      "title": "LiveData",
+      "type": "object"
+    },
+    "Metadata": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "additionalProperties": {
+            "$ref": "#/$defs/FieldRule"
+          },
+          "title": "Fields",
+          "type": "object"
+        },
+        "mandatory_filter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Condition"
+            },
+            {
+              "$ref": "#/$defs/Group"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mandatory Filter"
+        },
+        "scope_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Scope Fields",
+          "type": "array"
+        }
+      },
+      "title": "Metadata",
+      "type": "object"
+    },
+    "Model": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "model_env": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Env"
+        },
+        "api_base_env": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Api Base Env"
+        },
+        "api_key_env": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Api Key Env"
+        },
+        "temperature": {
+          "anyOf": [
+            {
+              "maximum": 2,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Temperature"
+        },
+        "max_tokens": {
+          "default": 1024,
+          "maximum": 32768,
+          "minimum": 1,
+          "title": "Max Tokens",
+          "type": "integer"
+        },
+        "deployments": {
+          "items": {
+            "$ref": "#/$defs/Deployment"
+          },
+          "title": "Deployments",
+          "type": "array"
+        },
+        "guardrails": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Guardrails",
+          "type": "array"
+        }
+      },
+      "title": "Model",
+      "type": "object"
+    },
+    "Monitoring": {
+      "additionalProperties": false,
+      "description": "Shows usage totals. Recording them does not depend on this switch.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "title": "Monitoring",
+      "type": "object"
+    },
+    "PageRouting": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "stages": {
+          "default": [
+            "native",
+            "ocr"
+          ],
+          "items": {
+            "enum": [
+              "native",
+              "ocr",
+              "vlm",
+              "remote"
+            ],
+            "type": "string"
+          },
+          "title": "Stages",
+          "type": "array"
+        },
+        "min_chars": {
+          "default": 40,
+          "minimum": 1,
+          "title": "Min Chars",
+          "type": "integer"
+        },
+        "min_alphanumeric_ratio": {
+          "default": 0.35,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Min Alphanumeric Ratio",
+          "type": "number"
+        },
+        "max_replacement_ratio": {
+          "default": 0.02,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Max Replacement Ratio",
+          "type": "number"
+        },
+        "on_low_quality": {
+          "default": "error",
+          "enum": [
+            "error",
+            "keep"
+          ],
+          "title": "On Low Quality",
+          "type": "string"
+        }
+      },
+      "title": "PageRouting",
+      "type": "object"
+    },
+    "ParentExpansion": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "mode": {
+          "default": "section",
+          "enum": [
+            "section",
+            "document"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "max_chunks": {
+          "default": 20,
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Max Chunks",
+          "type": "integer"
+        },
+        "max_chars": {
+          "default": 12000,
+          "maximum": 1000000,
+          "minimum": 100,
+          "title": "Max Chars",
+          "type": "integer"
+        }
+      },
+      "title": "ParentExpansion",
+      "type": "object"
+    },
+    "Planning": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "max_requirements": {
+          "default": 6,
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Max Requirements",
+          "type": "integer"
+        },
+        "max_queries": {
+          "default": 3,
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Max Queries",
+          "type": "integer"
+        },
+        "timezone": {
+          "default": "UTC",
+          "title": "Timezone",
+          "type": "string"
+        }
+      },
+      "title": "Planning",
+      "type": "object"
+    },
+    "Recovery": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "max_attempts": {
+          "default": 1,
+          "maximum": 2,
+          "minimum": 1,
+          "title": "Max Attempts",
+          "type": "integer"
+        },
+        "min_hits": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Min Hits",
+          "type": "integer"
+        }
+      },
+      "title": "Recovery",
+      "type": "object"
+    },
+    "Reranking": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        }
+      },
+      "title": "Reranking",
+      "type": "object"
+    },
+    "Retrieval": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "strategy": {
+          "default": "keyword",
+          "enum": [
+            "vector",
+            "keyword",
+            "hybrid"
+          ],
+          "title": "Strategy",
+          "type": "string"
+        },
+        "candidate_count": {
+          "default": 20,
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Candidate Count",
+          "type": "integer"
+        },
+        "top_k": {
+          "default": 5,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Top K",
+          "type": "integer"
+        },
+        "min_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Score"
+        },
+        "min_rerank_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Rerank Score"
+        },
+        "recovery": {
+          "$ref": "#/$defs/Recovery"
+        }
+      },
+      "title": "Retrieval",
+      "type": "object"
+    },
+    "RetrievalScoring": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "method": {
+          "default": "raw",
+          "enum": [
+            "raw",
+            "linear",
+            "sigmoid",
+            "llm_relevance",
+            "custom"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "source": {
+          "default": "retrieval",
+          "enum": [
+            "retrieval",
+            "reranker"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "minimum": {
+          "default": 0.0,
+          "title": "Minimum",
+          "type": "number"
+        },
+        "maximum": {
+          "default": 1.0,
+          "title": "Maximum",
+          "type": "number"
+        },
+        "slope": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Slope",
+          "type": "number"
+        },
+        "midpoint": {
+          "default": 0.0,
+          "title": "Midpoint",
+          "type": "number"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "custom_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Custom Name"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Threshold"
+        }
+      },
+      "title": "RetrievalScoring",
+      "type": "object"
+    },
+    "Retry": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "attempts": {
+          "default": 1,
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "backoff_seconds": {
+          "default": 0.25,
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Backoff Seconds",
+          "type": "number"
+        }
+      },
+      "title": "Retry",
+      "type": "object"
+    },
+    "Routing": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "strategy": {
+          "default": "simple-shuffle",
+          "enum": [
+            "simple-shuffle",
+            "least-busy",
+            "latency-based-routing",
+            "usage-based-routing"
+          ],
+          "title": "Strategy",
+          "type": "string"
+        },
+        "cooldown_seconds": {
+          "default": 30,
+          "minimum": 0,
+          "title": "Cooldown Seconds",
+          "type": "number"
+        },
+        "allowed_failures": {
+          "default": 1,
+          "minimum": 0,
+          "title": "Allowed Failures",
+          "type": "integer"
+        },
+        "redis_url_env": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Redis Url Env"
+        }
+      },
+      "title": "Routing",
+      "type": "object"
+    },
+    "SemanticGuard": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "provider": {
+          "default": "llm",
+          "enum": [
+            "llm",
+            "transformers"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "threshold": {
+          "default": 0.5,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Threshold",
+          "type": "number"
+        },
+        "blocked_labels": {
+          "default": [
+            "unsafe"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "title": "Blocked Labels",
+          "type": "array"
+        },
+        "policies": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Policies",
+          "type": "array"
+        },
+        "max_segment_chars": {
+          "default": 2000,
+          "maximum": 20000,
+          "minimum": 100,
+          "title": "Max Segment Chars",
+          "type": "integer"
+        },
+        "tokenizer_max_tokens": {
+          "default": 256,
+          "maximum": 2048,
+          "minimum": 16,
+          "title": "Tokenizer Max Tokens",
+          "type": "integer"
+        }
+      },
+      "title": "SemanticGuard",
+      "type": "object"
+    },
+    "SessionSummarisation": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "max_input_chars": {
+          "default": 60000,
+          "maximum": 1000000,
+          "minimum": 256,
+          "title": "Max Input Chars",
+          "type": "integer"
+        },
+        "max_output_chars": {
+          "default": 3000,
+          "maximum": 100000,
+          "minimum": 64,
+          "title": "Max Output Chars",
+          "type": "integer"
+        }
+      },
+      "title": "SessionSummarisation",
+      "type": "object"
+    },
+    "Sessions": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "scope_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Scope Fields",
+          "type": "array"
+        },
+        "rewrite_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rewrite Model"
+        },
+        "ttl_seconds": {
+          "default": 3600,
+          "maximum": 2592000,
+          "minimum": 1,
+          "title": "Ttl Seconds",
+          "type": "integer"
+        },
+        "recent_turns": {
+          "default": 4,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Recent Turns",
+          "type": "integer"
+        },
+        "max_history_chars": {
+          "default": 16000,
+          "maximum": 100000,
+          "minimum": 256,
+          "title": "Max History Chars",
+          "type": "integer"
+        },
+        "summarisation": {
+          "$ref": "#/$defs/SessionSummarisation"
+        }
+      },
+      "title": "Sessions",
+      "type": "object"
+    },
+    "Storage": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "backend": {
+          "default": "sqlite",
+          "enum": [
+            "sqlite",
+            "qdrant",
+            "pgvector",
+            "elasticsearch"
+          ],
+          "title": "Backend",
+          "type": "string"
+        },
+        "connection_env": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Connection Env"
+        },
+        "api_key_env": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Api Key Env"
+        },
+        "path": {
+          "default": "data/rag.sqlite3",
+          "title": "Path",
+          "type": "string"
+        },
+        "namespace": {
+          "default": "rag_chunks",
+          "title": "Namespace",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "default": 10,
+          "exclusiveMinimum": 0,
+          "maximum": 120,
+          "title": "Timeout Seconds",
+          "type": "number"
+        },
+        "vector_index": {
+          "default": "hnsw",
+          "enum": [
+            "hnsw",
+            "exact"
+          ],
+          "title": "Vector Index",
+          "type": "string"
+        }
+      },
+      "title": "Storage",
+      "type": "object"
+    },
+    "StructuredOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "schema_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Schema File"
+        },
+        "provider_enforcement": {
+          "default": false,
+          "title": "Provider Enforcement",
+          "type": "boolean"
+        }
+      },
+      "title": "StructuredOutput",
+      "type": "object"
+    },
+    "Tool": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "query_file": {
+          "title": "Query File",
+          "type": "string"
+        },
+        "parameters": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ToolParameter"
+          },
+          "title": "Parameters",
+          "type": "object"
+        },
+        "max_rows": {
+          "default": 100,
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Max Rows",
+          "type": "integer"
+        },
+        "timeout_seconds": {
+          "default": 5,
+          "maximum": 60,
+          "minimum": 1,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source",
+        "description",
+        "query_file"
+      ],
+      "title": "Tool",
+      "type": "object"
+    },
+    "ToolParameter": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "string",
+            "integer",
+            "number",
+            "boolean",
+            "date"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "source": {
+          "default": "request",
+          "enum": [
+            "request",
+            "scope"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "ToolParameter",
+      "type": "object"
+    },
+    "Tracking": {
+      "additionalProperties": false,
+      "description": "Always on: PostgreSQL keeps chat history, usage, latency and the audit trail.",
+      "properties": {
+        "connection_env": {
+          "default": "RAG_POSTGRES_URL",
+          "title": "Connection Env",
+          "type": "string"
+        },
+        "namespace": {
+          "default": "rag",
+          "title": "Namespace",
+          "type": "string"
+        },
+        "retention_days": {
+          "default": 365,
+          "maximum": 3650,
+          "minimum": 1,
+          "title": "Retention Days",
+          "type": "integer"
+        },
+        "store_text": {
+          "default": true,
+          "title": "Store Text",
+          "type": "boolean"
+        },
+        "resume_hours": {
+          "default": 1,
+          "maximum": 168,
+          "minimum": 0,
+          "title": "Resume Hours",
+          "type": "integer"
+        },
+        "timeout_seconds": {
+          "default": 10,
+          "maximum": 120,
+          "minimum": 1,
+          "title": "Timeout Seconds",
+          "type": "number"
+        }
+      },
+      "title": "Tracking",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "config_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Config Version",
+      "type": "integer"
+    },
+    "tracking": {
+      "$ref": "#/$defs/Tracking"
+    },
+    "retrieved_text_summary": {
+      "$ref": "#/$defs/Compression"
+    },
+    "tool_result_summary": {
+      "$ref": "#/$defs/Compression"
+    },
+    "sessions": {
+      "$ref": "#/$defs/Sessions"
+    },
+    "monitoring": {
+      "$ref": "#/$defs/Monitoring"
+    },
+    "feedback": {
+      "$ref": "#/$defs/Feedback"
+    },
+    "freshness": {
+      "$ref": "#/$defs/Freshness"
+    },
+    "planning": {
+      "$ref": "#/$defs/Planning"
+    },
+    "evidence_check": {
+      "$ref": "#/$defs/EvidenceCheck"
+    },
+    "followup_retrieval": {
+      "$ref": "#/$defs/FollowupRetrieval"
+    },
+    "models": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Model"
+      },
+      "title": "Models",
+      "type": "object"
+    },
+    "routing": {
+      "$ref": "#/$defs/Routing"
+    },
+    "retrieval_scoring": {
+      "$ref": "#/$defs/RetrievalScoring"
+    },
+    "parent_expansion": {
+      "$ref": "#/$defs/ParentExpansion"
+    },
+    "structured_output": {
+      "$ref": "#/$defs/StructuredOutput"
+    },
+    "bulk_ingestion": {
+      "$ref": "#/$defs/BulkIngestion"
+    },
+    "db_ingestion": {
+      "$ref": "#/$defs/DBIngestion"
+    },
+    "evaluation": {
+      "$ref": "#/$defs/EvaluationConfig"
+    },
+    "models_file": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Models File"
+    },
+    "metadata_file": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Metadata File"
+    },
+    "tools_file": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tools File"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "storage": {
+      "$ref": "#/$defs/Storage"
+    },
+    "embeddings": {
+      "$ref": "#/$defs/Embeddings"
+    },
+    "ingestion": {
+      "$ref": "#/$defs/Ingestion"
+    },
+    "retrieval": {
+      "$ref": "#/$defs/Retrieval"
+    },
+    "reranking": {
+      "$ref": "#/$defs/Reranking"
+    },
+    "generation": {
+      "$ref": "#/$defs/Generation"
+    },
+    "confidence": {
+      "$ref": "#/$defs/Confidence"
+    },
+    "escalation": {
+      "$ref": "#/$defs/Escalation"
+    },
+    "fallback": {
+      "$ref": "#/$defs/Fallback"
+    },
+    "retry": {
+      "$ref": "#/$defs/Retry"
+    },
+    "guardrails": {
+      "$ref": "#/$defs/Guardrails"
+    },
+    "live_data": {
+      "$ref": "#/$defs/LiveData"
+    },
+    "api": {
+      "$ref": "#/$defs/API"
+    },
+    "limits": {
+      "$ref": "#/$defs/Limits"
+    }
+  },
+  "title": "Config",
+  "type": "object"
+}

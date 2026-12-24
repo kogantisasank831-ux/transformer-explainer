@@ -1,0 +1,14 @@
+# Real-model context smoke; test code creates and removes an isolated synthetic corpus.
+models:
+  primary: {model_env: RAG_TEST_LLM_MODEL, api_base_env: RAG_TEST_LLM_URL, api_key_env: RAG_TEST_LLM_KEY}
+  judge: {model_env: RAG_TEST_LLM_MODEL, api_base_env: RAG_TEST_LLM_URL, api_key_env: RAG_TEST_LLM_KEY}
+storage: {enabled: true, path: data/context-test.db}
+retrieval: {enabled: true}
+generation: {enabled: true, model: primary}
+retrieved_text_summary: {enabled: true, model: judge}
+sessions:
+  enabled: true
+  scope_fields: [tenant, user]
+  rewrite_model: primary
+  summarisation: {enabled: true, model: judge}
+limits: {max_total_model_calls: 12, request_deadline_seconds: 180, model_timeout_seconds: 45}

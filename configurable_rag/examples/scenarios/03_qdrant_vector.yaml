@@ -1,0 +1,29 @@
+# Complete configuration. Paths are relative to this YAML unless supplied on the CLI.
+storage:
+  enabled: true
+  backend: qdrant
+  connection_env: QDRANT_URL
+  namespace: scenario_chunks
+ingestion:
+  enabled: true
+  file_types:
+  - txt
+  - md
+  chunking:
+    strategy: structure
+    size: 1000
+    overlap: 100
+retrieval:
+  enabled: true
+  strategy: vector
+  top_k: 3
+  candidate_count: 20
+models_file: ../models.yaml
+generation:
+  enabled: true
+  model: primary
+embeddings:
+  enabled: true
+  provider: litellm
+  model: embedding
+  dimensions: 384
