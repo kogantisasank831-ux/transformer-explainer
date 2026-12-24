@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -93,8 +94,6 @@ class LiteLLMGateway:
     def _router(self, alias: str) -> Any:
         if alias not in self.routers:
             if self.sdk is None:
-                import os
-
                 os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
                 self.sdk = optional("litellm", "llm")
                 self.sdk.telemetry = False
@@ -110,6 +109,8 @@ class LiteLLMGateway:
                     params["api_base"] = env(deployment.api_base_env)
                 if deployment.api_key_env:
                     params["api_key"] = env(deployment.api_key_env)
+                elif deployment.api_base_env and not os.environ.get("OPENAI_API_KEY"):
+                    params["api_key"] = "not-needed"  # the client insists on one; self-hosted servers do not
                 if m.deployments:
                     params["weight"] = deployment.weight
                     for key in ("rpm", "tpm"):

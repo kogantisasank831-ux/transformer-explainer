@@ -1,0 +1,287 @@
+"""The .env file: every switch works from it alone, and mistakes are named."""
+
+from __future__ import annotations
+
+import json
+import os
+import typing
+from pathlib import Path
+from typing import Any
+
+import pytest
+from pydantic import BaseModel
+
+from configurable_rag import Config, Rag, load_config
+from configurable_rag.check import check, models_in_use
+from configurable_rag.config import Feature
+from configurable_rag.errors import ConfigurationError
+from configurable_rag.settings import BY_NAME, SETTINGS, get, quoted, render_env
+
+ROOT = Path(__file__).parents[1]
+QUERIES = """
+tools:
+  stock:
+    source: mariadb
+    description: Stock of an item
+    query_file: stock.sql
+    parameters: {item: {type: string}}
+  orders:
+    source: mysql
+    description: Orders
+    query_file: stock.sql
+    parameters: {item: {type: string}}
+  staff:
+    source: postgresql
+    description: Staff
+    query_file: stock.sql
+    parameters: {item: {type: string}}
+jobs:
+  items: {tool: stock, id_column: id, text_columns: [name]}
+"""
+# Everything a switch may need, so a test can turn on any single one.
+FILLED = {
+    "RAG_POSTGRES_URL": "postgresql://u:p@localhost/x",
+    "RAG_AI_MODEL": "openai/a",
+    "RAG_EMBEDDING_MODEL": "openai/e",
+    "RAG_EMBEDDING_DIMENSIONS": "8",
+    "RAG_RERANKING_MODEL": "r",
+    "RAG_ESCALATION_MODEL": "openai/s",
+    "RAG_BACKUP_MODEL": "openai/b",
+    "RAG_JSON_SCHEMA_FILE": "schema.json",
+    "RAG_FIELDS_FILE": "fields.yaml",
+    "RAG_API_KEY": "k",
+    "RAG_MARIADB_URL": "mysql://u:p@localhost/x",
+    "RAG_MYSQL_URL": "mysql://u:p@localhost/x",
+    "RAG_BUSINESS_POSTGRES_URL": "postgresql://u:p@localhost/x",
+}
+
+
+@pytest.fixture(autouse=True)
+def clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in list(os.environ):
+        if name.startswith("RAG_"):
+            monkeypatch.delenv(name)
+    monkeypatch.setattr("configurable_rag.settings._loaded", {})
+    monkeypatch.setattr(os, "environ", os.environ.copy())
+
+
+def folder(path: Path, **values: str) -> Path:
+    path.mkdir(exist_ok=True)
+    (path / "queries.yaml").write_text(QUERIES)
+    (path / "stock.sql").write_text("SELECT id, name FROM items WHERE name = :item")
+    (path / "fields.yaml").write_text("fields: {updated_at: {type: string}}")
+    (path / "schema.json").write_text('{"type": "object"}')
+    (path / ".env").write_text("".join(f"{name}={quoted(value)}\n" for name, value in values.items()))
+    return path
+
+
+def switches(model: type[BaseModel] = Config, prefix: str = "") -> list[str]:
+    found = []
+    for name, field in model.model_fields.items():
+        for kind in (field.annotation, *typing.get_args(field.annotation)):
+            if isinstance(kind, type) and issubclass(kind, BaseModel):
+                found += [f"{prefix}{name}.enabled"] if issubclass(kind, Feature) else []
+                found += switches(kind, f"{prefix}{name}.")
+    return found
+
+
+def test_every_switch_of_the_configuration_has_a_setting() -> None:
+    known = {setting.path for setting in SETTINGS}
+    # retrieval follows storage; live_data follows the databases that are on
+    assert set(switches()) - known == {"retrieval.enabled", "live_data.enabled"}
+    assert all(need in BY_NAME for setting in SETTINGS for need in (*setting.needs, *setting.requires))
+
+
+SWITCHES = [setting for setting in SETTINGS if setting.kind == "switch"]
+
+
+@pytest.mark.parametrize("setting", SWITCHES, ids=lambda setting: setting.name)
+def test_each_switch_works_from_env_alone(setting: Any, tmp_path: Path) -> None:
+    values = dict(FILLED)
+
+    def turn_on(name: str) -> None:
+        values[name] = "true"
+        for need in BY_NAME[name].needs:
+            turn_on(need)
+
+    turn_on(setting.name)
+    if setting.name in ("RAG_AI_CHOOSES_QUERIES", "RAG_DATA_SUMMARY_ENABLED", "RAG_DATABASE_IMPORT_ENABLED"):
+        values["RAG_MARIADB_ENABLED"] = "true"
+
+    def state(value: str, name: str) -> Any:
+        config = load_config(folder(tmp_path / name, **{**values, setting.name: value})).model_dump()
+        if setting.path:
+            return get(config, setting.path)
+        source = {"RAG_BUSINESS_POSTGRES_ENABLED": "postgresql"}.get(setting.name)
+        return (source or setting.name.split("_")[1].lower()) in config["live_data"]["sources"]
+
+    assert state("true", "on") is True
+    if setting.name == "RAG_AI_ENABLED" or setting.name == "RAG_SEARCH_ENABLED":
+        values = {"RAG_POSTGRES_URL": "postgresql://u:p@localhost/x"}  # nothing that depends on it
+        values |= {"RAG_AI_MODEL": "openai/a"} if setting.name == "RAG_AI_ENABLED" else {}
+    assert state("false", "off") is False
+
+
+def test_the_smallest_env_needs_only_postgresql(tmp_path: Path) -> None:
+    cfg = load_config(folder(tmp_path / "a", RAG_POSTGRES_URL="postgresql://u:p@localhost/x"))
+    assert cfg.storage.backend == "pgvector" and cfg.storage.connection_env == "RAG_POSTGRES_URL"
+    assert cfg.retrieval.strategy == "keyword" and cfg.ingestion.enabled and not cfg.generation.enabled
+    cfg = load_config(
+        folder(tmp_path / "b", RAG_POSTGRES_URL="postgresql://u:p@localhost/x", RAG_AI_MODEL="openai/a")
+    )
+    assert cfg.generation.enabled and cfg.models["ai"].model_env == "RAG_AI_MODEL"
+    assert not cfg.live_data.enabled and not cfg.sessions.enabled
+
+
+def test_everything_on_at_once(tmp_path: Path) -> None:
+    values = {**FILLED, **{setting.name: "true" for setting in SWITCHES}, "RAG_CHECK_MODEL": "openai/c"}
+    values["RAG_AI_CHOOSES_QUERIES"] = "false"  # planning does the same job
+    values["RAG_ROUTING_ENABLED"] = "false"
+    cfg = load_config(
+        folder(tmp_path / "all", **values, RAG_SEARCH_DATABASE="qdrant", RAG_QDRANT_URL="http://q")
+    )
+    assert cfg.storage.backend == "qdrant" and cfg.retrieval.strategy == "hybrid"
+    assert cfg.confidence.evaluator_model == "check" and cfg.planning.model == "ai"
+    assert cfg.fallback.models == {"ai": ["backup"], "check": ["backup"]}
+    assert set(cfg.live_data.sources) == {"mariadb", "mysql", "postgresql"} and cfg.db_ingestion.jobs
+    assert set(models_in_use(cfg)) == {"ai", "check", "strong", "embedding", "backup"}
+
+
+def test_switching_a_database_off_hides_its_queries_and_imports(tmp_path: Path) -> None:
+    values = {**FILLED, "RAG_MARIADB_ENABLED": "true", "RAG_MYSQL_ENABLED": "true"}
+    cfg = load_config(folder(tmp_path / "both", **values))
+    assert set(cfg.live_data.tools) == {"stock", "orders"} and cfg.live_data.auto_route
+    cfg = load_config(folder(tmp_path / "one", **{**values, "RAG_MARIADB_ENABLED": "false"}))
+    assert set(cfg.live_data.tools) == {"orders"} and not cfg.db_ingestion.jobs
+
+
+@pytest.mark.parametrize(
+    ("values", "message"),
+    [
+        (
+            {"RAG_SEARCH_DATABASE": "elasticsearch"},
+            "RAG_SEARCH_DATABASE=elasticsearch needs RAG_ELASTICSEARCH_URL",
+        ),
+        ({"RAG_SEARCH_DATABASE": "oracle"}, "RAG_SEARCH_DATABASE must be one of: postgresql"),
+        ({"RAG_SERCH_DATABASE": "qdrant"}, "Unknown settings in .env: RAG_SERCH_DATABASE"),
+        ({"RAG_ANSWER_CHECK_ENABLED": "true"}, "RAG_ANSWER_CHECK_ENABLED needs RAG_AI_ENABLED to be on"),
+        ({"RAG_AI_ENABLED": "true"}, "RAG_AI_ENABLED needs RAG_AI_MODEL to be filled in"),
+        ({"RAG_MARIADB_ENABLED": "true"}, "RAG_MARIADB_ENABLED needs RAG_MARIADB_URL to be filled in"),
+        ({"RAG_SEARCH_METHOD": "hybrid"}, "RAG_SEARCH_METHOD=hybrid needs RAG_EMBEDDING_ENABLED"),
+        ({"RAG_API_ENABLED": "true"}, "RAG_API_ENABLED needs RAG_API_KEY"),
+        ({"RAG_SEARCH_RESULTS": "s3cret"}, "RAG_SEARCH_RESULTS must be a number"),
+        ({"RAG_API_SCOPE": "alice"}, "RAG_API_SCOPE must look like name=value"),
+    ],
+)
+def test_mistakes_name_the_setting(values: dict[str, str], message: str, tmp_path: Path) -> None:
+    with pytest.raises(ConfigurationError) as caught:
+        load_config(folder(tmp_path / "x", RAG_POSTGRES_URL="postgresql://u:p@localhost/x", **values))
+    assert message in str(caught.value) and "s3cret" not in str(caught.value)
+
+
+def test_env_wins_over_yaml_and_leaves_the_rest(tmp_path: Path) -> None:
+    path = folder(tmp_path / "x", RAG_ANSWER_CHECK_ENABLED="true", RAG_SEARCH_RESULTS="7")
+    settings = {
+        "models": {"primary": {"model": "openai/x"}},
+        "storage": {"enabled": True, "backend": "sqlite"},
+        "retrieval": {"enabled": True},
+        "generation": {"enabled": True, "model": "primary"},
+    }
+    (path / "rag.yaml").write_text(json.dumps(settings))
+    cfg = load_config(path)
+    assert cfg.storage.backend == "sqlite" and cfg.retrieval.top_k == 7 and not cfg.ingestion.enabled
+    assert cfg.confidence.evaluator_model == cfg.generation.model == "primary"
+    (path / ".env").write_text("RAG_AI_MODEL=openai/y\n")
+    assert load_config(path).generation.model == "ai"
+    (path / ".env").write_text("")
+    assert load_config(path) == Config.model_validate(settings)
+
+
+def test_passwords_survive_and_variables_that_are_set_win(tmp_path: Path, monkeypatch: Any) -> None:
+    password = """p$HOME #1'"\\x=é"""
+    path = folder(tmp_path / "x", RAG_POSTGRES_URL="postgresql://u:p@one/x", RAG_AI_KEY=password)
+    load_config(path)
+    assert os.environ["RAG_AI_KEY"] == password
+    # Another folder must never inherit this folder's database.
+    load_config(folder(tmp_path / "y", RAG_POSTGRES_URL="postgresql://u:p@two/x"))
+    assert os.environ["RAG_POSTGRES_URL"].endswith("two/x") and "RAG_AI_KEY" not in os.environ
+    monkeypatch.setenv("RAG_POSTGRES_URL", "postgresql://u:p@server/x")
+    load_config(path)
+    assert os.environ["RAG_POSTGRES_URL"].endswith("server/x")
+
+
+def test_windows_mistakes(tmp_path: Path) -> None:
+    path = folder(tmp_path / "x")
+    (path / ".env").write_bytes("\ufeffRAG_POSTGRES_URL=postgresql://u:p@h/x\r\nRAG_AI_MODEL=\r\n".encode())
+    assert load_config(path).storage.enabled and os.environ["RAG_POSTGRES_URL"] == "postgresql://u:p@h/x"
+    (path / ".env").rename(path / ".env.txt")
+    with pytest.raises(ConfigurationError, match="Rename .env.txt to .env"):
+        load_config(path)
+    (tmp_path / "empty").mkdir()
+    with pytest.raises(ConfigurationError, match="No .env or rag.yaml found"):
+        load_config(tmp_path / "empty")
+
+
+def test_generated_files_are_current(tmp_path: Path) -> None:
+    assert (ROOT / "examples/starter/.env.example").read_text(encoding="utf-8") == render_env()
+    (tmp_path / ".env").write_text(render_env({"RAG_POSTGRES_URL": "postgresql://u:p@localhost/x"}))
+    assert load_config(tmp_path).storage.backend == "pgvector"
+
+
+def test_check_reports_each_part_without_secrets(tmp_path: Path) -> None:
+    path = folder(
+        tmp_path / "x",
+        RAG_POSTGRES_URL="postgresql://u:hunter22@127.0.0.1:1/x",
+        RAG_SEARCH_DATABASE="sqlite",
+        RAG_MARIADB_ENABLED="true",
+        RAG_MARIADB_URL="mysql://u:hunter22@127.0.0.1:1/x",
+        RAG_AI_MODEL="openai/a",
+        RAG_AI_URL="http://127.0.0.1:1/v1",
+        RAG_AI_KEY="hunter22",
+    )
+    rows = check(load_config(path), path)
+    assert [(row["part"], row["ok"]) for row in rows] == [
+        ("PostgreSQL for chat history and audit trail", False),
+        ("Document search (sqlite)", True),
+        ("Business data (mariadb)", False),
+        ("AI model (ai)", False),
+    ]
+    assert "refused" in rows[0]["message"] and "cannot be reached" in rows[3]["message"]
+    assert "hunter22" not in json.dumps(rows)
+
+
+def test_self_hosted_model_needs_no_key(tmp_path: Path, monkeypatch: Any) -> None:
+    from configurable_rag.models import LiteLLMGateway
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    url = "postgresql://u:p@localhost/x"
+    path = folder(tmp_path / "x", RAG_POSTGRES_URL=url, RAG_AI_MODEL="openai/a", RAG_AI_URL="http://h/v1")
+    router = LiteLLMGateway(load_config(path))._router("ai")
+    assert router.model_list[0]["litellm_params"]["api_key"] == "not-needed"
+
+
+def test_starter_files_work_together(tmp_path: Path) -> None:
+    import shutil
+
+    from configurable_rag.live import LiveTools
+
+    path = tmp_path / "starter"
+    shutil.copytree(ROOT / "examples/starter", path)
+    values = {key: value for key, value in FILLED.items() if not key.startswith("RAG_JSON")}
+    values |= {
+        name: "true"
+        for name in ("RAG_MARIADB_ENABLED", "RAG_FRESHNESS_ENABLED", "RAG_DATABASE_IMPORT_ENABLED")
+    }
+    (path / ".env").write_text(render_env(values))
+    config = load_config(path)
+    assert config.metadata.fields and config.db_ingestion.jobs and LiveTools(config, path).templates
+
+
+def test_ingest_and_search_from_a_folder(tmp_path: Path) -> None:
+    path = folder(
+        tmp_path / "x", RAG_POSTGRES_URL="postgresql://u:p@localhost/x", RAG_SEARCH_DATABASE="sqlite"
+    )
+    with Rag.from_folder(path) as rag:
+        rag.initialize()
+        rag.ingest_text("Annual leave is 20 days.", document_id="policy", source="policy")
+        assert rag.retrieve("annual leave")[0].chunk.source == "policy"

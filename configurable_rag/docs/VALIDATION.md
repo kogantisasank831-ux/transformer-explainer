@@ -159,9 +159,13 @@ not executed.
 
 ## Release 0.5.0, 24 December 2026
 
-204 local tests pass; they use SQLite in place of PostgreSQL. 14 integration tests pass on real servers: 8 for tracking
-and 3 for search and live SQL on PostgreSQL 17 with pgvector 1.0, and one each on Qdrant 1.19.0, MySQL 8.4 and
-MariaDB 11.4. Elasticsearch was not run again.
+265 local tests pass; they use SQLite in place of PostgreSQL. 15 integration tests pass on real servers: 8 for tracking
+and 3 for search and live SQL on PostgreSQL 17 with pgvector 1.0, and one each on Qdrant 1.19.0, Elasticsearch 8.19.3,
+MySQL 8.4 and MariaDB 11.4. The MySQL test ran before the `.env` work, which did not change the live SQL code.
+
+With only a `.env` file, a query file and a stand-in model server, `rag check`, `init`, `ingest` and `ask` worked with
+documents in PostgreSQL, Elasticsearch, Qdrant and SQLite, each answering from a document and from MariaDB. Switching
+MariaDB off left the document answers working. The API started from `.env` and kept a chat.
 
 Two API processes with a stand-in model shared one chat through PostgreSQL. After the first was killed, the second
 continued the chat and answered 200 questions from 8 parallel clients. While PostgreSQL was stopped the API returned

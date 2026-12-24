@@ -107,6 +107,10 @@ class SQLiteStore:
         if chunk.vector:
             con.execute("INSERT INTO rag_vectors VALUES (?,?)", (n, array("d", chunk.vector).tobytes()))
 
+    def ping(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        sqlite3.connect(self.path).close()
+
     def initialize(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         con = sqlite3.connect(self.path, timeout=10, isolation_level=None)

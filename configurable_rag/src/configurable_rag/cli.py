@@ -8,9 +8,11 @@ from pathlib import Path
 from typing import Any
 
 from .adapters import index_name
-from .config import Condition, Config, Group, load_config
+from .check import check as check_connections
+from .config import Condition, Config, Group, load_config, locate
 from .errors import RagError
 from .pipeline import Rag, ToolCall
+from .settings import render_env
 
 
 class JsonFormatter(logging.Formatter):
@@ -47,10 +49,15 @@ def json_file(path: str | None) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Configurable RAG: only YAML-enabled features run")
-    parser.add_argument("--config", default="rag.yaml")
+    parser.add_argument("--config", help="Folder with .env or rag.yaml, or a YAML file. Default: this folder")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("validate")
     sub.add_parser("schema")
+    sub.add_parser("env", help="Print a .env file with every setting")
+    check = sub.add_parser("check", help="Test every connection")
+    check.add_argument(
+        "--skip-models", action="store_true", help="Do not call AI models, which can cost money"
+    )
     sub.add_parser("init")
     sub.add_parser("serve")
     ingest = sub.add_parser("ingest")
@@ -114,7 +121,18 @@ def main() -> None:
         if args.command == "schema":
             print(json.dumps(Config.model_json_schema(), indent=2))
             return
-        cfg = load_config(args.config)
+        if args.command == "env":
+            print(render_env(), end="")
+            return
+        cfg, base = load_config(args.config), locate(args.config)[0]
+        if args.command == "check":
+            logging.getLogger("configurable_rag").setLevel(logging.CRITICAL)  # the list says it better
+            results = check_connections(cfg, base, models=not args.skip_models)
+            for row in results:
+                print(f"{'OK  ' if row['ok'] else 'FAIL'} {row['part']}: {row['message']}")
+            failed = sum(not row["ok"] for row in results)
+            print(f"{failed} of {len(results)} checks failed." if failed else "Ready. Next: rag init")
+            parser.exit(1 if failed else 0)
         if args.command == "validate":
             # Validates structure only, deliberately no model calls or DB connections.
             print(
@@ -137,7 +155,7 @@ def main() -> None:
 
             optional("uvicorn", "api").run(create_app(args.config), host=cfg.api.host, port=cfg.api.port)
             return
-        with Rag(cfg, Path(args.config).resolve().parent) as rag:
+        with Rag(cfg, base) as rag:
             scope = json_file(getattr(args, "scope", None))
             if args.command == "init":
                 rag.initialize()

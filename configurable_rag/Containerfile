@@ -10,4 +10,4 @@ USER rag
 ENV LITELLM_LOCAL_MODEL_COST_MAP=True
 EXPOSE 8000
 ENTRYPOINT ["rag"]
-CMD ["--config", "/config/rag.yaml", "serve"]
+CMD ["--config", "/config", "serve"]

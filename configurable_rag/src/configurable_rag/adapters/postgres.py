@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..config import Config
+from ..errors import ConfigurationError
 from ..filters import sql_field, sql_filter
 from ..types import Chunk, Hit
 from .common import from_payload, optional, payload, postgres_engine, rrf
@@ -13,7 +14,6 @@ EXACT_ROWS = 10_000
 class PostgresStore:
     def __init__(self, config: Config, name: str) -> None:
         sa = optional("sqlalchemy", "postgres")
-        pg = optional("pgvector.sqlalchemy", "postgres")
         from sqlalchemy.dialects.postgresql import JSONB
 
         self.config, self.name, self.sa = config, name, sa
@@ -29,6 +29,7 @@ class PostgresStore:
             sa.Column("payload", JSONB),
         ]
         if config.embeddings.enabled:
+            pg = optional("pgvector.sqlalchemy", "postgres")
             columns.append(sa.Column("vector", pg.Vector(config.embeddings.dimensions)))
         self.table = sa.Table(name, metadata, *columns)
         self.metadata = metadata
@@ -79,6 +80,15 @@ class PostgresStore:
                         f"CREATE INDEX IF NOT EXISTS {self.name}_hnsw ON {self.name} USING hnsw "
                         f"({column} {'halfvec' if half else 'vector'}_cosine_ops)".replace("::", "\\:\\:")
                     )
+                )
+
+    def ping(self) -> None:
+        with self.engine.connect() as con:
+            if self.config.embeddings.enabled and not con.scalar(
+                self.sa.text("SELECT 1 FROM pg_extension WHERE extname = 'vector'")
+            ):
+                raise ConfigurationError(
+                    "Search by meaning needs pgvector. As a database administrator run: CREATE EXTENSION vector"
                 )
 
     def replace(self, document_id: str, chunks: list[Chunk], scope: Any) -> None:

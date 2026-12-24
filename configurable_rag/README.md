@@ -1,8 +1,8 @@
 # Configurable RAG
 
-A reusable Python package where YAML decides which features run.
+A reusable Python package where a `.env` file decides which parts run. See [docs/ENV.md](docs/ENV.md).
+A `rag.yaml` file can set finer details: an absent section or `enabled: false` is off.
 
-**Absent section = off. `enabled: false` = off. `enabled: true` = validate and use.**
 One part is always on: **PostgreSQL** keeps the chat history, token counts, response times and audit trail.
 Search database, model, document, and API dependencies are extras.
 
@@ -123,7 +123,7 @@ For upgrading from 0.1, run `init` and re-ingest: the new schema uses a separate
 4. Match `embeddings.dimensions` to the embedding model.
 5. Run `validate`, then `init`, then ingest your documents.
 
-`examples/.env.example` lists environment names. It is a reference and is NOT automatically loaded.
+A `.env` file next to the YAML file is loaded automatically. `examples/.env.example` lists the names these examples use.
 For an OpenAI-compatible vLLM endpoint, `PRIMARY_MODEL=openai/<served-model-name>` and
 `PRIMARY_URL=http://your-server:8200/v1`. For a provider such as Gemini, use its LiteLLM model identifier and
 API key environment reference; omit `api_base_env` when using the provider's standard endpoint.

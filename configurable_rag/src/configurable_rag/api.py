@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .adapters.common import env, optional
-from .config import Condition, Group, Strict, load_config
+from .config import Condition, Group, Strict, load_config, locate
 from .errors import AccessDenied, Busy, ConfigurationError, FeatureDisabled, GuardrailBlocked, RagError
 from .pipeline import Rag, ToolCall
 from .tracking import FeedbackInput, create_tracking
@@ -26,14 +26,14 @@ class ToolRequest(Strict):
     parameters: dict[str, Any]
 
 
-def create_app(config_path: str | Path) -> Any:
+def create_app(config_path: str | Path | None = None) -> Any:
     optional("fastapi", "api")
     from fastapi import Depends, FastAPI, HTTPException
     from fastapi.responses import JSONResponse
     from fastapi.security import HTTPBearer
     from starlette.concurrency import run_in_threadpool
 
-    cfg = load_config(config_path)
+    cfg, base = load_config(config_path), locate(config_path)[0]
     if not cfg.api.enabled:
         raise FeatureDisabled("API is disabled")
     expected_key = env(cfg.api.api_key_env)
@@ -59,7 +59,7 @@ def create_app(config_path: str | Path) -> Any:
         if cfg.api.concurrency.enabled:
             from .runtime import Runtime
 
-            runtime = Runtime(cfg, Path(config_path).resolve().parent, tracking)
+            runtime = Runtime(cfg, base, tracking)
         try:
             yield
         finally:
@@ -75,7 +75,7 @@ def create_app(config_path: str | Path) -> Any:
             return await runtime.run(operation)
 
         def once() -> Any:
-            with Rag(cfg, Path(config_path).resolve().parent, tracking=tracking) as rag:
+            with Rag(cfg, base, tracking=tracking) as rag:
                 return operation(rag)
 
         return await run_in_threadpool(once)

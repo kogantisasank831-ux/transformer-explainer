@@ -33,6 +33,9 @@ class QdrantStore:
                 value["metadata"][name] = value["metadata"][name][:10]
         return from_payload(value)
 
+    def ping(self) -> None:
+        self.client.get_collections()
+
     def initialize(self) -> None:
         # Without IDF, words such as "how" and "the" outweigh the words that identify a document.
         lexical = {"lexical": self.m.SparseVectorParams(modifier=self.m.Modifier.IDF)}

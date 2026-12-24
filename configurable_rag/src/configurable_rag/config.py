@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -810,8 +811,41 @@ def read_yaml(path: Path) -> dict[str, Any]:
         raise ConfigurationError(f"Cannot read configuration: {path.name}") from exc
 
 
-def load_config(path: str | Path) -> Config:
-    path = Path(path).resolve()
+def locate(path: str | Path | None = None) -> tuple[Path, Path | None]:
+    """The package folder and its rag.yaml, if any. Paths in the settings are relative to the folder."""
+    chosen = Path(path or ".").resolve()
+    if chosen.is_dir():
+        yaml_file = chosen / "rag.yaml"
+        return chosen, yaml_file if yaml_file.is_file() else None
+    return chosen.parent, chosen
+
+
+def load_config(path: str | Path | None = None) -> Config:
+    """Read a folder's .env and rag.yaml. Either is enough; .env and the environment win over rag.yaml."""
+    from .settings import BY_NAME, apply, load_env_file, unknown_names
+
+    base, yaml_file = locate(path)
+    if yaml_file is not None and not yaml_file.is_file():
+        raise ConfigurationError(f"Cannot read configuration: {yaml_file.name}")
+    env_file = load_env_file(base)
+    data = _read_config(yaml_file) if yaml_file else {}
+    unknown = unknown_names(env_file, data)
+    if unknown:
+        raise ConfigurationError(f"Unknown settings in .env: {', '.join(unknown)}")
+    if yaml_file is None and not env_file and not any(os.environ.get(name) for name in BY_NAME):
+        raise ConfigurationError(f"No .env or rag.yaml found in {base}")
+    data = apply(data, os.environ, lambda name: read_yaml(base / name), starter=yaml_file is None)
+    try:
+        return Config.model_validate(data)
+    except (ValueError, RecursionError) as exc:
+        # Pydantic messages can include input values. Keep public exception secret-free.
+        details = (
+            "; ".join(str(e["msg"]) for e in exc.errors()) if hasattr(exc, "errors") else "Invalid settings"
+        )
+        raise ConfigurationError(details) from None
+
+
+def _read_config(path: Path) -> dict[str, Any]:
     data = read_yaml(path)
     for key, target in [
         ("models_file", "models"),
@@ -825,6 +859,8 @@ def load_config(path: str | Path) -> Config:
             if key == "tools_file" and not data.get("live_data", {}).get("enabled", False):
                 continue
             extra = read_yaml(path.parent / data[key])
+            if key == "tools_file" and extra.get("jobs"):
+                data.setdefault("db_ingestion", {}).setdefault("jobs", extra.pop("jobs"))
             if target in data and target != "live_data":
                 raise ConfigurationError(f"Use either {key} or inline {target}")
             if target == "live_data":
@@ -833,11 +869,4 @@ def load_config(path: str | Path) -> Config:
                     raise ConfigurationError("Duplicate live_data settings across files")
                 extra = {**extra, **data.get(target, {})}
             data[target] = extra
-    try:
-        return Config.model_validate(data)
-    except (ValueError, RecursionError) as exc:
-        # Pydantic messages can include input values. Keep public exception secret-free.
-        details = (
-            "; ".join(str(e["msg"]) for e in exc.errors()) if hasattr(exc, "errors") else "Invalid settings"
-        )
-        raise ConfigurationError(details) from None
+    return data

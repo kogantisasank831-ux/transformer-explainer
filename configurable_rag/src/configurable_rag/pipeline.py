@@ -17,7 +17,7 @@ from pydantic import Field
 
 from .adapters import create_store
 from .adapters.common import optional
-from .config import Config, Filter, Strict, load_config
+from .config import Config, Filter, Strict, load_config, locate
 from .errors import (
     AccessDenied,
     BudgetExceeded,
@@ -118,7 +118,12 @@ class Rag:
 
     @classmethod
     def from_yaml(cls, path: str | Path) -> Rag:
-        return cls(load_config(path), Path(path).resolve().parent)
+        return cls(load_config(path), locate(path)[0])
+
+    @classmethod
+    def from_folder(cls, folder: str | Path = ".") -> Rag:
+        """Use the .env file, the rag.yaml file, or both, in a folder."""
+        return cls(load_config(folder), locate(folder)[0])
 
     @property
     def store(self) -> Store:
@@ -818,7 +823,9 @@ class Rag:
     ) -> Answer:
         """Answer one question, with the memory of its chat when there is one."""
         if not self.config.generation.enabled:
-            raise FeatureDisabled("Generation is disabled; use retrieve()")
+            raise FeatureDisabled(
+                "Answers are off: set RAG_AI_MODEL in .env or generation in rag.yaml, or use retrieve"
+            )
         key = token = None
         state: dict[str, Any] = {}
         try:
@@ -874,7 +881,9 @@ class Rag:
         budget: Budget | None = None,
     ) -> Answer:
         if not self.config.generation.enabled:
-            raise FeatureDisabled("Generation is disabled; use retrieve()")
+            raise FeatureDisabled(
+                "Answers are off: set RAG_AI_MODEL in .env or generation in rag.yaml, or use retrieve"
+            )
         budget = budget or Budget.from_config(self.config)
         scope = scope or {}
         question = self._question(question)

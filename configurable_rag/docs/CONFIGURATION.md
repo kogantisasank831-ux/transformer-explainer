@@ -1,5 +1,7 @@
 # Configuration reference
 
+This is the reference for `rag.yaml`. Most projects need only a `.env` file: see [ENV.md](ENV.md).
+
 The executable schema is `config.schema.json`; generate it with `rag schema`.
 Earlier chat YAML was illustrative. Use the examples shipped with this implementation.
 All unknown settings are errors, including inside disabled sections. All optional sections default to `enabled: false`.

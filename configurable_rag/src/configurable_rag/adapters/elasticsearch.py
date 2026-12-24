@@ -19,6 +19,9 @@ class ElasticsearchStore:
             max_retries=0,
         )
 
+    def ping(self) -> None:
+        self.client.info()
+
     def initialize(self) -> None:
         if self.client.indices.exists(index=self.name):
             return

@@ -1,0 +1,44 @@
+# Settings in .env
+
+Put a file named `.env` in a folder, together with your query files if you use business data. That folder is all the
+package needs; `rag.yaml` is optional.
+
+```bash
+mkdir my-rag && cd my-rag
+rag env > .env      # every setting, with its meaning; fill in at least RAG_POSTGRES_URL
+rag check           # tests every connection and says what is wrong
+rag init
+rag ingest handbook.md
+rag ask "How much annual leave do I get?"
+```
+
+Only `RAG_POSTGRES_URL` is required. `rag check` names the `pip install` extra when a chosen part needs one. Add `RAG_AI_MODEL` to get answers instead of search results. The complete list is
+in [examples/starter/.env.example](../examples/starter/.env.example), next to example query and field files.
+
+## Choosing parts
+
+| To use | Set |
+|---|---|
+| Elasticsearch or Qdrant for documents | `RAG_SEARCH_DATABASE=elasticsearch` and `RAG_ELASTICSEARCH_URL`, or the same for `qdrant` |
+| Live data from MariaDB | `RAG_MARIADB_ENABLED=true`, `RAG_MARIADB_URL` and a query in `queries.yaml` |
+| Search by meaning | `RAG_EMBEDDING_ENABLED=true`, the model and its dimensions; PostgreSQL also needs `CREATE EXTENSION vector` |
+| Follow-up questions | `RAG_CHAT_ENABLED=true` |
+| Answer checks | `RAG_ANSWER_CHECK_ENABLED=true` |
+
+Set a switch to `false`, or leave its line empty, to turn the part off. Connection details of a part that is off are
+ignored, so you can switch back without typing them again. Changing the search database does not move documents:
+run `rag init` and ingest them again.
+
+## Rules
+
+- A misspelled name in `.env`, or a part without the part it depends on, stops the start and names the setting.
+- Variables set on the server win over `.env`.
+- With both files, `.env` wins over `rag.yaml`, and `rag.yaml` keeps everything `.env` does not mention. Use it for
+  details without a setting, such as load balancing between deployments.
+- Put values with spaces, quotes or `#` between single quotes. Percent-encode special characters in the password of a
+  database address: `p@ss` becomes `p%40ss`.
+- Chats need to know who is asking. The API uses `RAG_API_SCOPE`; Python and command-line callers pass a scope with
+  `user_id`.
+- Keep `.env` out of git: it contains passwords. One Python process should use one folder.
+
+`rag check` calls each AI model once, which can cost a fraction of a cent. `rag check --skip-models` does not.

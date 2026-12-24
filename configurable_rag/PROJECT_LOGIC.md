@@ -5,7 +5,8 @@ predates `docs/SERVICE_LAYOUT.md` and was kept. The settings contract is [docs/C
 behavior and limits are in [README.md](README.md). This is not a release candidate.
 
 The owner approved building the plug-and-play plan on 2026-12-24, starting with phase 1, PostgreSQL tracking
-(RAG-007 to RAG-012). `G1` to `G3` pass for that phase only. Plan:
+(RAG-007 to RAG-012) and continuing with phase 2, settings from `.env` (RAG-013 to RAG-015). `G1` to `G3` pass for
+those phases only. Plan:
 https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 
 | ID | Behavior | Implementation | Verification |
@@ -21,6 +22,9 @@ https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 | RAG-010 | Deleting a chat removes its text and feedback and keeps the audit row (proposed, not confirmed by the owner) | implemented | `tests/integration/test_tracking.py` |
 | RAG-011 | Tables are versioned; released entries in `MIGRATIONS` are never edited | implemented | concurrent upgrade test |
 | RAG-012 | Text is stored for 365 days by default; both are settings (proposed, not confirmed by the owner) | implemented | unit and retention tests |
+| RAG-013 | Every optional part can be switched on and off from `.env` alone; only PostgreSQL is always on (owner, 2026-12-24) | implemented | `tests/test_settings.py`, one case per switch |
+| RAG-014 | Set variables win over `.env`, which wins over `rag.yaml`; mistakes name the setting and never show values | implemented | `tests/test_settings.py` |
+| RAG-015 | `SETTINGS` in `settings.py` is the only list of `.env` settings; the setup page must be built from it | implemented | completeness and template tests |
 | RAG-006 | Answer quality with a real model | implemented | not verified: only stand-in models were used |
 
 Change impact: tracking table changes need a new entry in `MIGRATIONS` in `tracking.py`; SQLite search table layout changes need a migration in `adapters/sqlite.py`; metadata or embedding settings

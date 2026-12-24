@@ -2,7 +2,8 @@
 
 ## 0.5.0 (2026-12-24)
 
-PostgreSQL is now required. It keeps the chat history, token counts, response times, feedback and a full audit trail.
+Every part can now be switched on or off in a `.env` file; see [docs/ENV.md](docs/ENV.md). PostgreSQL is now
+required. It keeps the chat history, token counts, response times, feedback and a full audit trail.
 See [docs/TRACKING.md](docs/TRACKING.md).
 
 ### Upgrade
@@ -17,6 +18,9 @@ database import starts from the beginning, and cannot know which rows were delet
 
 ### Added
 
+- `.env` is loaded automatically and is enough by itself. Without `rag.yaml`, documents are stored in PostgreSQL.
+- `rag env` prints every setting, `rag check` tests every connection, and `Rag.from_folder()` uses a folder.
+- A `jobs` section in the tools file, for database imports.
 - `tracking` section, always on. One row per question, search, live query, ingestion, deletion and import, written
   before the work starts, so failures and crashes are recorded too.
 - `rag audit`, `rag history`, `Rag.audit()`, `Rag.history()` and `GET /sessions/{id}`.
@@ -27,6 +31,10 @@ database import starts from the beginning, and cannot know which rows were delet
 
 ### Changed
 
+- A `.env` file next to an existing `rag.yaml` is now read, and its values win. Unknown `RAG_` names in it are errors.
+- `--config` also accepts a folder. The container starts with the folder `/config`.
+- Self-hosted models no longer need a made-up key.
+- PostgreSQL keyword search works without the pgvector client or extension.
 - Every answer has a `request_id`. `monitoring` only switches the usage totals; recording does not depend on it.
 - `delete_session` also removes the chat's text and feedback from the record.
 - SQLAlchemy and psycopg are core dependencies.
