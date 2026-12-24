@@ -32,7 +32,7 @@ def extras(config: Config) -> list[str]:
     mode, by_page = c.ingestion.pdf_mode, "pdf" in files and c.ingestion.page_routing.enabled
     pages = by_page or ("pdf" in files and "remote" in (mode, c.ingestion.pdf_fallback))
     local = c.embeddings.enabled and c.embeddings.provider == "sentence_transformers"
-    semantic = (c.guardrails.injection_detection, c.guardrails.content_safety)
+    semantic = c.guardrails.semantic().values() if c.guardrails.enabled else ()
     scanned = bool(files & {"pdf", "png", "jpg"})
     docling = bool(files - {"txt", "md", "pdf"}) or ("pdf" in files and mode == "native")
     reads = {source.dialect for source in c.live_data.sources.values()} if c.live_data.enabled else set()
@@ -43,7 +43,7 @@ def extras(config: Config) -> list[str]:
         "postgres": c.storage.enabled and c.storage.backend == "pgvector" and c.embeddings.enabled,
         "local-models": local
         or c.reranking.enabled
-        or any(guard.enabled and guard.provider == "transformers" for guard in semantic),
+        or any(guard.provider == "transformers" for guard in semantic),
         "mysql": "mysql" in reads or (c.storage.enabled and c.storage.backend == "mariadb"),
         "api": c.api.enabled,
         "structured": c.structured_output.enabled,

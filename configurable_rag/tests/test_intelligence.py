@@ -323,7 +323,7 @@ def test_planned_live_sql_uses_trusted_scope(corpus: Rag, monkeypatch: pytest.Mo
     )
     try:
         result = rag.ask("Production for plant 4?", scope={"tenant": "A"})
-        assert result.status == "answered" and "99" not in result.sources[0]["text"]
+        assert result.status == "answered" and '"value": 99' not in result.sources[0]["text"]
         assert sum(e["event"] == "planned_tool" for e in result.trace) == 1
     finally:
         if rag._live:

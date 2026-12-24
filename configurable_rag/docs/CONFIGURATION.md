@@ -116,6 +116,8 @@ causes fallback. Model aliases must be explicitly configured with endpoints appr
 
 ## Guardrails
 
+The choices, prompts and `.env` settings are in [GUARDRAILS.md](GUARDRAILS.md).
+
 ```yaml
 guardrails:
   enabled: true

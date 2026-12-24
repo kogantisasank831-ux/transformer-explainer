@@ -187,3 +187,10 @@ MariaDB off left the document answers working. The API started from `.env` and k
 Two API processes with a stand-in model shared one chat through PostgreSQL. After the first was killed, the second
 continued the chat and answered 200 questions from 8 parallel clients. While PostgreSQL was stopped the API returned
 HTTP 503, and it recovered without a restart.
+
+## Release 0.6.0, 24 December 2026
+
+348 local tests and the 11 PostgreSQL tracking tests pass. With a file from the setup page, PostgreSQL 17 and a stand-in judge, `rag ask` and the API refused
+an off-topic question, a hidden instruction and an answer that broke an own rule, each with the chosen message. An email
+address was hidden in the answer. A question with four AI rules used three judge calls. How well a real model
+follows the prompts was not tested. The database servers were not tested again, because search did not change.

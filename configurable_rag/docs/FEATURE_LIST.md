@@ -17,7 +17,7 @@
 15. Stronger-model escalation when answer quality is low, followed by another check.
 16. Model retries and availability fallback through LiteLLM.
 17. Multiple model deployments, routing strategies and cooldowns.
-18. Guardrails: pattern blocking/redaction, semantic injection/content checks and optional LiteLLM Proxy policies.
+18. Guardrails: pattern blocking/redaction, hiding personal data, topic, injection and content checks, your own rules, editable prompts and optional LiteLLM Proxy policies.
 19. Live data through approved, parameterized, read-only SQL queries.
 20. Optional model routing between document retrieval and approved SQL tools.
 21. Batch ingestion from JSONL files with per-document metadata.

@@ -50,6 +50,8 @@ FILLED = {
     "RAG_JSON_SCHEMA_FILE": "schema.json",
     "RAG_FIELDS_FILE": "fields.yaml",
     "RAG_API_KEY": "k",
+    "RAG_TOPIC_PROMPT": "Travel",
+    **{f"RAG_OWN_RULE_{number}_PROMPT": 'Don\'t mention $prices # or "x"' for number in (1, 2, 3)},
     "RAG_MARIADB_URL": "mysql://u:p@localhost/x",
     "RAG_MYSQL_URL": "mysql://u:p@localhost/x",
     "RAG_BUSINESS_POSTGRES_URL": "postgresql://u:p@localhost/x",
@@ -87,8 +89,9 @@ def switches(model: type[BaseModel] = Config, prefix: str = "") -> list[str]:
 
 def test_every_switch_of_the_configuration_has_a_setting() -> None:
     known = {setting.path for setting in SETTINGS}
-    # retrieval follows storage; live_data follows the databases that are on
-    assert set(switches()) - known == {"retrieval.enabled", "live_data.enabled"}
+    # guardrails.custom holds rules with names of their own; retrieval follows storage;
+    # live_data follows the databases that are on
+    assert set(switches()) - known == {"retrieval.enabled", "live_data.enabled", "guardrails.custom.enabled"}
     assert all(need in BY_NAME for setting in SETTINGS for need in (*setting.needs, *setting.requires))
 
 

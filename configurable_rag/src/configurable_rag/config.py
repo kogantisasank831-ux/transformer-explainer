@@ -297,6 +297,10 @@ class SemanticGuard(Feature):
     provider: Literal["llm", "transformers"] = "llm"
     model: str | None = None
     threshold: float = Field(0.5, ge=0, le=1)
+    # What to look for, in your own words. The package adds the answer format around it.
+    prompt: str | None = Field(None, min_length=1, max_length=8000)
+    # Empty: the usual places for this guard, see Guardrails.semantic().
+    applies_to: list[Literal["question", "documents", "answer"]] | None = Field(None, min_length=1)
     blocked_labels: list[str] = ["unsafe"]
     policies: list[str] = Field(default_factory=list)
     max_segment_chars: int = Field(2000, ge=100, le=20000)
@@ -342,9 +346,38 @@ class Retry(Feature):
 class Guardrails(Feature):
     injection_detection: SemanticGuard = Field(default_factory=SemanticGuard)
     content_safety: SemanticGuard = Field(default_factory=SemanticGuard)
+    topic: SemanticGuard = Field(default_factory=SemanticGuard)  # prompt: what questions may be about
+    custom: dict[Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,39}$")], SemanticGuard] = Field(
+        default_factory=dict
+    )
     mode: Literal["local_rules", "litellm_proxy"] = "local_rules"
     blocked_patterns: list[str] = Field(default_factory=list)
     redact_patterns: list[str] = Field(default_factory=list)
+    redact_types: list[Literal["email", "phone", "card", "iban"]] = Field(default_factory=list)
+    message: str | None = Field(None, max_length=1000)  # shown to the person whose question is refused
+
+    @model_validator(mode="after")
+    def check(self) -> Guardrails:
+        if reserved := {"injection", "content", "topic"} & set(self.custom):
+            raise ValueError(f"custom guards need another name than {', '.join(sorted(reserved))}")
+        for name, guard in {"topic": self.topic, **self.custom}.items():
+            if guard.enabled and guard.provider == "llm" and not guard.prompt:
+                raise ValueError(f"guard {name} needs a prompt")
+        return self
+
+    def semantic(self) -> dict[str, SemanticGuard]:
+        """The guards that are on, each with the places where it looks."""
+        usual: list[tuple[str, SemanticGuard, list[str]]] = [
+            ("injection", self.injection_detection, ["question", "documents"]),
+            ("content", self.content_safety, ["question", "documents", "answer"]),
+            ("topic", self.topic, ["question"]),
+            *((name, guard, ["question", "answer"]) for name, guard in self.custom.items()),
+        ]
+        return {
+            name: guard.model_copy(update={"applies_to": guard.applies_to or places})
+            for name, guard, places in usual
+            if guard.enabled
+        }
 
 
 class ToolParameter(Strict):
@@ -730,18 +763,19 @@ class Config(Strict):
                 not (self.ingestion.page_routing.enabled and self.ingestion.pdf_fallback),
                 "page_routing and whole-document pdf_fallback are mutually exclusive",
             )
-        for semantic in (self.guardrails.injection_detection, self.guardrails.content_safety):
-            if semantic.enabled:
-                require(self.guardrails.enabled, "semantic guards require guardrails.enabled")
-                require(bool(semantic.model), "semantic guard requires model")
-                if semantic.provider == "llm":
-                    model(semantic.model)
+        for semantic in self.guardrails.semantic().values():
+            require(self.guardrails.enabled, "semantic guards require guardrails.enabled")
+            require(bool(semantic.model), "semantic guard requires model")
+            if semantic.provider == "llm":
+                model(semantic.model)
         if self.guardrails.enabled:
             for pattern in self.guardrails.blocked_patterns + self.guardrails.redact_patterns:
                 re.compile(pattern)
             if self.guardrails.mode == "litellm_proxy":
                 require(
-                    not self.guardrails.blocked_patterns and not self.guardrails.redact_patterns,
+                    not self.guardrails.blocked_patterns
+                    and not self.guardrails.redact_patterns
+                    and not self.guardrails.redact_types,
                     "proxy mode uses gateway policies; local patterns require local_rules",
                 )
                 active = []
@@ -774,8 +808,8 @@ class Config(Strict):
                     active.append(self.ingestion.vision_model)
                 if self.evaluation.enabled and self.evaluation.engine == "ragas":
                     active.append(self.evaluation.model)
-                for semantic in (self.guardrails.injection_detection, self.guardrails.content_safety):
-                    if semantic.enabled and semantic.provider == "llm":
+                for semantic in self.guardrails.semantic().values():
+                    if semantic.provider == "llm":
                         active.append(semantic.model)
                 if self.fallback.enabled:
                     active.extend(x for values in self.fallback.models.values() for x in values)

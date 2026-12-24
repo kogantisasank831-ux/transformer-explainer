@@ -148,6 +148,8 @@ files use explicit local `ocr` or `vlm` mode. Encrypted PDFs and configured size
 
 ## Semantic guardrails
 
+Prompts, topics and your own rules are described in [GUARDRAILS.md](GUARDRAILS.md).
+
 ```yaml
 guardrails:
   enabled: true

@@ -11,7 +11,7 @@ import uuid
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Iterator, Literal
 
 from pydantic import Field
 
@@ -24,6 +24,7 @@ from .errors import (
     Busy,
     ConfigurationError,
     FeatureDisabled,
+    GuardrailBlocked,
     IntegrationError,
     RagError,
 )
@@ -167,7 +168,7 @@ class Rag:
 
     def _semantic_check(self, text: str, stage: str, budget: Budget) -> None:
         cfg = self.config.guardrails
-        if cfg.enabled and (cfg.injection_detection.enabled or cfg.content_safety.enabled):
+        if cfg.enabled and cfg.semantic():
             if (stage, text) in budget.guarded:  # already passed in this request
                 return
             if self._semantic_rules is None:
@@ -176,6 +177,23 @@ class Rag:
                 self._semantic_rules = SemanticRules(cfg, self.gateway)
             self._semantic_rules.check(text, stage, budget)
             budget.guarded.add((stage, text))
+
+    def try_guardrails(
+        self, text: str, where: Literal["question", "documents", "answer"] = "question"
+    ) -> dict[str, Any]:
+        """What the guardrails do with a text, to try out rules and prompts. Nothing is saved."""
+        from .guardrails import SemanticRules
+
+        cfg = self.config.guardrails
+        if not cfg.enabled:
+            raise FeatureDisabled("Guardrails are off: set RAG_GUARDRAILS_ENABLED or guardrails.enabled")
+        try:
+            clean = self.rules.apply(text)
+        except GuardrailBlocked as exc:
+            return {"allowed": False, "text": None, "rules": [{"rule": "pattern", "reason": str(exc)}]}
+        budget = Budget.from_config(self.config)
+        rules = SemanticRules(cfg, self.gateway).decide(clean, where, budget)
+        return {"allowed": not any(rule["blocked"] for rule in rules), "text": clean, "rules": rules}
 
     def _storage(self, operation: str, *args: Any, **kwargs: Any) -> Any:
         """Give every backend the same failure contract instead of leaking SDK exceptions."""
@@ -216,6 +234,11 @@ class Rag:
             yield request_id, result
         except BaseException as exc:
             result["status"] = type(exc).__name__
+            if isinstance(exc, GuardrailBlocked):
+                budget.trace.append({"event": "guardrail_blocked", "reason": str(exc)})
+                message = self.config.guardrails.message
+                if message and operation in ("ask", "retrieve"):
+                    raise GuardrailBlocked(message) from exc
             # A refusal is final. A busy chat, an interruption or an unexpected error is not, nor is a
             # server with other settings: the next one may have the right ones.
             retry = isinstance(exc, Busy) or not isinstance(exc, RagError)
@@ -440,7 +463,7 @@ class Rag:
         question = self._question(question)
         policy = combine(self.config.metadata, scope or {}, filters)
         if not _input_checked:
-            self._semantic_check(question, "input", budget)
+            self._semantic_check(question, "question", budget)
         cfg = self.config.retrieval
         query = question
         hits: list[Hit] = []

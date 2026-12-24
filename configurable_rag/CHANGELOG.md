@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.6.0 (2026-12-24)
+
+Guardrails can be chosen one by one, with prompts of your own; see [docs/GUARDRAILS.md](docs/GUARDRAILS.md).
+
+### Added
+
+- Refuse questions about other topics, hide personal data without AI, and up to three rules of your own on the setup
+  page. `rag.yaml` takes any number.
+- `prompt` and `applies_to` for every AI guardrail, and a message of your choice for refused questions.
+- `rag guard` and `rag.try_guardrails()` show what the rules do with a text.
+
+### Changed
+
+- Guardrails that share a model share one call per text. Before, each cost one call for every document.
+- With no `policies`, the content check now looks for hate, threats, sexual content, self-harm and crime. It was only
+  told to look for "unsafe".
+- The audit trail names the rule that refused a question.
+- Questions stopped under 0.5.0 cannot be resumed after the upgrade; ask them again.
+
 ## 0.5.0 (2026-12-24)
 
 Answers now run as a LangGraph workflow, and a stopped question can be resumed; see

@@ -25,6 +25,7 @@ in [examples/starter/.env.example](../examples/starter/.env.example), next to ex
 | To use | Set |
 |---|---|
 | MariaDB for documents | `RAG_SEARCH_DATABASE=mariadb` and `RAG_SEARCH_MARIADB_URL`; see [below](#documents-in-mariadb) |
+| Guardrails | `RAG_GUARDRAILS_ENABLED=true` and the rules you want; see [GUARDRAILS.md](GUARDRAILS.md) |
 | Elasticsearch or Qdrant for documents | `RAG_SEARCH_DATABASE=elasticsearch` and `RAG_ELASTICSEARCH_URL`, or the same for `qdrant` |
 | Live data from MariaDB | `RAG_MARIADB_ENABLED=true`, `RAG_MARIADB_URL` and a query in `queries.yaml` |
 | Search by meaning | `RAG_EMBEDDING_ENABLED=true`, the model and its dimensions; PostgreSQL also needs `CREATE EXTENSION vector` |

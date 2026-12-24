@@ -6,7 +6,7 @@ behavior and limits are in [README.md](README.md). This is not a release candida
 
 The owner approved building the plug-and-play plan on 2026-12-24, starting with phase 1, PostgreSQL tracking
 (RAG-007 to RAG-012) and continuing with phase 2, settings from `.env` (RAG-013 to RAG-015), and phase 3, the
-LangGraph workflow (RAG-016 to RAG-020), phase 4, the setup page and download (RAG-021 to RAG-024), and phase 5, MariaDB document search (RAG-025 to RAG-027). `G1` to `G3` pass for those phases only. Plan:
+LangGraph workflow (RAG-016 to RAG-020), phase 4, the setup page and download (RAG-021 to RAG-024), phase 5, MariaDB document search (RAG-025 to RAG-027), and guardrails (RAG-028 to RAG-030, asked for on the same day). `G1` to `G3` pass for those phases only. Plan:
 https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 
 | ID | Behavior | Implementation | Verification |
@@ -37,6 +37,9 @@ https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 | RAG-025 | Documents can be stored and searched in MariaDB 11.8 or later; optional like every other part except PostgreSQL (owner, 2026-12-24) | implemented | `tests/integration/test_servers.py`, `tests/integration/test_mariadb_search.py` on MariaDB 11.8.10 |
 | RAG-026 | Trusted scope is compared byte for byte in MariaDB, so `a`, `A` and `a ` are different tenants | implemented | `tests/integration/test_mariadb_search.py` |
 | RAG-027 | The MariaDB vector index is not used when it does not fit in the server's memory limit, because it then misses results | implemented | `tests/integration/test_mariadb_search.py`; measured on 30,000 passages |
+| RAG-028 | The user chooses each guardrail separately and writes its prompt (owner, 2026-12-24) | implemented | `tests/test_guardrails.py`, `tests/test_setup_page.py`; prompts not verified with a real model |
+| RAG-029 | A guardrail decision that cannot be read refuses the text | implemented | `tests/test_guardrails.py` |
+| RAG-030 | In a chat, topic and own rules judge the completed question; hidden instructions and unsafe content are checked before any other model sees it | implemented | `tests/test_guardrails.py` |
 | RAG-006 | Answer quality with a real model | implemented | not verified: only stand-in models were used |
 
 Change impact: workflow steps or state fields need a new `__version__`, so that older saved requests are refused; tracking table changes need a new entry in `MIGRATIONS` in `tracking.py`; SQLite search table layout changes need a migration in `adapters/sqlite.py`; metadata or embedding settings

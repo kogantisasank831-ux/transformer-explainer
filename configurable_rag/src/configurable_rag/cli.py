@@ -105,6 +105,9 @@ def main() -> None:
     delete = sub.add_parser("delete")
     delete.add_argument("document_id")
     delete.add_argument("--scope")
+    guard = sub.add_parser("guard", help="Try the guardrails on a text")
+    guard.add_argument("text")
+    guard.add_argument("--as", dest="where", choices=("question", "documents", "answer"), default="question")
     for name in ("retrieve", "ask"):
         command = sub.add_parser(name)
         command.add_argument("question")
@@ -204,6 +207,8 @@ def main() -> None:
                 output = {"approved": True}
             elif args.command == "export-feedback":
                 output = {"cases": rag.export_feedback(args.output, scope=scope)}
+            elif args.command == "guard":
+                output = rag.try_guardrails(args.text, args.where)
             elif args.command == "resume":
                 output = asdict(rag.resume(args.request_id, scope=scope))
             elif args.command == "delete-session":

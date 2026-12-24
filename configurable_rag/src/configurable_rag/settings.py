@@ -12,8 +12,9 @@ from pathlib import Path
 from typing import Any, Callable, Literal
 
 from .errors import ConfigurationError
+from .guardrails import CONTENT, INJECTION
 
-Kind = Literal["switch", "choice", "text", "secret", "integer", "number", "list"]
+Kind = Literal["switch", "choice", "text", "secret", "integer", "number", "list", "prompt"]
 
 
 @dataclass(frozen=True)
@@ -41,8 +42,32 @@ def model(prefix: str, group: str, label: str) -> tuple[Setting, ...]:
     )
 
 
+def own_rule(number: int) -> tuple[Setting, ...]:
+    prefix, path = f"RAG_OWN_RULE_{number}", f"guardrails.custom.rule_{number}"
+    return (
+        switch(
+            f"{prefix}_ENABLED",
+            SAFETY,
+            f"Your own rule {number}, judged by the AI",
+            f"{path}.enabled",
+            needs=("RAG_GUARDRAILS_ENABLED", "RAG_AI_ENABLED"),
+            requires=(f"{prefix}_PROMPT",),
+        ),
+        Setting(f"{prefix}_PROMPT", SAFETY, "The rule, in your own words", "prompt", path=f"{path}.prompt"),
+        Setting(
+            f"{prefix}_CHECKS",
+            SAFETY,
+            "What the rule looks at",
+            "list",
+            "question,answer",
+            f"{path}.applies_to",
+            ("question", "documents", "answer"),
+        ),
+    )
+
+
 REQUIRED, SEARCH, FILES = "PostgreSQL (required)", "Document search", "Documents"
-AI, QUALITY, SAFETY = "AI model", "Answer quality", "Safety"
+AI, QUALITY, SAFETY = "AI model", "Answer quality", "Guardrails"
 CHAT, DATA, OPERATIONS = "Chat", "Business data", "Running it"
 
 SETTINGS: tuple[Setting, ...] = (
@@ -332,15 +357,51 @@ SETTINGS: tuple[Setting, ...] = (
         "evaluation.enabled",
         needs=("RAG_SEARCH_ENABLED",),
     ),
-    switch("RAG_GUARDRAILS_ENABLED", SAFETY, "Apply the safety rules below", "guardrails.enabled"),
-    Setting("RAG_BLOCK_PATTERN", SAFETY, "Refuse text matching this regular expression"),
-    Setting("RAG_REDACT_PATTERN", SAFETY, "Hide text matching this regular expression"),
+    switch("RAG_GUARDRAILS_ENABLED", SAFETY, "Use guardrails", "guardrails.enabled"),
+    Setting(
+        "RAG_BLOCKED_MESSAGE",
+        SAFETY,
+        "What a person sees when a rule refuses the question or the answer",
+        default="Sorry, I cannot help with that.",
+        path="guardrails.message",
+    ),
+    Setting(
+        "RAG_HIDE_PERSONAL_DATA",
+        SAFETY,
+        "Personal data to replace with [REDACTED] in questions, documents and answers",
+        "list",
+        path="guardrails.redact_types",
+        choices=("email", "phone", "card", "iban"),
+    ),
+    switch(
+        "RAG_TOPIC_CHECK_ENABLED",
+        SAFETY,
+        "Refuse questions about other topics",
+        "guardrails.topic.enabled",
+        needs=("RAG_GUARDRAILS_ENABLED", "RAG_AI_ENABLED"),
+        requires=("RAG_TOPIC_PROMPT",),
+    ),
+    Setting(
+        "RAG_TOPIC_PROMPT",
+        SAFETY,
+        "What questions may be about, in your own words",
+        "prompt",
+        path="guardrails.topic.prompt",
+    ),
     switch(
         "RAG_INJECTION_CHECK_ENABLED",
         SAFETY,
         "Let the AI look for hidden instructions",
         "guardrails.injection_detection.enabled",
         needs=("RAG_GUARDRAILS_ENABLED", "RAG_AI_ENABLED"),
+    ),
+    Setting(
+        "RAG_INJECTION_PROMPT",
+        SAFETY,
+        "What counts as a hidden instruction",
+        "prompt",
+        INJECTION,
+        "guardrails.injection_detection.prompt",
     ),
     switch(
         "RAG_CONTENT_SAFETY_ENABLED",
@@ -349,6 +410,19 @@ SETTINGS: tuple[Setting, ...] = (
         "guardrails.content_safety.enabled",
         needs=("RAG_GUARDRAILS_ENABLED", "RAG_AI_ENABLED"),
     ),
+    Setting(
+        "RAG_CONTENT_SAFETY_PROMPT",
+        SAFETY,
+        "What counts as unsafe content",
+        "prompt",
+        CONTENT,
+        "guardrails.content_safety.prompt",
+    ),
+    *own_rule(1),
+    *own_rule(2),
+    *own_rule(3),
+    Setting("RAG_BLOCK_PATTERN", SAFETY, "Refuse text matching this regular expression"),
+    Setting("RAG_REDACT_PATTERN", SAFETY, "Hide text matching this regular expression"),
     switch(
         "RAG_CHAT_ENABLED",
         CHAT,
@@ -496,7 +570,10 @@ def parse(setting: Setting, raw: str) -> Any:
             raise ValueError(f"{setting.name} must be one of: {', '.join(setting.choices)}")
         return raw.lower()
     if setting.kind == "list":
-        return [part.strip() for part in raw.split(",") if part.strip()]
+        parts = [part.strip() for part in raw.split(",") if part.strip()]
+        if setting.choices and not {part.lower() for part in parts} <= set(setting.choices):
+            raise ValueError(f"{setting.name} may contain only: {', '.join(setting.choices)}")
+        return [part.lower() for part in parts] if setting.choices else parts
     if setting.kind in ("integer", "number"):
         try:
             return int(raw) if setting.kind == "integer" else float(raw)
@@ -728,6 +805,8 @@ def _models(data: dict[str, Any], values: dict[str, Any], given: dict[str, Any])
         "evidence_check.model",
         "guardrails.injection_detection.model",
         "guardrails.content_safety.model",
+        "guardrails.topic.model",
+        *(f"guardrails.custom.{name}.model" for name in get(data, "guardrails.custom") or {}),
     ):
         use(path, "check", "ai", replace="check" in models)
     use("escalation.model", "strong", replace="strong" in models)

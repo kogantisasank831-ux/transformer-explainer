@@ -103,7 +103,7 @@ def unpack(value: dict[str, Any]) -> Hit:
 def understand(run: Run, state: State) -> dict[str, Any]:
     """Check the question and, in a chat, make it readable without the earlier turns."""
     question = state["question"]
-    run.rag._semantic_check(question, "input", run.budget)
+    run.rag._semantic_check(question, "input" if run.memory is not None else "question", run.budget)
     if run.memory is not None:
         from .summarisation import contextual_question, prepare_history
 
@@ -111,6 +111,8 @@ def understand(run: Run, state: State) -> dict[str, Any]:
         question = contextual_question(run.rag, question, run.memory, run.budget)
         if question != state["question"]:
             run.record["resolved_question"] = question
+        # A follow-up such as "and for managers?" has a topic only once it is complete.
+        run.rag._semantic_check(question, "resolved", run.budget)
     return {"resolved": question}
 
 
@@ -197,12 +199,15 @@ def search(run: Run, state: State) -> dict[str, Any]:
         if normal(query) in searched:
             continue
         run.budget.remaining()
+        # The person's own question has passed every rule; a planned search is only checked for safety.
+        if query != state["resolved"]:
+            run.rag._semantic_check(query, "input", run.budget)
         hits = run.rag.retrieve(
             query,
             filters=filters,
             scope=run.scope,
             budget=run.budget,
-            _input_checked=(query == state["resolved"]),
+            _input_checked=True,
         )
         found.extend(hits)
         searched.append(normal(query))
