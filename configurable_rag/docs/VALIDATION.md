@@ -220,6 +220,18 @@ Neither installation had a search database or a search table. Both used a stand-
 reads the files was not tested. Other search databases, OCR, Docling, the local vision model and splitting by tokens
 were not run; the owner accepted the last three as untested.
 
+## Tests on GitHub, since 25 December 2026
+
+`.github/workflows/configurable-rag.yml` runs when the package changes: the unit tests on Linux (Python 3.12 and 3.13)
+and Windows, the Ragas test in an installation of its own, and the database tests on PostgreSQL 17 with pgvector,
+Elasticsearch 8.19.3, Qdrant 1.19.0, MySQL 8.4, MariaDB 11.4 and MariaDB 11.8. The page of each run has its result.
+
+The unit tests also run on macOS, but only on main or when started by hand, because GitHub often has no free Mac. They had not
+run there when this was written. Intel Macs cannot install the tested versions: onnxruntime and cryptography have no files for them.
+
+The live and AI-written SQL tests passed on MySQL 8.4 and MariaDB 11.4 there for the first time.
+Real models, Docling, the local vision model and splitting by tokens are not part of it.
+
 ## Release 0.12.0, 25 December 2026
 
 611 unit tests pass on Linux, one of them (Ragas) in an installation of its own. The tracking tests pass on PostgreSQL 16.

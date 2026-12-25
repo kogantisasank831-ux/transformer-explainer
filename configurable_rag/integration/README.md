@@ -10,19 +10,19 @@ They do not touch other indexes/tables. Hosted model tests send synthetic policy
 From the package root:
 
 ```bash
-pip install '.[dev,llm,elasticsearch,qdrant,postgres,mysql,sql]'
-podman compose -f integration/compose.yaml up -d postgres qdrant elasticsearch
+pip install '.[dev,llm,elasticsearch,qdrant,postgres,mysql,sql,api]'
+podman compose -f integration/compose.yaml up -d --wait postgres qdrant elasticsearch
 ```
 
 Docker users can replace `podman compose` with `docker compose`. Podman needs a Compose provider installed.
-The supplied Compose configuration has not been executed in the development environment. It binds ports to localhost,
+GitHub runs these database tests with Docker on every change (`.github/workflows/configurable-rag.yml`).
+The Compose file binds ports to localhost,
 uses public development credentials and starts no production services. Start only the databases you need.
 Image tags select test versions; pin image digests in your own reproducible environment after pulling them.
 
-Wait for the services to accept connections. Enable pgvector once in this disposable PostgreSQL instance:
+`--wait` returns when the services accept connections; without it, wait yourself. The first start enables pgvector.
 
 ```bash
-podman compose -f integration/compose.yaml exec -T postgres psql -U ragtest -d ragtest -c 'CREATE EXTENSION IF NOT EXISTS vector'
 export RAG_TEST_POSTGRES_URL='postgresql://ragtest:ragtest@127.0.0.1:15432/ragtest'
 export RAG_TEST_QDRANT_URL='http://127.0.0.1:16333'
 export RAG_TEST_ELASTICSEARCH_URL='http://127.0.0.1:19200'
@@ -36,7 +36,7 @@ Database vector mechanics use deterministic test embeddings; real embedding mode
 Optional MySQL/MariaDB:
 
 ```bash
-podman compose -f integration/compose.yaml up -d mysql mariadb mariadb-search
+podman compose -f integration/compose.yaml up -d --wait mysql mariadb mariadb-search
 export RAG_TEST_MYSQL_URL='mysql://ragtest:ragtest@127.0.0.1:13306/ragtest'
 export RAG_TEST_MARIADB_URL='mysql://ragtest:ragtest@127.0.0.1:13307/ragtest'
 export RAG_TEST_MARIADB_SEARCH_URL='mysql://ragtest:ragtest@127.0.0.1:13308/ragtest'
