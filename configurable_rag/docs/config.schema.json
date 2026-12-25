@@ -539,6 +539,18 @@
           "default": null,
           "title": "Model Env"
         },
+        "api_base": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Api Base"
+        },
         "api_base_env": {
           "anyOf": [
             {
@@ -1054,6 +1066,24 @@
           "title": "Enabled",
           "type": "boolean"
         },
+        "stages": {
+          "default": [
+            "question",
+            "documents",
+            "answer"
+          ],
+          "items": {
+            "enum": [
+              "question",
+              "documents",
+              "answer"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Stages",
+          "type": "array"
+        },
         "injection_detection": {
           "$ref": "#/$defs/SemanticGuard"
         },
@@ -1106,6 +1136,42 @@
             "type": "string"
           },
           "title": "Redact Types",
+          "type": "array"
+        },
+        "patterns_apply_to": {
+          "default": [
+            "question",
+            "documents",
+            "answer"
+          ],
+          "items": {
+            "enum": [
+              "question",
+              "documents",
+              "answer"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Patterns Apply To",
+          "type": "array"
+        },
+        "redact_types_apply_to": {
+          "default": [
+            "question",
+            "documents",
+            "answer"
+          ],
+          "items": {
+            "enum": [
+              "question",
+              "documents",
+              "answer"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Redact Types Apply To",
           "type": "array"
         },
         "message": {
@@ -1376,6 +1442,19 @@
           "title": "Enabled",
           "type": "boolean"
         },
+        "mode": {
+          "default": "approved",
+          "enum": [
+            "approved",
+            "ai",
+            "both"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "written": {
+          "$ref": "#/$defs/WrittenSQL"
+        },
         "sources": {
           "additionalProperties": {
             "$ref": "#/$defs/DataSource"
@@ -1480,6 +1559,18 @@
           ],
           "default": null,
           "title": "Model Env"
+        },
+        "api_base": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Api Base"
         },
         "api_base_env": {
           "anyOf": [
@@ -1695,6 +1786,52 @@
         }
       },
       "title": "Planning",
+      "type": "object"
+    },
+    "ReadableTable": {
+      "additionalProperties": false,
+      "description": "A table that AI-written SQL may read. Nothing outside these columns can be reached.",
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "columns": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minProperties": 1,
+          "title": "Columns",
+          "type": "object"
+        },
+        "scope": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Scope",
+          "type": "object"
+        }
+      },
+      "required": [
+        "columns"
+      ],
+      "title": "ReadableTable",
       "type": "object"
     },
     "Recovery": {
@@ -2299,8 +2436,28 @@
           "type": "string"
         },
         "query_file": {
-          "title": "Query File",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query File"
+        },
+        "sql": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sql"
         },
         "parameters": {
           "additionalProperties": {
@@ -2326,8 +2483,7 @@
       },
       "required": [
         "source",
-        "description",
-        "query_file"
+        "description"
       ],
       "title": "Tool",
       "type": "object"
@@ -2404,6 +2560,70 @@
         }
       },
       "title": "Tracking",
+      "type": "object"
+    },
+    "WrittenSQL": {
+      "additionalProperties": false,
+      "description": "SQL that the AI writes. Used when live_data.mode is ai or both.",
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "rules": {
+          "anyOf": [
+            {
+              "maxLength": 20000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rules"
+        },
+        "tables": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "$ref": "#/$defs/ReadableTable"
+            },
+            "type": "object"
+          },
+          "title": "Tables",
+          "type": "object"
+        },
+        "max_rows": {
+          "default": 100,
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Max Rows",
+          "type": "integer"
+        },
+        "timeout_seconds": {
+          "default": 10,
+          "maximum": 60,
+          "minimum": 1,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        },
+        "repairs": {
+          "default": 1,
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Repairs",
+          "type": "integer"
+        }
+      },
+      "title": "WrittenSQL",
       "type": "object"
     }
   },

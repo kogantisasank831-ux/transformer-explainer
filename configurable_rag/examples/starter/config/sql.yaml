@@ -1,0 +1,45 @@
+# Business data. Passwords and keys belong in .env, not here.
+
+# Read live data from MariaDB.
+mariadb_enabled: false
+
+# Read live data from MySQL.
+mysql_enabled: false
+
+# Read live data from a PostgreSQL database.
+business_postgres_enabled: false
+
+# Which SQL answers questions. approved: only the queries you wrote; ai: only SQL that the AI writes, by your
+# rules; both: your queries first, and the AI writes the rest (approved, ai, both).
+sql_mode: approved
+
+# File with your queries, and with the tables that the AI may read.
+queries_file: config/queries.yaml
+
+# Rules for the SQL that the AI writes, in your own words.
+sql_rules:
+
+# Model that writes SQL. Empty: the AI model, for example openai/your-model.
+sql_model:
+
+# Address, only for a self-hosted or compatible server: Model that writes SQL.
+sql_url:
+
+# Most rows from one AI-written query.
+sql_max_rows: 100
+
+# Longest time for one AI-written query.
+sql_seconds: 10
+
+# How often the AI may correct a query that does not work.
+sql_repairs: 1
+
+# Let the AI decide which data a question needs. Empty: on when an AI model is on and planning is off. Needs
+# ai_enabled.
+ai_chooses_queries:
+
+# Keep only the rows that matter from long results. Needs ai_enabled.
+data_summary_enabled: false
+
+# Copy query results into the document search. Needs ingestion_enabled.
+database_import_enabled: false

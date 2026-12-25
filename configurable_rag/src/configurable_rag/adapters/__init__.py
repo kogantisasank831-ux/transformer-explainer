@@ -19,7 +19,7 @@ def index_name(config: Config) -> str:
         import os
 
         embedding["resolved_model"] = model.model or os.environ.get(model.model_env or "", "")
-        embedding["endpoint"] = os.environ.get(model.api_base_env or "", "")
+        embedding["endpoint"] = model.api_base or os.environ.get(model.api_base_env or "", "")
     signature = {"embedding": embedding, "fields": config.metadata.model_dump(), "schema_version": 2}
     digest = hashlib.sha256(json.dumps(signature, sort_keys=True).encode()).hexdigest()[:10]
     return f"{config.storage.namespace}_{digest}"

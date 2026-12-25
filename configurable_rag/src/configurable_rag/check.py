@@ -43,6 +43,7 @@ def extras(config: Config) -> list[str]:
         or c.reranking.enabled
         or any(guard.provider == "transformers" for guard in semantic),
         "mysql": "mysql" in reads or (c.storage.enabled and c.storage.backend == "mariadb"),
+        "sql": c.live_data.enabled and c.live_data.mode != "approved",
         "api": c.api.enabled,
         "structured": c.structured_output.enabled,
         "evaluation": c.evaluation.enabled and c.evaluation.engine == "ragas",
@@ -155,6 +156,11 @@ def check(config: Config, base: Path, *, models: bool = True) -> list[dict[str, 
 
         for source in config.live_data.sources:
             attempt(f"Business data ({source})", query(source))
+        if config.live_data.mode != "approved":
+            for source in config.live_data.written.tables:
+                attempt(
+                    f"Tables the AI may read ({source})", lambda source=source: _tables(config, base, source)
+                )
     needs = extras(config)
     if "tesseract" in needs:
 
@@ -199,6 +205,27 @@ def check(config: Config, base: Path, *, models: bool = True) -> list[dict[str, 
     if models:
         _check_models(config, attempt)
     return results
+
+
+def _tables(config: Config, base: Path, source: str) -> str:
+    """Whether every listed table and column exists."""
+    from .live import LiveTools
+    from .written_sql import Failed, secure
+
+    dialect, tables = config.live_data.sources[source].dialect, config.live_data.written.tables[source]
+    live = LiveTools(config, base)
+    try:
+        for name, table in tables.items():
+            every = {**table.columns, **dict.fromkeys(table.scope, "")}
+            plain = {name: table.model_copy(update={"columns": every, "scope": {}})}
+            sql, _ = secure(f"SELECT * FROM {name}", plain, dialect, {}, 1)
+            try:
+                live.explain(source, sql, {}, Budget.from_config(config))
+            except Failed as exc:
+                raise ValueError(f"{name}: {exc}") from None
+    finally:
+        live.close()
+    return f"{len(tables)} found"
 
 
 def _check_models(config: Config, attempt: Callable[..., None]) -> None:

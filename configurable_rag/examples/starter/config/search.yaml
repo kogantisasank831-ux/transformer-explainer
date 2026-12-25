@@ -1,0 +1,53 @@
+# Document search. Passwords and keys belong in .env, not here.
+
+# Search in many or long documents, which are ingested first.
+search_enabled: false
+
+# Where documents are stored (postgresql, mariadb, elasticsearch, qdrant, sqlite). Needs search_enabled.
+search_database: postgresql
+
+# keyword, or vector and hybrid with embeddings. Empty: hybrid when embeddings are on (keyword, vector,
+# hybrid).
+search_method:
+
+# Passages given to the AI.
+search_results: 5
+
+# PostgreSQL and MariaDB: hnsw is faster, exact never misses (hnsw, exact).
+vector_index: hnsw
+
+# Search by meaning as well as words. Needs search_enabled.
+embedding_enabled: false
+
+# api, or local to run the model on this computer (api, local).
+embedding_provider: api
+
+# Embedding model, for example openai/your-model.
+embedding_model:
+
+# Address, only for a self-hosted or compatible server: Embedding model.
+embedding_url:
+
+# Length of the model's vectors.
+embedding_dimensions:
+
+# Sort results again with a local model. Needs search_enabled.
+reranking_enabled: false
+
+# Cross-encoder model name.
+reranking_model:
+
+# Rephrase the question when nothing is found. Needs search_enabled, ai_enabled.
+query_rewrite_enabled: false
+
+# Let the AI score each result. Needs search_enabled, ai_enabled.
+relevance_scoring_enabled: false
+
+# Give the AI the whole section around a result. Needs search_enabled.
+parent_expansion_enabled: false
+
+# Prefer the newest documents. Needs search_enabled.
+freshness_enabled: false
+
+# Document field with the date.
+freshness_field: updated_at

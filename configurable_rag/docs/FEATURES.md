@@ -222,7 +222,7 @@ rag --config rag.yaml ingest-manifest manifest.jsonl --scope trusted-scope.json
 ## Database rows to the search index
 
 Live SQL is for request-time facts; database ingestion is for copying approved rows into the document index.
-Use `examples/db-sync.yaml` and the SQL templates as a starting point. No LLM-generated SQL is executed.
+Use `examples/db-sync.yaml` and the SQL templates as a starting point. SQL that the AI writes is never used here; see [SQL.md](SQL.md).
 
 ```yaml
 db_ingestion:

@@ -1,0 +1,28 @@
+# Running it. Passwords and keys belong in .env, not here.
+
+# Show usage totals.
+metrics_enabled: false
+
+# Collect ratings and corrections. Needs save_text.
+feedback_enabled: false
+
+# Offer an HTTP API.
+api_enabled: false
+
+# Let API callers add and delete documents. Needs api_enabled, ingestion_enabled.
+api_documents_enabled: false
+
+# Folder on the server. A path in an API call must stay inside it.
+api_documents_folder: documents
+
+# 0.0.0.0 accepts other computers.
+api_host: "127.0.0.1"
+
+# Port.
+api_port: 8000
+
+# Trusted values for every API request, as name=value.
+api_scope: [user_id=api]
+
+# Keep connections open between API requests. Needs api_enabled.
+api_parallel_enabled: false

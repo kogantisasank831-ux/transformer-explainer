@@ -9,3 +9,6 @@ dist/
 .env
 *.sqlite3
 *.db
+.env.old
+rag-settings*
+config.old/

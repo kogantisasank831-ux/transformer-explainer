@@ -75,8 +75,8 @@ def make(corpus: Rag, judge: Judge, guardrails: dict[str, Any], **more: Any) -> 
 )
 def test_personal_data_is_hidden(text: str, hidden: str) -> None:
     kinds = ["email", "phone", "card", "iban"]
-    assert Rules(Guardrails(enabled=True, redact_types=kinds)).apply(text) == hidden
-    assert Rules(Guardrails(enabled=True)).apply(text) == text
+    assert Rules(Guardrails(enabled=True, redact_types=kinds)).apply(text, "question") == hidden
+    assert Rules(Guardrails(enabled=True)).apply(text, "question") == text
 
 
 @pytest.mark.parametrize(
@@ -93,7 +93,7 @@ def test_personal_data_is_hidden(text: str, hidden: str) -> None:
 )
 def test_ordinary_text_is_kept(text: str) -> None:
     kinds = ["email", "phone", "card", "iban"]
-    assert Rules(Guardrails(enabled=True, redact_types=kinds)).apply(text) == text
+    assert Rules(Guardrails(enabled=True, redact_types=kinds)).apply(text, "question") == text
 
 
 def test_topic_and_own_rule_refuse_with_the_chosen_message(corpus: Rag) -> None:
@@ -223,3 +223,61 @@ def test_prompts_from_env(tmp_path: Path) -> None:
     assert rule.model == "check" and cfg.redact_types == ["email", "phone"]
     with pytest.raises(ConfigurationError, match="may contain only: email, phone, card, iban"):
         load_config(folder(tmp_path / "b", **{**values, "RAG_HIDE_PERSONAL_DATA": "names"}))
+
+
+STAGE_RULES = {
+    "blocked_patterns": ["forbidden"],
+    "redact_types": ["email"],
+    "content_safety": ON,
+    "custom": {"names": {**ON, "prompt": "No names", "applies_to": ["question", "documents", "answer"]}},
+}
+
+
+@pytest.mark.parametrize(
+    "stages",
+    [["question"], ["documents"], ["answer"], ["question", "answer"], ["question", "documents", "answer"]],
+)
+def test_guardrails_run_only_at_the_chosen_stages(corpus: Rag, stages: list[str]) -> None:
+    judge = Judge(content="\0")
+    rag = make(corpus, judge, {**STAGE_RULES, "stages": stages})
+    assert rag.ask("annual leave for a@example.com", scope={"tenant": "A"}).status == "answered"
+    assert {stage for stage, _ in judge.judged()} == set(stages)
+    written = next(user for alias, _, user in judge.calls if alias == "primary")
+    assert ("[REDACTED]" in written) == ("question" in stages)
+    if "question" in stages:
+        with pytest.raises(GuardrailBlocked):
+            rag.ask("forbidden leave", scope={"tenant": "A"})
+    else:
+        rag.ask("forbidden leave", scope={"tenant": "A"})
+    for place in ("question", "documents", "answer"):
+        assert rag.try_guardrails("forbidden", place)["allowed"] == (place not in stages)
+
+
+def test_each_rule_has_its_own_places(corpus: Rag) -> None:
+    rules = {
+        "patterns_apply_to": ["answer"],
+        "blocked_patterns": ["leave"],
+        "redact_types": ["email"],
+        "redact_types_apply_to": ["question"],
+    }
+    rag = make(corpus, Judge(), rules)
+    with pytest.raises(GuardrailBlocked):  # the question passes, the answer does not
+        rag.ask("annual leave", scope={"tenant": "A"})
+    assert rag.audit(scope={"tenant": "A"}, limit=1)[0]["model_calls"] == 1
+    assert rag.try_guardrails("a@example.com", "question")["text"] == "[REDACTED]"
+    assert rag.try_guardrails("a@example.com", "documents")["text"] == "a@example.com"
+
+
+@pytest.mark.parametrize(
+    "rules",
+    [
+        {"stages": ["answer"], "topic": {**ON, "prompt": "x"}},
+        {"stages": ["answer"], "injection_detection": ON},
+        {"stages": ["question"], "blocked_patterns": ["x"], "patterns_apply_to": ["answer"]},
+        {"stages": ["question"], "redact_types": ["email"], "redact_types_apply_to": ["answer"]},
+        {"stages": []},
+    ],
+)
+def test_a_rule_that_would_never_run_is_refused(rules: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        Guardrails.model_validate({"enabled": True, **rules})

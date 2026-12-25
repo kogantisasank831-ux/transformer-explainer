@@ -10,7 +10,7 @@ They do not touch other indexes/tables. Hosted model tests send synthetic policy
 From the package root:
 
 ```bash
-pip install '.[dev,llm,elasticsearch,qdrant,postgres,mysql]'
+pip install '.[dev,llm,elasticsearch,qdrant,postgres,mysql,sql]'
 podman compose -f integration/compose.yaml up -d postgres qdrant elasticsearch
 ```
 
@@ -43,7 +43,7 @@ export RAG_TEST_MARIADB_SEARCH_URL='mysql://ragtest:ragtest@127.0.0.1:13308/ragt
 python scripts/run_integration.py mysql mariadb mariadb-search
 ```
 
-These tests exercise scope binding, row limits, read-only session settings, query timeout and snapshot sync.
+These tests exercise scope binding, row limits, read-only session settings, query timeout, snapshot sync and AI-written SQL.
 After tests, remove only this disposable stack:
 
 ```bash

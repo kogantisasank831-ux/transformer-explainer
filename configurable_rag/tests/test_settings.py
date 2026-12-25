@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import typing
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,7 @@ from configurable_rag import Config, Rag, load_config
 from configurable_rag.check import check, models_in_use
 from configurable_rag.config import Feature
 from configurable_rag.errors import ConfigurationError
-from configurable_rag.settings import BY_NAME, SETTINGS, get, quoted, render_env
+from configurable_rag.settings import BY_NAME, SETTINGS, get, quoted, render_env, render_files
 
 ROOT = Path(__file__).parents[1]
 QUERIES = """
@@ -146,7 +147,7 @@ def test_document_search_needs_one_switch(tmp_path: Path) -> None:
     assert cfg.storage.backend == "pgvector" and cfg.storage.connection_env == "RAG_POSTGRES_URL"
     assert cfg.retrieval.strategy == "keyword" and cfg.ingestion.enabled and not cfg.generation.enabled
     cfg = load_config(folder(tmp_path / "b", **on, RAG_AI_MODEL="openai/a"))
-    assert cfg.generation.enabled and cfg.models["ai"].model_env == "RAG_AI_MODEL"
+    assert cfg.generation.enabled and cfg.models["ai"].model == "openai/a"
     assert not cfg.live_data.enabled and not cfg.sessions.enabled
 
 
@@ -237,16 +238,17 @@ def test_windows_mistakes(tmp_path: Path) -> None:
     with pytest.raises(ConfigurationError, match="Rename .env.txt to .env"):
         load_config(path)
     (tmp_path / "empty").mkdir()
-    with pytest.raises(ConfigurationError, match="No .env or rag.yaml found"):
+    with pytest.raises(ConfigurationError, match="No .env, config folder or rag.yaml found"):
         load_config(tmp_path / "empty")
 
 
 def test_generated_files_are_current(tmp_path: Path) -> None:
-    assert (ROOT / "examples/starter/.env.example").read_text(encoding="utf-8") == render_env()
-    (tmp_path / ".env").write_text(
-        render_env({"RAG_POSTGRES_URL": "postgresql://u:p@localhost/x", "RAG_SEARCH_ENABLED": "true"})
-    )
-    assert load_config(tmp_path).storage.backend == "pgvector"
+    starter = ROOT / "examples/starter"
+    assert (starter / ".env.example").read_text(encoding="utf-8") == render_env()
+    assert not re.search(r"^RAG_\w+=.", render_env(), re.MULTILINE)
+    for name, text in render_files().items():
+        assert (starter / name).read_text(encoding="utf-8") == text
+        assert not re.search(r"^\w*(password|_key|secret)\w*:", text, re.MULTILINE)
 
 
 def test_check_reports_each_part_without_secrets(tmp_path: Path) -> None:
@@ -290,19 +292,132 @@ def test_starter_files_work_together(tmp_path: Path) -> None:
 
     path = tmp_path / "starter"
     shutil.copytree(ROOT / "examples/starter", path)
-    values = {key: value for key, value in FILLED.items() if not key.startswith("RAG_JSON")}
-    values |= {
-        name: "true"
-        for name in (
-            "RAG_SEARCH_ENABLED",
-            "RAG_MARIADB_ENABLED",
-            "RAG_FRESHNESS_ENABLED",
-            "RAG_DATABASE_IMPORT_ENABLED",
-        )
-    }
-    (path / ".env").write_text(render_env(values))
+    secrets = {key: value for key, value in FILLED.items() if BY_NAME[key].kind == "secret"}
+    (path / ".env").write_text(render_env(secrets))
+
+    def change(file: str, **values: str) -> None:
+        target = path / "config" / file
+        text = target.read_text()
+        for key, value in values.items():
+            text, count = re.subn(rf"^{key}:.*$", f"{key}: {value}", text, flags=re.MULTILINE)
+            assert count == 1
+        target.write_text(text)
+
+    with pytest.raises(ConfigurationError, match=r"context_files_enabled \(config/context.yaml\)"):
+        load_config(path)  # as delivered, everything is off
+    change("search.yaml", search_enabled="true", freshness_enabled="true", search_results="7")
+    change("ingestion.yaml", fields_file="config/fields.yaml")
+    change("sql.yaml", mariadb_enabled="true", database_import_enabled="true")
     config = load_config(path)
-    assert config.metadata.fields and config.db_ingestion.jobs and LiveTools(config, path).templates
+    assert config.metadata.fields and config.db_ingestion.jobs and config.retrieval.top_k == 7
+    assert list(LiveTools(config, path).templates) == ["stock", "products"]
+    with pytest.raises(ConfigurationError, match=r"sql_mode: both \(config/sql.yaml\) needs ai_enabled"):
+        change("sql.yaml", sql_mode="both", sql_rules="Sold means paid.")
+        load_config(path)
+    change("model.yaml", ai_model="openai/a")
+    live = load_config(path).live_data
+    assert live.auto_route and live.written.model == "ai" and live.written.rules == "Sold means paid."
+    assert list(live.written.tables["mariadb"]) == ["stock"]
+
+
+def config_folder(path: Path, **files: str) -> Path:
+    folder(path, RAG_POSTGRES_URL="postgresql://u:p@localhost/x")
+    (path / "config").mkdir(exist_ok=True)
+    for name, text in files.items():
+        (path / "config" / f"{name}.yaml").write_text(text)
+    return path
+
+
+SEARCH = "search_enabled: true\nsearch_database: sqlite\n"
+
+
+def test_files_variables_and_env_have_an_order(tmp_path: Path, monkeypatch: Any) -> None:
+    path = config_folder(tmp_path / "x", search=SEARCH + "search_results: 3\n", tracking="")
+    assert load_config(path).retrieval.top_k == 3
+    (path / "rag.yaml").write_text("retrieval: {top_k: 2, candidate_count: 50}\nstorage: {enabled: false}")
+    cfg = load_config(path)
+    assert cfg.retrieval.top_k == 3 and cfg.retrieval.candidate_count == 50 and cfg.storage.enabled
+    with (path / ".env").open("a") as env:
+        env.write("RAG_SEARCH_RESULTS=4\n")
+    assert load_config(path).retrieval.top_k == 4
+    monkeypatch.setenv("RAG_SEARCH_RESULTS", "6")
+    assert load_config(path).retrieval.top_k == 6
+    # The files are not copied into the environment, where another folder could find them.
+    assert "RAG_SEARCH_ENABLED" not in os.environ
+
+
+def test_values_of_every_kind(tmp_path: Path) -> None:
+    guard = """
+guardrails_enabled: yes
+guardrail_stages: [answer]
+hide_personal_data:
+  - email
+  - iban
+own_rule_1_enabled: true
+own_rule_1_prompt: |
+  Never name "a person": not even
+    in a list.
+own_rule_1_checks: answer
+advanced:
+  guardrails:
+    custom:
+      prices: {enabled: true, model: ai, prompt: No prices, applies_to: [answer], threshold: 0.9}
+"""
+    service = "api_enabled: true\napi_scope: {user_id: 7, team: a b}\n"
+    path = config_folder(
+        tmp_path / "x", search=SEARCH, guardrails=guard, service=service, model="ai_model: openai/a"
+    )
+    (path / ".env").open("a").write("RAG_API_KEY=k\n")
+    cfg = load_config(path)
+    rules = cfg.guardrails
+    assert rules.stages == ["answer"] and rules.redact_types == ["email", "iban"]
+    assert rules.custom["rule_1"].prompt == 'Never name "a person": not even\n  in a list.'
+    assert rules.custom["prices"].threshold == 0.9 and set(rules.semantic()) == {"rule_1", "prices"}
+    assert cfg.api.trusted_scope == {"user_id": "7", "team": "a b"}
+
+
+@pytest.mark.parametrize(
+    ("file", "text", "problem"),
+    [
+        (
+            "model",
+            "ai_key: hunter22",
+            "ai_key in config/model.yaml is a secret: write it in .env as RAG_AI_KEY",
+        ),
+        ("model", "ai_modle: hunter22", "Unknown setting in config/model.yaml: ai_modle"),
+        ("model", "topic_prompt: hunter22", "topic_prompt belongs in config/guardrails.yaml"),
+        ("model", "ai_model: [hunter22]", "ai_model must be a single value"),
+        ("model", "ai_model: a: hunter22", "model.yaml, line 1"),
+        ("guardrail", "guardrails_enabled: true", "Unknown file config/guardrail.yaml.*guardrails.yaml"),
+        ("guardrails", "guardrail_stages: []", "guardrail_stages needs at least one value"),
+        ("ingestion", "file_types: [md, [hunter22]]", "file_types must be a simple list"),
+        (
+            "search",
+            "search_method: vector",
+            r"search_method: vector \(config/search.yaml\) needs embedding_enabled",
+        ),
+    ],
+)
+def test_mistakes_in_files_are_named(file: str, text: str, problem: str, tmp_path: Path) -> None:
+    with pytest.raises(ConfigurationError, match=problem) as caught:
+        load_config(config_folder(tmp_path / "x", **{"search": SEARCH, file: text}))
+    assert "hunter22" not in str(caught.value)
+
+
+def test_an_older_env_can_be_split_up(tmp_path: Path) -> None:
+    from configurable_rag.cli import write_config
+
+    prompt = 'Say "no": it\'s # 1 \\ é'
+    old = {"RAG_SEARCH_ENABLED": "true", "RAG_SEARCH_DATABASE": "sqlite", "RAG_FILE_TYPES": "md,pdf"}
+    guards = {"RAG_GUARDRAILS_ENABLED": "true", "RAG_TOPIC_CHECK_ENABLED": "true", "RAG_TOPIC_PROMPT": prompt}
+    path = folder(
+        tmp_path / "x", RAG_POSTGRES_URL="postgresql://u:p@h/x", RAG_AI_MODEL="openai/a", **old, **guards
+    )
+    before = load_config(path)
+    write_config(path / "config", path)
+    lines = (path / ".env").read_text().splitlines()
+    (path / ".env").write_text("\n".join(line for line in lines if line.startswith("RAG_POSTGRES_URL")))
+    assert load_config(path) == before and before.guardrails.topic.prompt == prompt
 
 
 def test_ingest_and_search_from_a_folder(tmp_path: Path) -> None:

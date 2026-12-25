@@ -1,0 +1,10 @@
+# A few files, without search. Passwords and keys belong in .env, not here.
+
+# Give the AI a few files whole with every question. Needs no search and no ingestion. Needs ai_enabled.
+context_files_enabled: false
+
+# Folder with the files. rag convert turns them into Markdown.
+context_folder: context
+
+# Most characters in all these files together.
+context_max_chars: 60000

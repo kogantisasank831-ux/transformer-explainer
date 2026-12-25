@@ -219,3 +219,20 @@ random combinations, now with and without document search. From the ZIP, with fi
 Neither installation had a search database or a search table. Both used a stand-in model, so how well a real model
 reads the files was not tested. Other search databases, OCR, Docling, the local vision model and splitting by tokens
 were not run; the owner accepted the last three as untested.
+
+## Release 0.9.0, 24 December 2026
+
+553 tests pass on Linux, among them the tracking, search, live SQL and AI-written SQL tests on PostgreSQL 16 with pgvector
+and the live and AI-written SQL tests on MariaDB 10.11. Ragas passed in an installation of its own. One case needs MariaDB
+11.4 to check a message and could not pass on 10.11; 29 cases without their server or model were skipped. The setup page and
+the package agree on 400 random combinations with the new files.
+
+Statements that change data, read other tables, columns or people's rows, call functions with side effects or hide a
+second statement were refused before they reached the database, each for the intended reason. The same tests check that
+ordinary joins, groups, subqueries, `WITH`, windows and dates return the right rows.
+
+From the ZIP, with settings made on the page in Chromium: `start.py` put the files in place and all checks passed. A
+stand-in model first asked for a column that is not listed, was refused, corrected its query, and the answer hid an email
+address with guardrails on the answer only. How good the SQL of a real model is was not tested. AI-written SQL has not
+run on a MySQL server, and MariaDB 11.8 document search was not run again.
+

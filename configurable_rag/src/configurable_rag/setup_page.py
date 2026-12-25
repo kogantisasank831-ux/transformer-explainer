@@ -1,4 +1,4 @@
-"""The setup page: one HTML file that turns choices into a .env file, without a server.
+"""The setup page: one HTML file that turns choices into .env and the files of config/, without a server.
 
 Names, labels, defaults and rules come from SETTINGS. This file only adds how the page shows them.
 """
@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from . import __version__
 from .config import Config, SplitMethod
-from .settings import EARLIER, GROUPS, SETTINGS, Setting
+from .settings import EARLIER, FIELDS_FILE, GROUPS, SETTINGS, Setting
 
 TEMPLATE = Path(__file__).with_name("setup_page.html")
 MARK = "/*SETTINGS*/null"
@@ -57,14 +57,18 @@ MAIN = {
     "RAG_PLANNING_ENABLED",
     "RAG_EVIDENCE_CHECK_ENABLED",
     "RAG_GUARDRAILS_ENABLED",
+    "RAG_GUARDRAIL_STAGES",
     "RAG_BLOCKED_MESSAGE",
     "RAG_HIDE_PERSONAL_DATA",
+    "RAG_PERSONAL_DATA_CHECKS",
     "RAG_TOPIC_CHECK_ENABLED",
     "RAG_TOPIC_PROMPT",
     "RAG_INJECTION_CHECK_ENABLED",
     "RAG_INJECTION_PROMPT",
+    "RAG_INJECTION_CHECKS",
     "RAG_CONTENT_SAFETY_ENABLED",
     "RAG_CONTENT_SAFETY_PROMPT",
+    "RAG_CONTENT_SAFETY_CHECKS",
     "RAG_OWN_RULE_1_ENABLED",
     "RAG_OWN_RULE_1_PROMPT",
     "RAG_OWN_RULE_1_CHECKS",
@@ -75,6 +79,8 @@ MAIN = {
     "RAG_MYSQL_URL",
     "RAG_BUSINESS_POSTGRES_ENABLED",
     "RAG_BUSINESS_POSTGRES_URL",
+    "RAG_SQL_MODE",
+    "RAG_SQL_RULES",
     "RAG_API_ENABLED",
     "RAG_API_KEY",
     "RAG_API_DOCUMENTS_ENABLED",
@@ -84,6 +90,8 @@ MAIN = {
 
 OFFICE = " | ".join(f"RAG_FILE_TYPES~{kind}" for kind in ("docx", "pptx", "html", "csv", "xlsx"))
 BUSINESS = "RAG_MARIADB_ENABLED | RAG_MYSQL_ENABLED | RAG_BUSINESS_POSTGRES_ENABLED"
+ASKING = " | ".join(f"{part} & RAG_AI_ENABLED" for part in BUSINESS.split(" | "))
+WRITING = "RAG_SQL_MODE=ai | RAG_SQL_MODE=both"
 CHECKS = (
     "RAG_ANSWER_CHECK_ENABLED | RAG_EVIDENCE_CHECK_ENABLED"
     " | RAG_INJECTION_CHECK_ENABLED | RAG_CONTENT_SAFETY_ENABLED | RAG_TOPIC_CHECK_ENABLED"
@@ -157,6 +165,13 @@ WHEN = {
         for number in (1, 2, 3)
         for part in ("PROMPT", "CHECKS")
     },
+    "RAG_GUARDRAIL_STAGES": "RAG_GUARDRAILS_ENABLED",
+    "RAG_PERSONAL_DATA_CHECKS": " | ".join(
+        f"RAG_HIDE_PERSONAL_DATA~{kind}" for kind in ("email", "phone", "card", "iban")
+    ),
+    "RAG_INJECTION_CHECKS": "RAG_INJECTION_CHECK_ENABLED",
+    "RAG_CONTENT_SAFETY_CHECKS": "RAG_CONTENT_SAFETY_ENABLED",
+    "RAG_PATTERN_CHECKS": "RAG_BLOCK_PATTERN | RAG_REDACT_PATTERN",
     "RAG_BLOCK_PATTERN": "RAG_GUARDRAILS_ENABLED",
     "RAG_REDACT_PATTERN": "RAG_GUARDRAILS_ENABLED",
     "RAG_CHAT_SECONDS": "RAG_CHAT_ENABLED",
@@ -165,6 +180,9 @@ WHEN = {
     "RAG_MYSQL_URL": "RAG_MYSQL_ENABLED",
     "RAG_BUSINESS_POSTGRES_URL": "RAG_BUSINESS_POSTGRES_ENABLED",
     "RAG_QUERIES_FILE": BUSINESS,
+    "RAG_SQL_MODE": ASKING,
+    **dict.fromkeys(("RAG_SQL_RULES", "RAG_SQL_MODEL", "RAG_SQL_URL", "RAG_SQL_KEY"), WRITING),
+    **dict.fromkeys(("RAG_SQL_MAX_ROWS", "RAG_SQL_SECONDS", "RAG_SQL_REPAIRS"), WRITING),
     "RAG_AI_CHOOSES_QUERIES": BUSINESS,
     "RAG_DATA_SUMMARY_ENABLED": BUSINESS,
     "RAG_DATABASE_IMPORT_ENABLED": BUSINESS,
@@ -183,7 +201,7 @@ REQUIRED = (
 )
 # Filled in when a switch that requires them is turned on. The download contains these files.
 SUGGESTED = {
-    "RAG_FIELDS_FILE": "fields.yaml",
+    "RAG_FIELDS_FILE": FIELDS_FILE,
     "RAG_JSON_SCHEMA_FILE": "examples/schemas/answer.json",
 }
 # What to install, as pip extras. check.extras() says the same for a loaded configuration.
@@ -194,6 +212,7 @@ EXTRAS = (
     ("postgres", "RAG_SEARCH_DATABASE=postgresql & RAG_EMBEDDING_ENABLED"),
     ("local-models", "RAG_EMBEDDING_PROVIDER=local | RAG_RERANKING_ENABLED"),
     ("mysql", "RAG_SEARCH_DATABASE=mariadb | RAG_MARIADB_ENABLED | RAG_MYSQL_ENABLED"),
+    ("sql", WRITING),
     ("api", "RAG_API_ENABLED"),
     ("structured", "RAG_JSON_ANSWER_ENABLED"),
     ("files", f"RAG_FILE_TYPES~pdf | RAG_FILE_TYPES~png | RAG_FILE_TYPES~jpg | {OFFICE}"),
@@ -227,6 +246,8 @@ def limits(path: str) -> dict[str, float]:
 def describe(setting: Setting) -> dict[str, Any]:
     entry = {
         "name": setting.name,
+        "file": setting.file,
+        "key": setting.key,
         "group": setting.group,
         "label": setting.label,
         "kind": setting.kind,

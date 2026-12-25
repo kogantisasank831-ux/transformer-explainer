@@ -1,9 +1,11 @@
 # Configurable RAG
 
-**New here? Read [START_HERE.md](START_HERE.md).** Open `setup.html`, choose your parts, download `.env`, run `start.py`.
+**New here? Read [START_HERE.md](START_HERE.md).** Open `setup.html`, choose your parts, download the settings, run `start.py`.
 
-A reusable Python package where a `.env` file decides which parts run. See [docs/ENV.md](docs/ENV.md).
-A `rag.yaml` file can set finer details: an absent section or `enabled: false` is off.
+A reusable Python package where every part is a choice. Settings are in the folder `config`, one file for each part, and
+passwords and keys in `.env`. See [docs/ENV.md](docs/ENV.md). One `rag.yaml` file works too.
+
+MIT licence, see [LICENSE](LICENSE): use it, change it and share it, also in commercial projects.
 
 One part is always on: **PostgreSQL** keeps the chat history, token counts, response times and audit trail.
 Answers come from SQL, from a few files, or from document search; only the last one needs ingestion. See
@@ -75,9 +77,9 @@ Original compressed evidence is returned separately for inspection. Live validat
 | Model calls | LiteLLM multi-deployment routing, cooldowns and explicit bounded retry/fallback policy |
 | Confidence | Selectable retrieval scoring, answer assessment and weighted thresholds; custom scorer registry |
 | Escalation | Low quality triggers the configured model, followed by another quality check |
-| Live data | Named read-only SQL templates; PostgreSQL, MySQL/MariaDB, SQLite; bound parameters and trusted scope |
+| Live data | Your own read-only SQL queries, [SQL that the AI writes](docs/SQL.md) for listed tables, or both; PostgreSQL, MySQL/MariaDB |
 | Routing | Explicit tool calls, or separately enabled model selection of approved tools |
-| Guardrails | Pattern rules, personal data, topic, injection and content checks, your own rules with [your own prompts](docs/GUARDRAILS.md), optional LiteLLM Proxy |
+| Guardrails | On the question, after retrieval, on the answer, or none: pattern rules, personal data, topic, injection and content checks, your own rules with [your own prompts](docs/GUARDRAILS.md), optional LiteLLM Proxy |
 | Intelligent decisions | Question decomposition, approved source/tool selection, clarification, evidence coverage/conflict checks and bounded targeted retrieval |
 | Additional options | Parent expansion, JSONL manifests, snapshot/incremental DB ingestion, JSON-schema output, built-in/Ragas evaluation |
 | Interfaces | Python SDK, argparse CLI, authenticated optional FastAPI service |
@@ -95,6 +97,7 @@ for exactly what was tested. [docs/FEATURES.md](docs/FEATURES.md) has the new YA
 pip install '.[llm,elasticsearch]'     # remote models + Elasticsearch
 pip install '.[llm,qdrant]'            # remote models + Qdrant
 pip install '.[llm,postgres]'          # remote models + pgvector/PostgreSQL
+pip install '.[sql]'                  # checks SQL that the AI writes
 pip install '.[mysql]'                # live MySQL/MariaDB queries, MariaDB document search
 pip install '.[documents]'            # Docling standard document conversion
 pip install '.[ocr]'                  # explicitly add RapidOCR
@@ -283,5 +286,5 @@ They use no paid LLM API. The live SQL fixture uses SQLite. See the validation r
   already-running local GPU/native extraction call; strict wall-clock isolation needs worker processes.
 - Raw retrieved text is untrusted. Pattern matching and LLM-based checks reduce some risks but are not perfect classifiers.
   Support is measured over claims the evaluator identified, so evaluator omissions/errors remain possible.
-- No generated SQL, streaming before output validation, automatic cross-provider data-policy approval, automatic scheduler,
+- No streaming before output validation, automatic cross-provider data-policy approval, automatic scheduler,
   distributed cache, or background workers. Retrieval/guardrail policies are trusted deployment configuration.

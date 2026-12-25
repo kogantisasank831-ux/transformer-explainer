@@ -1,13 +1,16 @@
 [build-system]
-requires = ["setuptools>=75", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "configurable-rag"
-version = "0.8.0"
+version = "0.9.0"
 description = "Opt-in, YAML-configured RAG with replaceable storage and live data tools"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Sasank Koganti"}]
 dependencies = ["pydantic>=2.10,<3", "PyYAML>=6.0.2,<7", "SQLAlchemy>=2.0.36,<3", "psycopg[binary]>=3.2,<4", "python-dotenv>=1.0,<2", "langgraph>=1.3,<2", "langgraph-checkpoint-postgres>=3.3,<4"]
 
 [project.optional-dependencies]
@@ -20,6 +23,7 @@ elasticsearch = ["elasticsearch>=8.17,<9"]
 postgres = ["SQLAlchemy>=2.0.36,<3", "psycopg[binary]>=3.2,<4", "pgvector>=0.3,<1"]
 mysql = ["SQLAlchemy>=2.0.36,<3", "PyMySQL>=1.1,<2"]
 live = ["SQLAlchemy>=2.0.36,<3"]
+sql = ["sqlglot>=30.41,<31"]  # checks AI-written SQL; run its tests before allowing a new major version
 documents = ["docling==2.130.0"]
 ocr = ["configurable-rag[files]", "rapidocr>=3.10,<4", "onnxruntime>=1.20,<2"]
 tesseract = ["configurable-rag[files]", "pytesseract>=0.3.13,<1"]

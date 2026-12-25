@@ -41,6 +41,9 @@
 37. Human feedback, explicit reviewer approval and evaluation-dataset export.
 38. Evaluation quality gates, expected answer statuses and a real-data integration runner.
 39. Answers from SQL alone, or from a few files turned into Markdown, without search database or ingestion.
+40. SQL written by the AI by your rules, for listed tables and columns only, instead of or next to approved queries.
+41. Guardrails on the question, after retrieval, on the answer, or none, for all rules or for each one.
+42. One settings file for each part, with passwords and keys kept apart in `.env`.
 
 The core has two direct dependencies: Pydantic and PyYAML. Other libraries are installed only for selected features.
 Confidence scores are quality signals, not guarantees of correctness. Custom scoring functions are registered in Python

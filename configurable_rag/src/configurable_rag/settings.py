@@ -1,17 +1,21 @@
-"""Every setting that can be made in .env, in one list.
+"""Every setting in one list. Secrets belong in .env, everything else in the files of the folder config/.
 
-The loader and the template printed by `rag env` both come from SETTINGS, so they cannot disagree.
+RAG_TOPIC_PROMPT is `topic_prompt` in config/guardrails.yaml: the same name in small letters, without RAG_. Every
+setting can also be a variable, which then wins. The loader and the templates both come from SETTINGS.
 Each switch maps to one `enabled` value of the configuration; anything finer stays available in rag.yaml.
 """
 
 from __future__ import annotations
 
+import json
 import os
+import re
+import textwrap
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Literal, get_args
 
-from .config import METHODS, SplitMethod
+from .config import METHODS, Place, SplitMethod, read_yaml
 from .errors import ConfigurationError
 from .extraction import DEFAULT_PROMPT
 from .guardrails import CONTENT, INJECTION
@@ -31,6 +35,15 @@ class Setting:
     needs: tuple[str, ...] = ()  # switches that must be on
     requires: tuple[str, ...] = ()  # settings that must be filled in when this one is on
 
+    @property
+    def key(self) -> str:
+        return self.name.removeprefix("RAG_").lower()
+
+    @property
+    def file(self) -> str:
+        """Where the setting is written."""
+        return ".env" if self.kind == "secret" else f"{FOLDER}/{FILES_BY_GROUP[self.group]}.yaml"
+
 
 def switch(name: str, group: str, label: str, path: str = "", default: bool = False, **more: Any) -> Setting:
     return Setting(name, group, label, "switch", default, path, **more)
@@ -42,6 +55,10 @@ def model(prefix: str, group: str, label: str) -> tuple[Setting, ...]:
         Setting(f"{prefix}_URL", group, "Address, only for a self-hosted or compatible server"),
         Setting(f"{prefix}_KEY", group, "Key", "secret"),
     )
+
+
+def looks_at(name: str, label: str, path: str, default: str = "question,documents,answer") -> Setting:
+    return Setting(name, SAFETY, label, "list", default, path, get_args(Place))
 
 
 def own_rule(number: int) -> tuple[Setting, ...]:
@@ -63,7 +80,7 @@ def own_rule(number: int) -> tuple[Setting, ...]:
             "list",
             "question,answer",
             f"{path}.applies_to",
-            ("question", "documents", "answer"),
+            STAGES,
         ),
     )
 
@@ -74,6 +91,23 @@ AI, QUALITY, SAFETY = "AI model", "Answer quality", "Guardrails"
 CHAT, DATA, OPERATIONS = "Chat", "Business data", "Running it"
 # The order on the setup page: first the three places that answers can come from.
 GROUPS = (REQUIRED, DATA, CONTEXT, SEARCH, FILES, AI, QUALITY, SAFETY, CHAT, OPERATIONS)
+
+FOLDER = "config"
+FILES_BY_GROUP = {
+    REQUIRED: "tracking",
+    DATA: "sql",
+    CONTEXT: "context",
+    SEARCH: "search",
+    FILES: "ingestion",
+    AI: "model",
+    QUALITY: "quality",
+    SAFETY: "guardrails",
+    CHAT: "chat",
+    OPERATIONS: "service",
+}
+QUERIES_FILE, OLD_QUERIES_FILE = f"{FOLDER}/queries.yaml", "queries.yaml"
+FIELDS_FILE = f"{FOLDER}/fields.yaml"
+STAGES = get_args(Place)
 
 SETTINGS: tuple[Setting, ...] = (
     Setting("RAG_POSTGRES_URL", REQUIRED, "postgresql://user:password@host:5432/database", "secret"),
@@ -487,6 +521,16 @@ SETTINGS: tuple[Setting, ...] = (
     ),
     switch("RAG_GUARDRAILS_ENABLED", SAFETY, "Use guardrails", "guardrails.enabled"),
     Setting(
+        "RAG_GUARDRAIL_STAGES",
+        SAFETY,
+        "When guardrails run: on the question, on what was found or added (documents), on the written answer. "
+        "A stage that is left out has no guardrails at all",
+        "list",
+        "question,documents,answer",
+        "guardrails.stages",
+        STAGES,
+    ),
+    Setting(
         "RAG_BLOCKED_MESSAGE",
         SAFETY,
         "What a person sees when a rule refuses the question or the answer",
@@ -501,6 +545,7 @@ SETTINGS: tuple[Setting, ...] = (
         path="guardrails.redact_types",
         choices=("email", "phone", "card", "iban"),
     ),
+    looks_at("RAG_PERSONAL_DATA_CHECKS", "Where personal data is hidden", "guardrails.redact_types_apply_to"),
     switch(
         "RAG_TOPIC_CHECK_ENABLED",
         SAFETY,
@@ -531,6 +576,12 @@ SETTINGS: tuple[Setting, ...] = (
         INJECTION,
         "guardrails.injection_detection.prompt",
     ),
+    looks_at(
+        "RAG_INJECTION_CHECKS",
+        "Where hidden instructions are looked for",
+        "guardrails.injection_detection.applies_to",
+        "question,documents",
+    ),
     switch(
         "RAG_CONTENT_SAFETY_ENABLED",
         SAFETY,
@@ -546,11 +597,17 @@ SETTINGS: tuple[Setting, ...] = (
         CONTENT,
         "guardrails.content_safety.prompt",
     ),
+    looks_at(
+        "RAG_CONTENT_SAFETY_CHECKS",
+        "Where unsafe content is looked for",
+        "guardrails.content_safety.applies_to",
+    ),
     *own_rule(1),
     *own_rule(2),
     *own_rule(3),
     Setting("RAG_BLOCK_PATTERN", SAFETY, "Refuse text matching this regular expression"),
     Setting("RAG_REDACT_PATTERN", SAFETY, "Hide text matching this regular expression"),
+    looks_at("RAG_PATTERN_CHECKS", "Where the two patterns are used", "guardrails.patterns_apply_to"),
     switch(
         "RAG_CHAT_ENABLED",
         CHAT,
@@ -592,11 +649,58 @@ SETTINGS: tuple[Setting, ...] = (
         requires=("RAG_BUSINESS_POSTGRES_URL",),
     ),
     Setting("RAG_BUSINESS_POSTGRES_URL", DATA, "postgresql://user:password@host:5432/database", "secret"),
-    Setting("RAG_QUERIES_FILE", DATA, "File with the SQL queries that may run", default="queries.yaml"),
+    Setting(
+        "RAG_SQL_MODE",
+        DATA,
+        "Which SQL answers questions. approved: only the queries you wrote; ai: only SQL that the AI writes, by your "
+        "rules; both: your queries first, and the AI writes the rest",
+        "choice",
+        "approved",
+        "live_data.mode",
+        ("approved", "ai", "both"),
+    ),
+    Setting(
+        "RAG_QUERIES_FILE",
+        DATA,
+        "File with your queries, and with the tables that the AI may read",
+        default=QUERIES_FILE,
+    ),
+    Setting(
+        "RAG_SQL_RULES",
+        DATA,
+        "Rules for the SQL that the AI writes, in your own words",
+        "prompt",
+        path="live_data.written.rules",
+    ),
+    *model("RAG_SQL", DATA, "Model that writes SQL. Empty: the AI model"),
+    Setting(
+        "RAG_SQL_MAX_ROWS",
+        DATA,
+        "Most rows from one AI-written query",
+        "integer",
+        100,
+        "live_data.written.max_rows",
+    ),
+    Setting(
+        "RAG_SQL_SECONDS",
+        DATA,
+        "Longest time for one AI-written query",
+        "integer",
+        10,
+        "live_data.written.timeout_seconds",
+    ),
+    Setting(
+        "RAG_SQL_REPAIRS",
+        DATA,
+        "How often the AI may correct a query that does not work",
+        "integer",
+        1,
+        "live_data.written.repairs",
+    ),
     switch(
         "RAG_AI_CHOOSES_QUERIES",
         DATA,
-        "Let the AI pick a query for each question. Empty: on when an AI model is on and planning is off",
+        "Let the AI decide which data a question needs. Empty: on when an AI model is on and planning is off",
         "live_data.auto_route",
         None,
         needs=("RAG_AI_ENABLED",),
@@ -678,6 +782,7 @@ MODELS = {
     "backup": "RAG_BACKUP",
     "embedding": "RAG_EMBEDDING",
     "vision": "RAG_VISION",
+    "sql": "RAG_SQL",
 }
 
 
@@ -731,7 +836,12 @@ def parse(setting: Setting, raw: str) -> Any:
     return raw
 
 
-# Loading the file
+def default_of(setting: Setting) -> Any:
+    listed = setting.kind == "list" and setting.default is not None
+    return parse(setting, setting.default) if listed else setting.default
+
+
+# Loading the files
 
 _loaded: dict[str, str] = {}
 
@@ -763,6 +873,87 @@ def load_env_file(folder: Path) -> dict[str, str]:
         if not os.environ.get(name):
             os.environ[name] = _loaded[name] = value
     return {name: value or "" for name, value in values.items()}
+
+
+def merge(data: dict[str, Any], more: dict[str, Any]) -> None:
+    for key, value in more.items():
+        if isinstance(value, dict) and isinstance(data.get(key), dict):
+            merge(data[key], value)
+        else:
+            data[key] = value
+
+
+def _as_text(setting: Setting, value: Any) -> str:
+    """A YAML value in the form that a variable has. The value never appears in a message."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return str(value).lower()
+    if setting.kind == "list" and isinstance(value, dict):  # name: value, as for service.yaml
+        value = [f"{key}={item}" for key, item in value.items()]
+    if setting.kind == "list" and value == [] and setting.default:
+        # Read as "not filled in" it would mean the default, which is the opposite.
+        raise ConfigurationError(
+            f"{setting.file}: {setting.key} needs at least one value; switch the part off instead"
+        )
+    if setting.kind == "list" and isinstance(value, list):
+        if any(isinstance(item, (dict, list)) or "," in str(item) for item in value):
+            raise ConfigurationError(f"{setting.file}: {setting.key} must be a simple list")
+        return ",".join(str(item) for item in value)
+    if isinstance(value, (dict, list)):
+        raise ConfigurationError(f"{setting.file}: {setting.key} must be a single value")
+    return str(value).strip()
+
+
+def load_config_files(folder: Path) -> tuple[dict[str, str], dict[str, Any]]:
+    """The settings in config/*.yaml under the names of their variables, and what is under `advanced`."""
+    found: dict[str, str] = {}
+    advanced: dict[str, Any] = {}
+    problems: list[str] = []
+    keys = {setting.key: setting for setting in SETTINGS}
+    known = {f"{FOLDER}/{name}.yaml" for name in FILES_BY_GROUP.values()}
+    paths = sorted(path for path in (folder / FOLDER).glob("*.y*ml") if path.is_file())
+    for path in paths:
+        name = f"{FOLDER}/{path.name}"
+        if name not in known or not path.read_text(encoding="utf-8-sig").strip():
+            continue
+        for key, value in read_yaml(path, empty=True).items():
+            setting = keys.get(key)
+            if key == "advanced" and isinstance(value, dict | None):
+                merge(advanced, value or {})
+            elif setting is None:
+                problems.append(f"Unknown setting in {name}: {key}")
+            elif setting.kind == "secret":
+                problems.append(f"{key} in {name} is a secret: write it in .env as {setting.name}")
+            elif setting.file != name:
+                problems.append(f"{key} belongs in {setting.file}, not in {name}")
+            elif text := _as_text(setting, value):
+                found[setting.name] = text
+    # A misspelled file would otherwise switch its guardrails off without a word.
+    own = {QUERIES_FILE, FIELDS_FILE}
+    for setting_name in ("RAG_QUERIES_FILE", "RAG_FIELDS_FILE"):
+        own.add(os.environ.get(setting_name) or found.get(setting_name) or QUERIES_FILE)
+    for path in paths:
+        if f"{FOLDER}/{path.name}" not in known | own:
+            names = ", ".join(f"{name}.yaml" for name in FILES_BY_GROUP.values())
+            problems.append(
+                f"Unknown file {FOLDER}/{path.name}. The names are {names}, queries.yaml and fields.yaml"
+            )
+    if problems:
+        raise ConfigurationError("; ".join(problems))
+    return found, advanced
+
+
+def as_written(message: str) -> str:
+    """Name settings as they appear in the files instead of as variables."""
+
+    def name(found: re.Match[str]) -> str:
+        setting = BY_NAME.get(found[1])
+        if setting is None or setting.kind == "secret":
+            return found[0]
+        return f"{setting.key}{f': {found[2]}' if found[2] else ''} ({setting.file})"
+
+    return re.sub(r"\b(RAG_[A-Z0-9_]+)(?:=(\w+))?", name, message)
 
 
 def unknown_names(names: Any, data: dict[str, Any]) -> list[str]:
@@ -802,12 +993,15 @@ def apply(
             given.setdefault(setting_name, meaning[raw])
     if problems:
         raise ConfigurationError("; ".join(problems))
+    if starter:
+        # The files of config/ list every default. Written out, a default is still not a request.
+        given = {name: value for name, value in given.items() if value != default_of(BY_NAME[name])}
     values = dict(given)
     if starter:
         for setting in SETTINGS:
-            if setting.name not in values and setting.default is not None:
-                default = setting.default
-                values[setting.name] = parse(setting, default) if setting.kind == "list" else default
+            chosen = setting.path and get(data, setting.path) is not None  # under `advanced`
+            if setting.name not in values and setting.default is not None and not chosen:
+                values[setting.name] = default_of(setting)
     if "RAG_AI_ENABLED" not in values and get(data, "generation.enabled") is None and (starter or given):
         values["RAG_AI_ENABLED"] = "RAG_AI_MODEL" in given
     if not values:
@@ -863,6 +1057,7 @@ def apply(
         else:
             problems.append("RAG_API_SCOPE must look like name=value, separated by commas")
     _files(data, values, given, starter, problems)
+    _stages(data, problems)
     sources = ("retrieval.enabled", "live_data.enabled", "context_files.enabled")
     if starter and not problems and not any(get(data, path) for path in sources):
         problems.append(
@@ -872,6 +1067,27 @@ def apply(
     if problems:
         raise ConfigurationError("; ".join(problems))
     return data
+
+
+def _stages(data: dict[str, Any], problems: list[str]) -> None:
+    """Name the rules that would never run. The configuration refuses them too, but without the setting."""
+    rules = data.get("guardrails") or {}
+    if not rules.get("enabled"):
+        return
+    stages = set(rules.get("stages") or STAGES)
+    places = [
+        ("RAG_PERSONAL_DATA_CHECKS", rules.get("redact_types")),
+        ("RAG_PATTERN_CHECKS", rules.get("blocked_patterns") or rules.get("redact_patterns")),
+        ("RAG_INJECTION_CHECKS", get(rules, "injection_detection.enabled")),
+        ("RAG_CONTENT_SAFETY_CHECKS", get(rules, "content_safety.enabled")),
+        *((f"RAG_OWN_RULE_{n}_CHECKS", get(rules, f"custom.rule_{n}.enabled")) for n in (1, 2, 3)),
+    ]
+    for name, used in places:
+        looks = get(data, BY_NAME[name].path)
+        if used and looks and not stages & set(looks):
+            problems.append(f"{name} names only stages that are not in RAG_GUARDRAIL_STAGES")
+    if get(rules, "topic.enabled") and "question" not in stages:
+        problems.append("RAG_TOPIC_CHECK_ENABLED needs question in RAG_GUARDRAIL_STAGES")
 
 
 def _files(
@@ -964,9 +1180,9 @@ def _models(data: dict[str, Any], values: dict[str, Any], given: dict[str, Any])
     for alias, prefix in MODELS.items():
         if f"{prefix}_MODEL" not in given:
             continue
-        entry: dict[str, Any] = {"model_env": f"{prefix}_MODEL"}
+        entry: dict[str, Any] = {"model": given[f"{prefix}_MODEL"]}
         if f"{prefix}_URL" in given:
-            entry["api_base_env"] = f"{prefix}_URL"
+            entry["api_base"] = given[f"{prefix}_URL"]
         if f"{prefix}_KEY" in given:
             entry["api_key_env"] = f"{prefix}_KEY"
         if alias == "ai":
@@ -1028,6 +1244,20 @@ def _models(data: dict[str, Any], values: dict[str, Any], given: dict[str, Any])
         put(data, "ingestion.vision_model", "vision")
 
 
+def _first(read: Callable[[str], dict[str, Any]], *names: str) -> dict[str, Any]:
+    for name in names[:-1]:
+        try:
+            return read(name)
+        except ConfigurationError as exc:
+            if not isinstance(exc.__cause__, FileNotFoundError):
+                raise
+            missing = exc
+    try:
+        return read(names[-1])
+    except ConfigurationError as exc:
+        raise missing if len(names) > 1 and isinstance(exc.__cause__, FileNotFoundError) else exc
+
+
 def _business_data(
     data: dict[str, Any],
     values: dict[str, Any],
@@ -1042,12 +1272,19 @@ def _business_data(
     live = data.setdefault("live_data", {})
     sources = live.setdefault("sources", {})
     if any(chosen.values()) and (starter or "RAG_QUERIES_FILE" in given or not live.get("tools")):
-        name = values.get("RAG_QUERIES_FILE", "queries.yaml")
+        name = given.get("RAG_QUERIES_FILE", QUERIES_FILE)
         try:
-            extra = read(name)
-        except ConfigurationError:
-            problems.append(f"Business data needs the file {name} with at least one query (RAG_QUERIES_FILE)")
+            extra = _first(read, name, *([] if "RAG_QUERIES_FILE" in given else [OLD_QUERIES_FILE]))
+        except ConfigurationError as exc:
+            if not isinstance(exc.__cause__, FileNotFoundError):
+                raise
+            problems.append(
+                f"Business data needs the file {name} with your queries or tables (RAG_QUERIES_FILE)"
+            )
             return
+        tables = extra.pop("tables", None)
+        if tables:
+            put(data, "live_data.written.tables", tables)
         jobs = extra.pop("jobs", None)
         if jobs:
             put(data, "db_ingestion.jobs", jobs)
@@ -1063,15 +1300,34 @@ def _business_data(
     off = {name for name in SOURCES if name not in sources}
     tools = {key: tool for key, tool in (live.get("tools") or {}).items() if get(tool, "source") not in off}
     live["tools"] = tools
+    mode = live.get("mode") or "approved"
+    tables = {
+        key: found for key, found in (get(live, "written.tables") or {}).items() if key not in off and found
+    }
+    if get(live, "written.tables"):
+        put(live, "written.tables", tables)
     jobs = get(data, "db_ingestion.jobs") or {}
     if jobs:
         put(data, "db_ingestion.jobs", {key: job for key, job in jobs.items() if get(job, "tool") in tools})
     for name, enabled in chosen.items():
-        if enabled and not any(get(tool, "source") == name for tool in tools.values()):
+        query = mode != "ai" and any(get(tool, "source") == name for tool in tools.values())
+        if enabled and not query and not (mode != "approved" and name in tables):
+            needed = {
+                "approved": f"a query with `source: {name}`",
+                "ai": f"readable tables under `tables: {name}:`",
+                "both": f"a query with `source: {name}` or tables under `tables: {name}:`",
+            }[mode]
+            problems.append(f"{SOURCES[name][0]}_ENABLED needs {needed} in the queries file")
+    live["enabled"] = bool(sources) and bool(tools if mode == "approved" else tables)
+    if mode != "approved" and any(chosen.values()):
+        if not tables and mode == "both":
+            problems.append(f"RAG_SQL_MODE={mode} needs readable tables under `tables:` in the queries file")
+        if not get(data, "generation.enabled"):
+            problems.append(f"RAG_SQL_MODE={mode} needs RAG_AI_ENABLED to be on")
+        if given.get("RAG_AI_CHOOSES_QUERIES") is False and not get(data, "planning.enabled"):
             problems.append(
-                f"{SOURCES[name][0]}_ENABLED needs a query with `source: {name}` in the queries file"
+                f"RAG_SQL_MODE={mode} needs RAG_AI_CHOOSES_QUERIES or RAG_PLANNING_ENABLED to be on"
             )
-    live["enabled"] = bool(sources) and bool(tools)
     for name in ("RAG_DATA_SUMMARY_ENABLED", "RAG_DATABASE_IMPORT_ENABLED"):
         if given.get(name) and not live["enabled"]:
             problems.append(f"{name} needs a business database to be on")
@@ -1091,6 +1347,10 @@ def _business_data(
         )
     if live.get("auto_route") and not live.get("router_model"):
         live["router_model"] = get(data, "generation.model")
+    if mode != "approved" and live["enabled"]:
+        writer = "sql" if "sql" in (data.get("models") or {}) else None
+        if writer or not get(live, "written.model"):
+            put(live, "written.model", writer or get(data, "generation.model"))
 
 
 # Showing the list
@@ -1113,17 +1373,68 @@ def quoted(value: str) -> str:
     return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
+def _comment(setting: Setting) -> list[str]:
+    label = setting.label
+    model = BY_NAME.get(re.sub("_(KEY|URL)$", "_MODEL", setting.name))
+    if model is not None and model is not setting:
+        label += f": {'AI model' if model.name == 'RAG_AI_MODEL' else re.split('[.,;]', model.label)[0]}"
+    options = f" ({', '.join(setting.choices)})" if setting.choices else ""
+    end = "" if "://" in label else "."
+    needs = f" Needs {', '.join(BY_NAME[name].key for name in setting.needs)}." if setting.needs else ""
+    return [f"# {line}" for line in textwrap.wrap(f"{label}{options}{end}{needs}", 108)]
+
+
 def render_env(values: dict[str, str] | None = None) -> str:
-    """A complete .env with every setting, its meaning and its value."""
+    """A .env with every secret. Everything else is in render_files()."""
     values = values or {}
-    lines = ["# Settings for Configurable RAG. Keep this file private: it can contain passwords."]
+    lines = [
+        "# Secrets for Configurable RAG: addresses with passwords, and keys. Keep this file private.",
+        f"# Everything else is in the folder {FOLDER}/.",
+    ]
     group = ""
     for setting in SETTINGS:
+        if setting.kind != "secret":
+            continue
         if setting.group != group:
             group = setting.group
             lines += ["", f"# {group}"]
-        options = f" ({', '.join(setting.choices)})" if setting.choices else ""
-        needs = f" Needs {', '.join(setting.needs)}." if setting.needs else ""
-        lines.append(f"# {setting.label}{options}.{needs}")
-        lines.append(f"{setting.name}={quoted(values.get(setting.name, shown(setting)))}")
+        lines += [*_comment(setting), f"{setting.name}={quoted(values.get(setting.name, ''))}"]
     return "\n".join(lines) + "\n"
+
+
+def scalar(text: str) -> str:
+    """A text as YAML that reads back the same."""
+    words = {"true", "false", "yes", "no", "on", "off", "y", "n", "null", "none"}
+    if re.fullmatch(r"[A-Za-z_][\w ./@=+-]*", text, re.ASCII) and text == text.strip():
+        if text.lower() not in words:
+            return text
+    if "\n" in text and re.fullmatch(r"\S[^\x00-\x08\x0b-\x1f\x7f-\x9f\u2028\u2029\ufeff]*", text):
+        return "|-\n" + "\n".join(
+            f"  {line}".rstrip() if not line.strip() else f"  {line}" for line in text.split("\n")
+        )
+    return json.dumps(text)
+
+
+def yaml_value(setting: Setting, text: str) -> str:
+    text = text.strip()
+    if not text:
+        return ""
+    if setting.kind == "list":
+        return f"[{', '.join(scalar(part.strip()) for part in text.split(',') if part.strip())}]"
+    if setting.kind in ("switch", "integer", "number"):
+        return text.lower()
+    return scalar(text)
+
+
+def render_files(values: dict[str, str] | None = None) -> dict[str, str]:
+    """Every file of config/ with every setting, its meaning and its value."""
+    values, files = values or {}, {}
+    for group in GROUPS:
+        name = f"{FOLDER}/{FILES_BY_GROUP[group]}.yaml"
+        lines = [f"# {group}. Passwords and keys belong in .env, not here."]
+        for setting in SETTINGS:
+            if setting.group == group and setting.kind != "secret":
+                value = yaml_value(setting, values.get(setting.name, shown(setting)))
+                lines += ["", *_comment(setting), f"{setting.key}: {value}".rstrip()]
+        files[name] = "\n".join(lines) + "\n"
+    return files

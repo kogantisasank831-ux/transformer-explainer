@@ -105,11 +105,12 @@ class LiteLLMGateway:
                     "model": deployment.model or env(deployment.model_env),
                     "max_retries": 0,
                 }
-                if deployment.api_base_env:
-                    params["api_base"] = env(deployment.api_base_env)
+                own_server = deployment.api_base or deployment.api_base_env
+                if own_server:
+                    params["api_base"] = deployment.api_base or env(deployment.api_base_env)
                 if deployment.api_key_env:
                     params["api_key"] = env(deployment.api_key_env)
-                elif deployment.api_base_env and not os.environ.get("OPENAI_API_KEY"):
+                elif own_server and not os.environ.get("OPENAI_API_KEY"):
                     params["api_key"] = "not-needed"  # the client insists on one; self-hosted servers do not
                 if m.deployments:
                     params["weight"] = deployment.weight

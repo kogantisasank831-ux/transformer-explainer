@@ -1,7 +1,7 @@
 # Where answers come from
 
 A project needs at least one of these three sources, and can use several together. Nothing is on until you switch it
-on. Only document search needs a search database and ingestion.
+on in the folder `config`; see [ENV.md](ENV.md). Only document search needs a search database and ingestion.
 
 | Source | Use it when | Switch | Ingestion |
 |---|---|---|---|
@@ -11,24 +11,22 @@ on. Only document search needs a search database and ingestion.
 
 ## SQL only
 
-```bash
-RAG_POSTGRES_URL=postgresql://...     # chats and audit trail, always needed
-RAG_AI_MODEL=openai/your-model
-RAG_MARIADB_ENABLED=true
-RAG_MARIADB_URL=mysql://reader:password@host:3306/shop
-```
+In `.env`: `RAG_POSTGRES_URL` for chats and the audit trail, always needed, and `RAG_MARIADB_URL` for your data. In
+`config`: `mariadb_enabled: true` in `sql.yaml` and `ai_model` in `model.yaml`.
 
-Write the queries that may run in `queries.yaml`. The AI picks one for each question and fills in its values. Without
-an AI model, call them directly: `rag tool stock --parameters values.json`.
+Then choose who writes the SQL: you, the AI by your rules, or both. [SQL.md](SQL.md) shows how. Without
+an AI model, write the queries yourself and call them directly: `rag tool stock --parameters values.json`.
 
 ## Context files
 
 The AI reads these files whole with every question, so nothing is split, saved or searched.
 
-```bash
-RAG_CONTEXT_FILES_ENABLED=true
-RAG_CONTEXT_FOLDER=context
-RAG_FILE_TYPES=md,txt,pdf,docx        # only the types you want to convert
+```yaml
+# config/context.yaml
+context_files_enabled: true
+context_folder: context
+# config/ingestion.yaml
+file_types: [md, txt, pdf, docx]      # only the types you want to convert
 ```
 
 1. Put the files in the folder `context`.

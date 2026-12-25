@@ -1,4 +1,4 @@
-include README.md CHANGELOG.md pyproject.toml Containerfile constraints-tested.txt
+include LICENSE README.md CHANGELOG.md pyproject.toml Containerfile constraints-tested.txt
 recursive-include docs *.md *.json *.docx
 recursive-include examples *.yaml *.json *.jsonl *.txt *.md *.sql .env.example
 recursive-include tests *.py

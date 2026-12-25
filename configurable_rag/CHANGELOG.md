@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.9.0 (2026-12-24)
+
+Choose who writes the SQL and when guardrails run. Settings move to the folder `config`; only passwords and keys stay in
+`.env`. The package now has the MIT licence.
+
+### Upgrade
+
+- An old `.env` with all settings still works. `rag config` writes the same settings as files in `config`; `rag env` prints
+  the secrets that belong in `.env`. Settings in `.env` win over the files, so remove them there afterwards.
+- `rag env` no longer prints settings that are not secret.
+- `queries.yaml` in the main folder is still found when `config/queries.yaml` does not exist.
+- Questions stopped under 0.8.0 cannot be resumed after the upgrade; ask them again.
+
+### Added
+
+- `RAG_SQL_MODE`: `approved` runs only your queries, as before. `ai` lets the AI write the SQL, `both` does this only when
+  none of your queries fits. The AI sees only the tables and columns you list; see [docs/SQL.md](docs/SQL.md).
+- `rag tables` prints the tables of your databases to start that list, and `rag sql` shows what the AI writes for a question.
+- Queries can be written directly in `queries.yaml` with `sql`, instead of in a file of their own.
+- `RAG_GUARDRAIL_STAGES`: guardrails on the question, after retrieval, on the answer, or any combination. Personal data,
+  hidden instructions, unsafe content and patterns can each have fewer moments than that.
+- `config/*.yaml`, one file for each part, also as a ConfigMap. A part `advanced` in a file reaches every native setting.
+- `api_base` can be written in the configuration instead of a variable.
+
+### Changed
+
+- The setup page downloads `rag-settings.zip` with `.env` and `config`. `start.py` puts them in place and keeps replaced
+  files in `config.old`.
+
 ## 0.8.0 (2026-12-24)
 
 Ingestion runs only when you need it. A project can answer from SQL alone, or from a few files turned into Markdown;
