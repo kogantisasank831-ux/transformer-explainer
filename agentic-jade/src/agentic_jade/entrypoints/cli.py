@@ -43,18 +43,20 @@ def _run(args: argparse.Namespace) -> None:
         objective, lower, upper, name=args.name or args.objective, family=args.family,
         description=args.description, budget=args.budget, maximize=args.maximize,
         improvement=args.improvement / 100 if args.improvement else None, advisor=args.advisor, model=args.model, base_url=args.base_url,
-        day=args.day, previous=_previous(args, len(lower)), history=None if args.no_history else args.history, seed=args.seed, reviews=args.reviews,
+        day=args.day, previous=_previous(args, len(lower)), current=_current(args), history=None if args.no_history else args.history, seed=args.seed, reviews=args.reviews,
         target=args.target, vectorized=vectorized, workers=args.workers, pass_day=args.pass_day,
         on_decision=None if args.json else _show)
     if args.json:
         print(json.dumps({
-            "best": result.fitness, "initial_best": result.initial_fitness, "stopped_by": result.stop_reason, "x": result.x.tolist(), "evaluations": result.evals,
+            "best": result.fitness, "initial_best": result.initial_fitness, "current": result.current_fitness, "stopped_by": result.stop_reason, "x": result.x.tolist(), "evaluations": result.evals,
             "seeded_points": result.warm_started,
             "decisions": [vars(d) for d in result.decisions]}, indent=2))
         return
     reason = {"improvement": f"it improved by {args.improvement:g}%", "budget": "all simulations are used",
               "target": "the target is reached"}[result.stop_reason]
     print(f"\nBest value {result.fitness:.6g}, from {result.initial_fitness:.6g} in the initial population")
+    if result.current_fitness is not None:
+        print(f"The current settings give {result.current_fitness:.6g}")
     print(f"Stopped after {result.evals} simulations because {reason}")
     print("x =", [float(f"{v:.6g}") for v in result.x])
 
@@ -71,6 +73,17 @@ def _previous(args: argparse.Namespace, dim: int) -> list[Previous] | None:
         values = rows[:, dim] if rows.shape[1] == dim + 1 else None
         chosen.append(Population(rows[:, :dim] if values is not None else rows, values, args.previous_file_day))
     return chosen
+
+
+def _current(args: argparse.Namespace) -> Any:
+    if args.current and args.current_file:
+        raise InvalidProblem("give --current or --current-file, not both")
+    if not args.current_file:
+        return args.current
+    try:
+        return np.loadtxt(args.current_file, delimiter=",", ndmin=2)
+    except (OSError, ValueError) as error:
+        raise InvalidProblem(f"cannot read {args.current_file}: {error}") from error
 
 
 def _show(decision: Decision) -> None:
@@ -152,6 +165,8 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--family", default="", help="group of related problems that may learn from each other")
     run.add_argument("--description", default="", help="what the advisor should know about the problem")
     run.add_argument("--day", help="day the simulation stands for, YYYY-MM-DD (default: today)")
+    run.add_argument("--current", type=float, nargs="+", help="what the plant runs with now, one value per variable")
+    run.add_argument("--current-file", metavar="CSV", help="the same for several operating points, one per row")
     run.add_argument("--previous", nargs="+", metavar="WHICH",
                      help="use only these earlier populations: same-day, a day (YYYY-MM-DD) or a run number")
     run.add_argument("--previous-file", metavar="CSV",

@@ -1,10 +1,11 @@
-"""BR-WARM-001..004."""
+"""BR-WARM-001..006."""
 
 import numpy as np
 import pytest
 from helpers import problem, run_record
 
 from agentic_jade.common.errors import InvalidProblem
+from agentic_jade.core.models import Problem
 from agentic_jade.core.warm_start import (
     initial_population,
     pick_points,
@@ -44,7 +45,7 @@ def test_family_runs_take_turns():
 
 def test_population_mixes_previous_nearby_and_random_points():
     p, rng = problem(), np.random.default_rng(0)
-    population, seeded = initial_population(p, [run_record([([9.9, 9.9, 9.9], 0)])], 40, 0.5, rng)
+    population, seeded, _ = initial_population(p, [run_record([([9.9, 9.9, 9.9], 0)])], 40, 0.5, rng)
     assert seeded == 20
     assert population[0].tolist() == [9.9] * 3
     assert (np.abs(population) <= 10).all()
@@ -89,3 +90,24 @@ def test_provided_population_with_and_without_values():
 def test_unusable_provided_population_is_rejected(x, values):
     with pytest.raises(InvalidProblem):
         provided_population(problem(), x, values)
+
+
+def test_current_settings_lead_generation_0_and_recent_runs_follow():
+    p = Problem("p", [-10] * 3, [10] * 3, day="2026-12-24", current=[7, 7, 7])
+    runs = [run_record([([d, d, d], 0), ([-d, -d, -d], 1)], day=f"2026-12-{10 + d}", created_at=str(d)) for d in (1, 2, 3)]
+    population, seeded, _ = initial_population(p, runs, 8, 0.5, np.random.default_rng(0))
+    assert seeded == 4 and population[:4].tolist() == [[7, 7, 7], [3, 3, 3], [2, 2, 2], [1, 1, 1]]
+
+
+def test_current_settings_enter_even_when_nothing_is_reused():
+    p = Problem("p", [-10] * 3, [10] * 3, current=[[1, 2, 3], [4, 5, 6]])
+    population, seeded, _ = initial_population(p, [], 10, 0.0, np.random.default_rng(0))
+    assert seeded == 2 and population[:2].tolist() == [[1, 2, 3], [4, 5, 6]]
+    many = Problem("p", [-10] * 3, [10] * 3, current=np.random.default_rng(0).uniform(-9, 9, (30, 3)))
+    assert initial_population(many, [], 10, 0.5, np.random.default_rng(0))[1] == 5
+
+
+@pytest.mark.parametrize("current", [[1, 2], [1, 2, 11], [1, 2, float("nan")]])
+def test_unusable_current_settings_are_refused(current):
+    with pytest.raises(InvalidProblem):
+        Problem("p", [-10] * 3, [10] * 3, current=current)
