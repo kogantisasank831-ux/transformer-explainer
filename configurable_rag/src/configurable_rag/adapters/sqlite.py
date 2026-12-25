@@ -215,6 +215,13 @@ class SQLiteStore:
         lists = [[Hit(chunks[n], score, label) for n, score in best] for label, best in rankings]
         return rrf(lists, limit) if strategy == "hybrid" else lists[0]
 
+    def exists(self, filters: Any) -> bool:
+        with self._connect() as con:
+            rows = con.execute(
+                "SELECT DISTINCT metadata FROM rag_chunks WHERE namespace=?", (self.namespace,)
+            )
+            return any(matches(json.loads(metadata), filters) for (metadata,) in rows)
+
     def fetch_document(
         self, document_id: str, version: str, filters: Any, limit: int, parent_id: str | None = None
     ) -> list[Chunk]:

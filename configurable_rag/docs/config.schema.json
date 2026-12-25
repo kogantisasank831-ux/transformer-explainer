@@ -66,6 +66,55 @@
       "title": "APIDocuments",
       "type": "object"
     },
+    "Access": {
+      "additionalProperties": false,
+      "description": "Each document names the people who may see it. Checked before every search.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "people_field": {
+          "default": "allowed_people",
+          "title": "People Field",
+          "type": "string"
+        },
+        "user": {
+          "default": "user_id",
+          "title": "User",
+          "type": "string"
+        },
+        "record_field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Record Field"
+        },
+        "record_pattern": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Record Pattern"
+        }
+      },
+      "title": "Access",
+      "type": "object"
+    },
     "BulkIngestion": {
       "additionalProperties": false,
       "properties": {
@@ -842,7 +891,8 @@
             "integer",
             "number",
             "boolean",
-            "date"
+            "date",
+            "list"
           ],
           "title": "Type",
           "type": "string"
@@ -1354,6 +1404,20 @@
           "minimum": 1,
           "title": "Min Extracted Chars",
           "type": "integer"
+        },
+        "min_page_tokens": {
+          "anyOf": [
+            {
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Page Tokens"
         },
         "max_pages": {
           "default": 200,
@@ -2731,6 +2795,9 @@
     },
     "metadata": {
       "$ref": "#/$defs/Metadata"
+    },
+    "access": {
+      "$ref": "#/$defs/Access"
     },
     "storage": {
       "$ref": "#/$defs/Storage"

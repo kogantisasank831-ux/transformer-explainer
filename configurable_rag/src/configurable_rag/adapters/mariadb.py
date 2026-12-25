@@ -20,6 +20,8 @@ MINIMUM = (11, 8)
 # Without NOPAD, 'a' equals 'a ', and with a _ci collation 'A' equals 'a': one tenant could read another's rows.
 TEXT = "TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_nopad_bin"
 NAME = "CHARACTER SET utf8mb4 COLLATE utf8mb4_nopad_bin NOT NULL"
+LIST = "MEDIUM" + TEXT  # up to 1,000 names of 255 characters
+END = "\x1f"
 # Another writer was faster: deadlock, lock wait timeout, record changed since last read, or it added the same
 # passages first. The next attempt sees and replaces them.
 BUSY = {1213, 1205, 1020, 1062}
@@ -45,6 +47,11 @@ def pack(vector: list[float] | tuple[float, ...]) -> bytes:
     if sys.byteorder == "big":
         values.byteswap()
     return values.tobytes()
+
+
+def stored(value: Any) -> Any:
+    """A list as one text, with a mark around each item that no item can contain."""
+    return END + "".join(f"{text}{END}" for text in value) if isinstance(value, list) else value
 
 
 class MariaDBStore:
@@ -87,7 +94,10 @@ class MariaDBStore:
         )
 
     def _where(self, filters: Any) -> Any:
-        return sql_where(filters, lambda field: self.table.c[self.fields[field]])
+        def holds(field: str, value: str) -> Any:
+            return self.sa.func.instr(self.table.c[self.fields[field]], f"{END}{value}{END}") > 0
+
+        return sql_where(filters, self.config.metadata, lambda field: self.table.c[self.fields[field]], holds)
 
     @property
     def _indexed(self) -> bool:
@@ -96,7 +106,7 @@ class MariaDBStore:
     def initialize(self) -> None:
         self.ping()
         cfg = self.config
-        kinds = {"integer": "BIGINT", "number": "DOUBLE", "boolean": "BOOLEAN"}
+        kinds = {"integer": "BIGINT", "number": "DOUBLE", "boolean": "BOOLEAN", "list": LIST}
         types = {column: kinds.get(cfg.metadata.fields[field].type) for field, column in self.fields.items()}
         parts = [
             f"id VARCHAR(60) {NAME} PRIMARY KEY",  # a vector index accepts at most 256 bytes
@@ -169,7 +179,7 @@ class MariaDBStore:
                 "chunk_index": c.chunk_index,
                 "text": c.text,
                 "payload": payload(c),
-                **{column: c.metadata.get(field) for field, column in self.fields.items()},
+                **{column: stored(c.metadata.get(field)) for field, column in self.fields.items()},
                 **({"embedding": pack(c.vector)} if self.config.embeddings.enabled else {}),
             }
             for c in chunks
@@ -260,6 +270,11 @@ class MariaDBStore:
             {"name": self.name},
         ).one()
         return memory >= (rows or 0) * self._index_bytes
+
+    def exists(self, filters: Any) -> bool:
+        with self.engine.connect() as con:
+            found = con.execute(self.sa.select(self.table.c.id).where(self._where(filters)).limit(1))
+            return found.first() is not None
 
     def fetch_document(
         self, document_id: str, version: str, filters: Any, limit: int, parent_id: str | None = None

@@ -93,13 +93,25 @@ def scalar(value: Any) -> Any:
     return value
 
 
+def texts(value: Any) -> Any:
+    """A list from a database: an array, or a JSON array as text. Its items are checked with the metadata."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            value = None
+    if not isinstance(value, list):
+        raise ConfigurationError('A list column must hold an array, or a JSON array such as ["a","b"]')
+    return value
+
+
 def sync_database(rag: Rag, name: str, parameters: dict[str, Any], scope: dict[str, Any]) -> dict[str, Any]:
     cfg = rag.config.db_ingestion
     if not cfg.enabled:
         raise FeatureDisabled("Database ingestion is disabled")
     if name not in cfg.jobs:
         raise ConfigurationError("Unknown database ingestion job")
-    job = cfg.jobs[name]
+    job, fields = cfg.jobs[name], rag.config.metadata.fields
     combine(rag.config.metadata, scope)  # require trusted scope before queries
     tool = rag.config.live_data.tools[job.tool]
     # Scope, query, job definition and request parameters have separate checkpoints.
@@ -152,7 +164,10 @@ def sync_database(rag: Rag, name: str, parameters: dict[str, Any], scope: dict[s
                 raise ConfigurationError("Sync tombstones must be boolean or 0/1")
             metadata = {
                 **job.static_metadata,
-                **{field: scalar(row[col]) for field, col in job.metadata_columns.items()},
+                **{
+                    field: texts(row[col]) if fields[field].type == "list" else scalar(row[col])
+                    for field, col in job.metadata_columns.items()
+                },
             }
             text = "\n".join(f"{col}: {scalar(row[col])}" for col in job.text_columns if row[col] is not None)
             if not deleted:

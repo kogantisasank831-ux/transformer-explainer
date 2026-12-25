@@ -2,7 +2,10 @@
 # config/ingestion.yaml.
 fields:
   updated_at: {type: string}
+  # A field with several texts: tags: {type: list}
   department: {type: string, operators: [eq, in]}
+
+# For documents that only some people may see, switch on access_enabled in search.yaml; nothing is needed here.
 
 # To keep customers apart, declare a field such as tenant_id with required: true, and list it here. Every request must
 # then carry a trusted value for it, from your application or from api_scope in service.yaml.

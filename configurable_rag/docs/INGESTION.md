@@ -63,7 +63,8 @@ wrong, 403 that a path or server is not allowed, 413 that the file is too large.
 - A `url` must be https and its server must be listed in `RAG_DOWNLOAD_HOSTS`. The list is empty at first. Without it,
   a caller could make your server read addresses inside your network.
 - Files may have up to 20 MB, `max_file_bytes` under `ingestion` in `rag.yaml`. The API keeps a whole upload in memory.
-- Every caller has the same key and `RAG_API_SCOPE`.
+- Every caller has the same key and `RAG_API_SCOPE`. With lists of people, questions also need the header `X-RAG-User`;
+  see [ACCESS.md](ACCESS.md).
 
 ### Command line
 
@@ -103,9 +104,26 @@ page. Another prompt can take out facts, for example: "Return only the invoice n
 **Mixed PDFs.** With `RAG_PDF_PAGE_CHECK_ENABLED`, each page is read with `RAG_PDF_METHOD` first, and pages without usable
 text again with `RAG_PDF_PAGE_CHECK_METHOD`, such as `ocr`. Text pages then stay fast and free.
 
+You decide how much text is enough with `RAG_PDF_PAGE_MIN_TOKENS`. We recommend 25 tokens, which is about 100 letters:
+
+| Value | Effect |
+|---|---|
+| 5 to 10 | Only almost empty pages go to OCR. A scan with a stamp or page number on it can be missed |
+| **25** | The default. Also catches scans with a header, stamp or page number |
+| 50 to 100 | For long stamps or headers. More short pages are read twice, which takes time, and money with `llm` |
+
+A page is also read again when most of its characters are not letters or digits. A page that is really short, such as a
+title page, keeps the better of its two readings. The count is an estimate that works for every model: one token for four
+English letters, and one for each character of other scripts. The `trace` of the result shows the count of every page.
+
 **What a call may ask for.** The four small methods are always allowed. The others cost money, time or disk space, so
 a call can use them only if a setting already does, or if `RAG_PER_CALL_METHODS` lists them. That setting also makes
 `start.py` install them.
+
+## Who may see a document
+
+With `RAG_ACCESS_ENABLED`, each call lists the people in `metadata`, and can add a record number such as an RFQ id. See
+[ACCESS.md](ACCESS.md).
 
 ## Splitting
 

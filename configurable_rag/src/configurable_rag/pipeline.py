@@ -17,7 +17,7 @@ from pydantic import Field
 
 from .adapters import create_store
 from .adapters.common import optional
-from .config import Chunking, Config, Filter, Strict, load_config, locate
+from .config import Chunking, Condition, Config, Filter, Group, Strict, load_config, locate
 from .errors import (
     AccessDenied,
     BudgetExceeded,
@@ -30,7 +30,7 @@ from .errors import (
     RagError,
 )
 from .extraction import extract
-from .filters import combine, matches, validate_metadata
+from .filters import combine, conditions_on, matches, may_see, validate_metadata
 from .guardrails import Rules
 from .ingestion import (
     BytesRequest,
@@ -54,6 +54,7 @@ SOURCE_FIELDS = ("id", "kind", "source", "chunk_id", "page", "section", "version
 
 # A lease outlives the request deadline by this much, for the last writes.
 LEASE_MARGIN = 30
+MAX_RECORDS = 20  # that one question may name; each is looked up
 
 
 class Claim(Strict):
@@ -306,10 +307,52 @@ class Rag:
             if name in values and values[name] != scope[name]:
                 raise AccessDenied("Supplied metadata conflicts with trusted scope")
             values[name] = scope[name]
+        access = self.config.access
+        if access.enabled and not values.get(access.people_field):
+            raise ConfigurationError(
+                f'Metadata {access.people_field} must list who may see this document; ["*"] is everyone'
+            )
         values = validate_metadata(values, self.config.metadata)
         if not matches(values, policy):
             raise AccessDenied("Document violates mandatory metadata filter")
         return values, policy
+
+    def _reader_policy(self, scope: dict[str, Any], filters: Filter | None = None) -> Filter | None:
+        """What the person who asks may see. Adding and deleting use the scope alone."""
+        policy, access = combine(self.config.metadata, scope, filters), self.config.access
+        if not access.enabled:
+            return policy
+        if conditions_on(filters, access.people_field):
+            raise AccessDenied("A filter may not ask who can see a document")
+        own = may_see(access, scope)
+        return Group(op="and", conditions=[policy, own]) if policy else own
+
+    def _check_records(
+        self, question: str, scope: dict[str, Any], budget: Budget, filters: Filter | None = None
+    ) -> None:
+        """Refuse a question about a record, such as an RFQ, that this person may not see, before any search.
+
+        A record that does not exist gives the same message, so that nobody can find out which ones do.
+        """
+        access = self.config.access
+        if not access.enabled or not access.record_field:
+            return
+        policy = self._reader_policy(scope)
+        named = {name: [name] for name in conditions_on(filters, access.record_field)}
+        if access.record_pattern:
+            for found in re.finditer(access.record_pattern, question, re.IGNORECASE):
+                if name := found[0].strip():
+                    named.setdefault(name, list(dict.fromkeys([name, name.upper(), name.lower()])))
+        if len(named) > MAX_RECORDS:
+            raise ConfigurationError(f"A question may name at most {MAX_RECORDS} records")
+        for name, spellings in named.items():
+            budget.remaining()
+            wanted = Condition(field=access.record_field, op="in", value=spellings)
+            if not self._storage("exists", Group(op="and", conditions=[policy, wanted])):
+                budget.trace.append({"event": "access_refused", "record": name})
+                raise AccessDenied(f"{name} does not exist, or you do not have access to it")
+        if named:
+            budget.trace.append({"event": "access_checked", "records": list(named)})
 
     def ingest(
         self,
@@ -528,8 +571,9 @@ class Rag:
                 ]
                 return hits
         question = self._question(question)
-        policy = combine(self.config.metadata, scope or {}, filters)
+        policy = self._reader_policy(scope or {}, filters)
         if not _input_checked:
+            self._check_records(question, scope or {}, budget, filters)
             self._semantic_check(question, "question", budget)
         cfg = self.config.retrieval
         query = question
@@ -609,6 +653,18 @@ class Rag:
         for hit in hits:
             self._semantic_check(hit.chunk.text, "retrieval", budget)
         budget.trace.append({"event": "retrieval_complete", "hit_count": len(hits)})
+        if self.config.access.enabled:
+            # Checked above. The names of the other people are not for the reader or the model.
+            private = self.config.access.people_field
+            hits = [
+                replace(
+                    hit,
+                    chunk=replace(
+                        hit.chunk, metadata={k: v for k, v in hit.chunk.metadata.items() if k != private}
+                    ),
+                )
+                for hit in hits
+            ]
         return hits
 
     def _expand(self, hits: list[Hit], policy: Any, budget: Budget) -> list[Hit]:
@@ -966,7 +1022,8 @@ class Rag:
             self.context_file_names()  # a missing or oversized file is an error before any model is paid
             # Check the trusted scope before any model sees the question.
             if self.config.retrieval.enabled:
-                combine(self.config.metadata, scope, filters)
+                self._reader_policy(scope, filters)
+                self._check_records(question, scope, budget, filters)
             inputs = {
                 "question": question,
                 "filters": filters.model_dump(mode="json") if filters else None,

@@ -111,6 +111,7 @@ def understand(run: Run, state: State) -> dict[str, Any]:
         question = contextual_question(run.rag, question, run.memory, run.budget)
         if question != state["question"]:
             run.record["resolved_question"] = question
+            run.rag._check_records(question, run.scope, run.budget)
         # A follow-up such as "and for managers?" has a topic only once it is complete.
         run.rag._semantic_check(question, "resolved", run.budget)
     return {"resolved": question}

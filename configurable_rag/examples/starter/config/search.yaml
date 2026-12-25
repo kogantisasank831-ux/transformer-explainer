@@ -31,6 +31,23 @@ embedding_url:
 # Length of the model's vectors.
 embedding_dimensions:
 
+# Show each document only to the people it is for. Every document then needs a list of their names, and every
+# question the name of the person who asks. Needs search_enabled.
+access_enabled: false
+
+# Document field with the names of the people who may see it. The name * is everyone.
+access_people_field: allowed_people
+
+# Trusted value from your application that names the person who asks.
+access_user: user_id
+
+# Document field with the number of the record it belongs to, such as rfq_id.
+access_record_field:
+
+# What such a number looks like in a question, as a regular expression, such as RFQ-[0-9]+. A question about a
+# record that the person may not see is then refused before the search.
+access_record_pattern:
+
 # Sort results again with a local model. Needs search_enabled.
 reranking_enabled: false
 

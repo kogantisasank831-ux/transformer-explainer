@@ -50,6 +50,7 @@ You need Python 3.12 or 3.13. Docker is needed only if the databases should run 
 | Choose who writes the SQL: you, the AI or both | `sql_mode` in `config/sql.yaml`; see [docs/SQL.md](docs/SQL.md) |
 | Choose when guardrails run | `guardrail_stages` in `config/guardrails.yaml`; see [docs/GUARDRAILS.md](docs/GUARDRAILS.md) |
 | Choose between SQL, a few files and document search | See [docs/SOURCES.md](docs/SOURCES.md) |
+| Let only some people see a document | `access_enabled` in `config/search.yaml`; see [docs/ACCESS.md](docs/ACCESS.md) |
 | Filter by your own fields | Edit `config/fields.yaml` and set `fields_file: config/fields.yaml` in `config/ingestion.yaml` |
 | Change the code | Edit `src/configurable_rag`. Changes work at once, without installing again |
 | Read PDFs, scans or Office files, or split differently | See [docs/INGESTION.md](docs/INGESTION.md) |

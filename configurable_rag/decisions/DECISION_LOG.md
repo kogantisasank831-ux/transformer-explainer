@@ -6,3 +6,4 @@ Append-only, oldest first. Change a status with `log_decision.py status`; never 
 |---|---|---|---|---|
 | 2026-12-24 | D-20261224-01 | Check AI-written SQL with a parser and run only regenerated SQL | accepted | [2026-12-24-01-check-ai-written-sql-with-a-parser-and-run-only-regenerated.md](2026-12-24-01-check-ai-written-sql-with-a-parser-and-run-only-regenerated.md) |
 | 2026-12-24 | D-20261224-02 | Keep secrets in env and all other settings in one file per part | accepted | [2026-12-24-02-keep-secrets-in-env-and-all-other-settings-in-one-file-per.md](2026-12-24-02-keep-secrets-in-env-and-all-other-settings-in-one-file-per.md) |
+| 2026-12-25 | D-20261225-01 | Check access lists before search and trust the calling application for identity | accepted | [2026-12-25-01-check-access-lists-before-search-and-trust-the-calling.md](2026-12-25-01-check-access-lists-before-search-and-trust-the-calling.md) |

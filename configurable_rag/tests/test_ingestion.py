@@ -506,3 +506,65 @@ def test_api_without_the_switch_has_no_document_routes(client: Any, tmp_path: Pa
     (tmp_path / "rag.yaml").write_text(text)
     with TestClient(create_app(tmp_path / "rag.yaml")) as other:
         assert other.post("/documents", json={}, headers={"Authorization": "Bearer k"}).status_code == 404
+
+
+# How much text a PDF page needs
+
+
+def test_tokens_are_counted_about_as_a_model_does() -> None:
+    from configurable_rag.extraction import estimate_tokens
+
+    assert estimate_tokens("") == estimate_tokens(" \n") == 0
+    assert 8 <= estimate_tokens("Receipts must be sent within thirty days.") <= 11
+    assert estimate_tokens("領収書は三十日以内") == 9
+
+
+def stamped(path: Path) -> Path:
+    """A scan on which the scanner program printed a stamp as real text."""
+    from reportlab.pdfgen import canvas
+
+    sheet = canvas.Canvas(str(path))
+    sheet.drawString(60, 800, "Company confidential, scanned on 24 December 2026, page 1")
+    sheet.save()
+    return path
+
+
+def test_the_user_decides_how_much_text_a_page_needs(tmp_path: Path) -> None:
+    path = stamped(tmp_path / "a.pdf")
+    check = {"enabled": True, "stages": ["pypdf", "llm"], "on_low_quality": "keep"}
+
+    class Page(Reader):
+        def call(self, alias: str, messages: Any, budget: Any) -> CallResult:
+            self.asked.append(alias)
+            return CallResult("The whole scanned page, with every line of the contract. " * 5, alias)
+
+    def method(**settings: Any) -> str:
+        return read(path, None, Page(), page_routing=check, **VISION, **settings)[0].method
+
+    assert method() == "pypdf"  # the older limit of 40 characters takes the stamp for the page
+    assert method(min_page_tokens=25) == "llm"
+    assert method(min_page_tokens=5) == "pypdf"
+    # The choice of the user also wins over the older limits.
+    strict = {**check, "min_chars": 500}
+    assert read(path, None, Page(), page_routing=strict, min_page_tokens=5, **VISION)[0].method == "pypdf"
+    fallback = {"pdf_fallback": "llm", **VISION}
+    assert read(path, None, Page(), min_page_tokens=25, **fallback)[0].method == "llm"
+
+
+def test_a_short_page_keeps_its_better_reading(tmp_path: Path) -> None:
+    path = stamped(tmp_path / "a.pdf")
+    check = {"enabled": True, "stages": ["pypdf", "llm"], "on_low_quality": "keep"}
+
+    class Worse(Reader):
+        def call(self, alias: str, messages: Any, budget: Any) -> CallResult:
+            return CallResult("Company", alias)
+
+    [part] = read(path, None, Worse(), page_routing=check, min_page_tokens=25, **VISION)
+    assert part.method == "pypdf" and "confidential" in part.text
+
+    class Down(Reader):
+        def call(self, alias: str, messages: Any, budget: Any) -> CallResult:
+            raise IntegrationError("model down")
+
+    with pytest.raises(IntegrationError, match="model down"):  # not only the stamp without a word
+        read(path, None, Down(), page_routing=check, min_page_tokens=25, **VISION)

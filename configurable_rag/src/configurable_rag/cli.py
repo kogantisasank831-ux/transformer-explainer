@@ -185,6 +185,7 @@ def main() -> None:
         command = sub.add_parser(name)
         command.add_argument("question")
         command.add_argument("--filters")
+        command.add_argument("--user", help="Who is asking, when documents have lists of people")
         command.add_argument("--scope")
         if name == "ask":
             command.add_argument("--session-id")
@@ -193,6 +194,7 @@ def main() -> None:
     resume = sub.add_parser("resume", help="Continue a stopped or failed question")
     resume.add_argument("request_id")
     resume.add_argument("--scope")
+    resume.add_argument("--user", help="Who is asking, when documents have lists of people")
     tool = sub.add_parser("tool")
     tool.add_argument("name")
     tool.add_argument("--parameters")
@@ -255,6 +257,8 @@ def main() -> None:
             return
         with Rag(cfg, base) as rag:
             scope = json_file(getattr(args, "scope", None))
+            if getattr(args, "user", None):
+                scope = {**scope, cfg.access.user: args.user}
             if args.command == "init":
                 rag.initialize()
                 output: Any = {

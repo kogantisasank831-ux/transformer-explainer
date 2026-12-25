@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.10.0 (2026-12-25)
+
+Documents that only some people may see, and your own limit for sending a PDF page to OCR.
+
+### Upgrade
+
+- With the page check on in `config`, the limit is now 25 tokens instead of 40 characters, so more scans with a stamp go to
+  OCR. Set `pdf_page_min_tokens: 10` for about the old behaviour. Projects with only a `rag.yaml` keep their limits.
+- If the second method fails on a page with too little text, the file is refused. It used to be saved with only that text.
+- Your own search database class needs the new method `exists(filters)` when access is on.
+- Questions stopped under 0.9.0 cannot be resumed after the upgrade; ask them again.
+
+### Added
+
+- `RAG_ACCESS_ENABLED`: every document lists who may see it, and every question names who is asking. A question about a
+  record that the person may not see, such as an RFQ, is refused before any search or AI call. See
+  [docs/ACCESS.md](docs/ACCESS.md).
+- The header `X-RAG-User` for the HTTP API and `--user` for the command line.
+- Document fields of type `list`.
+- `RAG_PDF_PAGE_MIN_TOKENS`: the fewest tokens on a PDF page, 25 by default.
+
+### Changed
+
+- A short PDF page keeps the better of its readings instead of the last one.
+
 ## 0.9.0 (2026-12-24)
 
 Choose who writes the SQL and when guardrails run. Settings move to the folder `config`; only passwords and keys stay in

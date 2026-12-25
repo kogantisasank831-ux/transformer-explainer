@@ -72,6 +72,10 @@ class PostgresStore:
                     f"{self.name}_scope{number}", sql_field(field, t.c.metadata, self.config.metadata)
                 )
                 con.execute(sa.schema.CreateIndex(index, if_not_exists=True))
+            for number, (field, rule) in enumerate(sorted(self.config.metadata.fields.items())):
+                if rule.type == "list":  # the same expression as in sql_filter
+                    index = sa.Index(f"{self.name}_list{number}", t.c.metadata[field], postgresql_using="gin")
+                    con.execute(sa.schema.CreateIndex(index, if_not_exists=True))
             if self._indexed:
                 half = self.config.embeddings.dimensions > 2000
                 column = f"(vector::halfvec({self.config.embeddings.dimensions}))" if half else "vector"
@@ -189,6 +193,11 @@ class PostgresStore:
             ).scalar()
             self._iterative = tuple(int(part) for part in (version or "0").split(".")[:2]) >= (0, 8)
         return self._iterative
+
+    def exists(self, filters: Any) -> bool:
+        policy = sql_filter(filters, self.table.c.metadata, self.config.metadata)
+        with self.engine.connect() as con:
+            return con.execute(self.sa.select(self.table.c.id).where(policy).limit(1)).first() is not None
 
     def fetch_document(
         self, document_id: str, version: str, filters: Any, limit: int, parent_id: str | None = None

@@ -224,6 +224,41 @@ SETTINGS: tuple[Setting, ...] = (
         path="embeddings.dimensions",
     ),
     switch(
+        "RAG_ACCESS_ENABLED",
+        SEARCH,
+        "Show each document only to the people it is for. Every document then needs a list of their names, and "
+        "every question the name of the person who asks",
+        "access.enabled",
+        needs=("RAG_SEARCH_ENABLED",),
+    ),
+    Setting(
+        "RAG_ACCESS_PEOPLE_FIELD",
+        SEARCH,
+        "Document field with the names of the people who may see it. The name * is everyone",
+        default="allowed_people",
+        path="access.people_field",
+    ),
+    Setting(
+        "RAG_ACCESS_USER",
+        SEARCH,
+        "Trusted value from your application that names the person who asks",
+        default="user_id",
+        path="access.user",
+    ),
+    Setting(
+        "RAG_ACCESS_RECORD_FIELD",
+        SEARCH,
+        "Document field with the number of the record it belongs to, such as rfq_id",
+        path="access.record_field",
+    ),
+    Setting(
+        "RAG_ACCESS_RECORD_PATTERN",
+        SEARCH,
+        "What such a number looks like in a question, as a regular expression, such as RFQ-[0-9]+. A question about "
+        "a record that the person may not see is then refused before the search",
+        path="access.record_pattern",
+    ),
+    switch(
         "RAG_RERANKING_ENABLED",
         SEARCH,
         "Sort results again with a local model",
@@ -308,6 +343,15 @@ SETTINGS: tuple[Setting, ...] = (
         "choice",
         "ocr",
         choices=METHODS["image"],
+    ),
+    Setting(
+        "RAG_PDF_PAGE_MIN_TOKENS",
+        FILES,
+        "Fewest tokens on a page. A page with fewer is read again with the other method. We recommend 25, about 100 "
+        "letters: more than a stamp or page number on a scan, less than a page of text",
+        "integer",
+        25,
+        "ingestion.min_page_tokens",
     ),
     Setting(
         "RAG_IMAGE_METHOD",
@@ -1042,6 +1086,9 @@ def apply(
             put(data, setting.path, values[setting.name])
     _search(data, values, given, starter, problems)
     _models(data, values, given)
+    if get(data, "access.enabled") and values.get("RAG_ACCESS_RECORD_PATTERN"):
+        if not get(data, "access.record_field"):
+            problems.append("RAG_ACCESS_RECORD_PATTERN needs RAG_ACCESS_RECORD_FIELD to be filled in")
     if "RAG_FIELDS_FILE" in given:
         data["metadata"] = read(given["RAG_FIELDS_FILE"])
     _business_data(data, values, given, read, starter, problems)
