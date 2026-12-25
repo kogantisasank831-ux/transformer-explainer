@@ -84,7 +84,7 @@ agentic-jade run plant:cost --pass-day --workers 4 --day 2026-12-24 --previous 2
 
 With the paper's settings the JADE core reproduces the paper's results. Reusing runs reached the same quality
 much earlier when the optimum was the same or near, and cost little when it was far. On the plant, starting from the day
-before gave a clearly higher profit than plain JADE, even when plain JADE got twice the simulations. See [docs/BENCHMARK.md](docs/BENCHMARK.md).
+before gave a clearly higher profit than a fresh run of the same length, and about the same as a fresh run of twice the length. See [docs/BENCHMARK.md](docs/BENCHMARK.md).
 **No run with the real Claude API has been made yet**, so its benefit over the fixed rules is unknown:
 `agentic-jade bench --advisor claude --repeats 5` measures it (500 calls).
 

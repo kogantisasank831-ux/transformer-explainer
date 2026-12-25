@@ -1,6 +1,6 @@
 # Benchmark
 
-Run on 2026-12-24 with Python 3.13 and numpy 2.5. These are test functions, not real problems.
+Run on 2026-12-24, unless noted, with Python 3.13 and numpy 2.5. These are test functions, not real problems.
 
 ## The core against the paper
 
@@ -60,23 +60,31 @@ What this shows:
 
 ## The plant
 
-`python examples/plant_benchmark.py 12`: 12 settings, 800 simulations per run, 12 different days, fixed rules, about 9 minutes on
-4 cores. About 90% of random settings cannot be simulated because a bed runs away. Profit per hour, higher is better.
+`python examples/plant_benchmark.py --repeats 24`, run on 2026-12-25: 12 settings, 800 simulations per run, 24 different days, fixed
+rules, 19 minutes on 4 cores. About 90% of random settings cannot be simulated because a bed runs away. Profit per hour, higher is
+better. Raw losses per day: [results/plant_24_days.json](results/plant_24_days.json).
 
 | Arm | Median profit per hour after 200 | at the end | Worst | Beats plain JADE |
 |---|---|---|---|---|
-| plain JADE | 153 | 667 | 194 |  |
-| plain JADE, twice the evaluations | 427 | 1266 | 412 | 11/12 |
-| rules, no history | 333 | 1087 | 445 | 10/12 |
-| rules, population of the same day | 1046 | 1389 | 526 | 12/12 |
-| rules, population of the day before | 1140 | 1634 | 470 | 12/12 |
-| rules, population of 60 days before | 977 | 1534 | 545 | 12/12 |
+| plain JADE | 253 | 946 | 194 |  |
+| plain JADE, twice the evaluations | 496 | 1315 | 408 | 23/24 |
+| rules, no history | 368 | 1375 | 318 | 20/24 |
+| rules, no history, twice the evaluations | 325 | 1772 | 529 | 24/24 |
+| rules, population of the same day | 1221 | 1552 | 526 | 24/24 |
+| rules, population of the day before | 1250 | 1653 | 470 | 24/24 |
+| rules, population of 60 days before | 1060 | 1781 | 539 | 24/24 |
 
-- The runs with an earlier population also used the 800 simulations of that earlier run. The fair comparison is therefore plain
-  JADE with twice the evaluations, and an earlier population still gave the higher median.
-- Without history the rules beat plain JADE because they use a smaller population (10 instead of 37) for a small budget.
+`python docs/results/analyze_plant.py` compares the arms day by day (median difference, 95% bootstrap interval, Wilcoxon test):
+
+- **An earlier population makes a run of 800 better than a fresh one:** day before +248 (34 to 723), better on 20 of 24 days, p = 0.0002.
+- **It does not beat spending the earlier run's simulations today:** against a fresh run of 1600 the day before gives +18 (-91 to 81),
+  13 of 24 days, p = 0.92. So history helps when the earlier run was needed anyway, not as a reason to make one.
+- An earlier version of this page compared only with plain JADE at 1600 simulations and credited the whole gain to the earlier
+  population. Most of that gain comes from the rules' smaller population (10 or 16 instead of 37), which suits a small budget.
 - No run converged: results still differ a lot from run to run, so more simulations would help.
 - An earlier day's best settings can be unusable today, for example when the catalyst is fresher. They are always simulated again.
+
+`--claude` adds the same arms with Claude as the advisor (15 calls per day, 360 for 24 days). It has not been run yet.
 
 ## The stop rule on the plant
 

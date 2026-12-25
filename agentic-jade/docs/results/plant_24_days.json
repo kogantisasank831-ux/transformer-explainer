@@ -1,0 +1,722 @@
+[
+ {
+  "plain JADE": [
+   -353.57162048250257,
+   -62.97674786905898
+  ],
+  "plain JADE, twice the evaluations": [
+   -482.6125318825116,
+   518.4984544342108
+  ],
+  "rules, no history": [
+   -444.7782889803719,
+   -25.702024267998326
+  ],
+  "rules, no history, twice the evaluations": [
+   -609.3015852880947,
+   -228.7751359454083
+  ],
+  "rules, population of the same day": [
+   -647.7310012300333,
+   -479.11090804146505
+  ],
+  "rules, population of the day before": [
+   -469.8350117394257,
+   -383.2018709895801
+  ],
+  "rules, population of 60 days before": [
+   -608.4278131991335,
+   -383.17793246415334
+  ]
+ },
+ {
+  "plain JADE": [
+   -560.8259112464505,
+   -263.40707552751127
+  ],
+  "plain JADE, twice the evaluations": [
+   -1350.4416593347937,
+   -176.50516312589383
+  ],
+  "rules, no history": [
+   -812.2939023021496,
+   -352.49710157646444
+  ],
+  "rules, no history, twice the evaluations": [
+   -1621.8976019127624,
+   -50.31690619948315
+  ],
+  "rules, population of the same day": [
+   -1467.548343375152,
+   -1091.7568172579893
+  ],
+  "rules, population of the day before": [
+   -1620.8755795056445,
+   -1107.7232172649512
+  ],
+  "rules, population of 60 days before": [
+   -1362.4699994645969,
+   -728.307971906724
+  ]
+ },
+ {
+  "plain JADE": [
+   -505.3745635141443,
+   -67.26769235069251
+  ],
+  "plain JADE, twice the evaluations": [
+   -1182.0496041860665,
+   -308.77387128041613
+  ],
+  "rules, no history": [
+   -1481.931827267268,
+   -852.7568511900566
+  ],
+  "rules, no history, twice the evaluations": [
+   -1734.0287975908527,
+   -780.7486235020266
+  ],
+  "rules, population of the same day": [
+   -1368.822919734095,
+   -1000.6654251183329
+  ],
+  "rules, population of the day before": [
+   -1646.777202869249,
+   -958.7683890524314
+  ],
+  "rules, population of 60 days before": [
+   -1705.0817301758857,
+   -1067.8804067495282
+  ]
+ },
+ {
+  "plain JADE": [
+   -1262.3238421021238,
+   -535.3328988187585
+  ],
+  "plain JADE, twice the evaluations": [
+   -1791.9430905788022,
+   -921.9075269263506
+  ],
+  "rules, no history": [
+   -748.7958630017691,
+   Infinity
+  ],
+  "rules, no history, twice the evaluations": [
+   -2661.3833495602585,
+   -1266.5770775466203
+  ],
+  "rules, population of the same day": [
+   -2608.336402016083,
+   -1954.5560494063684
+  ],
+  "rules, population of the day before": [
+   -2767.077666852918,
+   -1626.2587682761339
+  ],
+  "rules, population of 60 days before": [
+   -2590.3122087218917,
+   -1814.0125603336137
+  ]
+ },
+ {
+  "plain JADE": [
+   -2436.810045326172,
+   -1411.9188092856364
+  ],
+  "plain JADE, twice the evaluations": [
+   -2515.6558861689446,
+   -1043.8095910398008
+  ],
+  "rules, no history": [
+   -2476.0189167818676,
+   -1440.9879408030974
+  ],
+  "rules, no history, twice the evaluations": [
+   -3416.286488259657,
+   -895.0171267280782
+  ],
+  "rules, population of the same day": [
+   -3329.7837041188045,
+   -2473.979526778006
+  ],
+  "rules, population of the day before": [
+   -3235.09074464533,
+   -2520.6055781755294
+  ],
+  "rules, population of 60 days before": [
+   -3271.6254060484216,
+   -2080.0740130965787
+  ]
+ },
+ {
+  "plain JADE": [
+   -1552.628497259444,
+   -1552.628497259444
+  ],
+  "plain JADE, twice the evaluations": [
+   -1779.807876843803,
+   -771.8763674410852
+  ],
+  "rules, no history": [
+   -2297.8475039006003,
+   -576.2910034509973
+  ],
+  "rules, no history, twice the evaluations": [
+   -2557.568031977242,
+   -1126.0335913615747
+  ],
+  "rules, population of the same day": [
+   -2616.994827104855,
+   -2045.9922646817022
+  ],
+  "rules, population of the day before": [
+   -2466.507681714389,
+   -1941.6612319545472
+  ],
+  "rules, population of 60 days before": [
+   -2280.5628764620865,
+   -1613.3398377636279
+  ]
+ },
+ {
+  "plain JADE": [
+   -2383.9146157233477,
+   3678.7128508419787
+  ],
+  "plain JADE, twice the evaluations": [
+   -2013.4582066655435,
+   -1153.5544019958143
+  ],
+  "rules, no history": [
+   -1773.9576296800633,
+   314.54577390167964
+  ],
+  "rules, no history, twice the evaluations": [
+   -2602.378727133256,
+   Infinity
+  ],
+  "rules, population of the same day": [
+   -3348.9393870546623,
+   -2511.375119040103
+  ],
+  "rules, population of the day before": [
+   -2981.073494603751,
+   -2153.975449674478
+  ],
+  "rules, population of 60 days before": [
+   -2772.0438821496714,
+   -2240.843546110681
+  ]
+ },
+ {
+  "plain JADE": [
+   -1051.708967203695,
+   -564.5216411383107
+  ],
+  "plain JADE, twice the evaluations": [
+   -1656.2661435711238,
+   -573.5744054674523
+  ],
+  "rules, no history": [
+   -1697.2991800786635,
+   -638.8478056870339
+  ],
+  "rules, no history, twice the evaluations": [
+   -1581.4732625210918,
+   -377.5632371865646
+  ],
+  "rules, population of the same day": [
+   -1409.867597999646,
+   -1137.9106538686653
+  ],
+  "rules, population of the day before": [
+   -1659.667331904871,
+   -1172.7542135663318
+  ],
+  "rules, population of 60 days before": [
+   -1989.6931288868736,
+   -1630.1065047774484
+  ]
+ },
+ {
+  "plain JADE": [
+   -661.9836452147579,
+   -238.65033933241267
+  ],
+  "plain JADE, twice the evaluations": [
+   -884.289154800851,
+   -405.4951413393891
+  ],
+  "rules, no history": [
+   -1297.2603204261611,
+   -349.4165691884581
+  ],
+  "rules, no history, twice the evaluations": [
+   -1363.0764510863214,
+   -465.2407745019127
+  ],
+  "rules, population of the same day": [
+   -1145.417209828013,
+   -808.6340878517393
+  ],
+  "rules, population of the day before": [
+   -1268.2817488686196,
+   -724.3965759323177
+  ],
+  "rules, population of 60 days before": [
+   -1286.5215747258865,
+   -852.3502000893214
+  ]
+ },
+ {
+  "plain JADE": [
+   -609.5289574586475,
+   279.62655778058905
+  ],
+  "plain JADE, twice the evaluations": [
+   -716.4652435483495,
+   836.2600210849123
+  ],
+  "rules, no history": [
+   -789.838036639497,
+   -317.0687079787291
+  ],
+  "rules, no history, twice the evaluations": [
+   -913.399979674766,
+   930.4724561773045
+  ],
+  "rules, population of the same day": [
+   -914.3375277101945,
+   -524.1868869470287
+  ],
+  "rules, population of the day before": [
+   -936.8419106982432,
+   -643.6039267449959
+  ],
+  "rules, population of 60 days before": [
+   -712.5523844901094,
+   -441.0536936492486
+  ]
+ },
+ {
+  "plain JADE": [
+   -194.14440670300243,
+   114.72849229949497
+  ],
+  "plain JADE, twice the evaluations": [
+   -412.41660002788655,
+   -0.43435643618601194
+  ],
+  "rules, no history": [
+   -511.33858790846745,
+   -215.7068308320809
+  ],
+  "rules, no history, twice the evaluations": [
+   -552.4830154444744,
+   -169.69174915290208
+  ],
+  "rules, population of the same day": [
+   -526.1132439824225,
+   -308.80403183420106
+  ],
+  "rules, population of the day before": [
+   -544.184214729526,
+   -382.0265644366999
+  ],
+  "rules, population of 60 days before": [
+   -544.627741950695,
+   -282.3020816734165
+  ]
+ },
+ {
+  "plain JADE": [
+   -672.297492322969,
+   121.92123992146617
+  ],
+  "plain JADE, twice the evaluations": [
+   -1178.7756622302177,
+   -448.5987955497149
+  ],
+  "rules, no history": [
+   -877.1446858282258,
+   -281.87014639900076
+  ],
+  "rules, no history, twice the evaluations": [
+   -1178.1680649415073,
+   702.5283498042479
+  ],
+  "rules, population of the same day": [
+   -1253.2616643854906,
+   -885.8805776838016
+  ],
+  "rules, population of the day before": [
+   -1440.477607715824,
+   -1186.7629920418024
+  ],
+  "rules, population of 60 days before": [
+   -1236.6276689370663,
+   -885.5379081903529
+  ]
+ },
+ {
+  "plain JADE": [
+   -1160.347036009188,
+   -642.1652319336478
+  ],
+  "plain JADE, twice the evaluations": [
+   -1278.8619173225563,
+   -365.8881324352411
+  ],
+  "rules, no history": [
+   -1271.61020034091,
+   -893.7760776191731
+  ],
+  "rules, no history, twice the evaluations": [
+   -1858.0649682448939,
+   -272.8821227214945
+  ],
+  "rules, population of the same day": [
+   -1637.1179188949022,
+   -1336.2543632191196
+  ],
+  "rules, population of the day before": [
+   -1599.4180298914976,
+   -1387.4270712446603
+  ],
+  "rules, population of 60 days before": [
+   -1928.8229552655775,
+   -1262.142812653456
+  ]
+ },
+ {
+  "plain JADE": [
+   -1334.284343030232,
+   -939.1599999600139
+  ],
+  "plain JADE, twice the evaluations": [
+   -1916.4310380948566,
+   -833.8128603434229
+  ],
+  "rules, no history": [
+   -2221.613708493131,
+   -897.9711339110297
+  ],
+  "rules, no history, twice the evaluations": [
+   -2526.667102172669,
+   -809.1001439495923
+  ],
+  "rules, population of the same day": [
+   -2277.3718537494638,
+   -1363.0498599717253
+  ],
+  "rules, population of the day before": [
+   -2163.5211352557862,
+   -1700.5340941330167
+  ],
+  "rules, population of 60 days before": [
+   -2120.5090895573394,
+   -1471.8876403239453
+  ]
+ },
+ {
+  "plain JADE": [
+   -2676.091625739145,
+   -1288.7288315814837
+  ],
+  "plain JADE, twice the evaluations": [
+   -2687.425282421547,
+   -1177.0530292195454
+  ],
+  "rules, no history": [
+   -2614.6509959689765,
+   -1817.301544299325
+  ],
+  "rules, no history, twice the evaluations": [
+   -3293.2403207617954,
+   -1279.8635907687403
+  ],
+  "rules, population of the same day": [
+   -3411.247045801834,
+   -2820.951851278305
+  ],
+  "rules, population of the day before": [
+   -3503.702942956561,
+   -3196.36180245577
+  ],
+  "rules, population of 60 days before": [
+   -3285.3086677067636,
+   -2174.890742315454
+  ]
+ },
+ {
+  "plain JADE": [
+   -1659.1210800634262,
+   -1014.6607641721633
+  ],
+  "plain JADE, twice the evaluations": [
+   -2309.894605995709,
+   -624.4371163969747
+  ],
+  "rules, no history": [
+   -1900.4028001376048,
+   -1292.3872904715302
+  ],
+  "rules, no history, twice the evaluations": [
+   -2454.1946570483537,
+   -1342.7406736418911
+  ],
+  "rules, population of the same day": [
+   -2061.3631608516366,
+   -1673.5520471830705
+  ],
+  "rules, population of the day before": [
+   -2512.934870887445,
+   -2040.2917315166223
+  ],
+  "rules, population of 60 days before": [
+   -2679.362298691402,
+   -1711.3703392078858
+  ]
+ },
+ {
+  "plain JADE": [
+   -2106.8091289511062,
+   -1483.4591712631052
+  ],
+  "plain JADE, twice the evaluations": [
+   -2272.3968647687807,
+   -1078.2088042191624
+  ],
+  "rules, no history": [
+   -2777.5083368744727,
+   -1945.4959830040996
+  ],
+  "rules, no history, twice the evaluations": [
+   -2246.482640215254,
+   -382.2356977104839
+  ],
+  "rules, population of the same day": [
+   -3105.6410355724875,
+   -1952.2515642771868
+  ],
+  "rules, population of the day before": [
+   -2329.916727289121,
+   -1672.99719397434
+  ],
+  "rules, population of 60 days before": [
+   -3331.226237880921,
+   -1606.6622196937294
+  ]
+ },
+ {
+  "plain JADE": [
+   -1231.9683164044104,
+   -157.3859259271942
+  ],
+  "plain JADE, twice the evaluations": [
+   -1567.688083592352,
+   -1116.104591185685
+  ],
+  "rules, no history": [
+   -1487.5998485685586,
+   396.4984129841497
+  ],
+  "rules, no history, twice the evaluations": [
+   -2181.790181854657,
+   -1168.008676090424
+  ],
+  "rules, population of the same day": [
+   -1959.3955301896365,
+   -1465.9539318917593
+  ],
+  "rules, population of the day before": [
+   -2262.7961834715907,
+   -1713.3723427491987
+  ],
+  "rules, population of 60 days before": [
+   -1671.9265763613205,
+   -1216.988077185925
+  ]
+ },
+ {
+  "plain JADE": [
+   -718.5007395850018,
+   -242.6427015650455
+  ],
+  "plain JADE, twice the evaluations": [
+   -868.3415090302484,
+   -289.4040975345641
+  ],
+  "rules, no history": [
+   -987.8736615642122,
+   -446.5046678807019
+  ],
+  "rules, no history, twice the evaluations": [
+   -1160.6439162220645,
+   -232.13064330042408
+  ],
+  "rules, population of the same day": [
+   -1042.4822287253915,
+   -630.2299627383451
+  ],
+  "rules, population of the day before": [
+   -1021.9450188920894,
+   -741.9910795831387
+  ],
+  "rules, population of 60 days before": [
+   -1230.1788007225543,
+   -714.3689842049835
+  ]
+ },
+ {
+  "plain JADE": [
+   -418.08366301059954,
+   188.78306019683205
+  ],
+  "plain JADE, twice the evaluations": [
+   -615.9480448281756,
+   127.60550591640596
+  ],
+  "rules, no history": [
+   -317.8679872501475,
+   408.0070089341781
+  ],
+  "rules, no history, twice the evaluations": [
+   -1085.6690784685863,
+   1.820391862283155
+  ],
+  "rules, population of the same day": [
+   -1135.2569487214146,
+   -806.3854682350046
+  ],
+  "rules, population of the day before": [
+   -1154.8613302388528,
+   -693.266660514626
+  ],
+  "rules, population of 60 days before": [
+   -940.1248815270452,
+   -762.9390893886091
+  ]
+ },
+ {
+  "plain JADE": [
+   -273.5186276461665,
+   -172.1375270397921
+  ],
+  "plain JADE, twice the evaluations": [
+   -408.404105384147,
+   -30.64634357295901
+  ],
+  "rules, no history": [
+   -526.8437282691075,
+   -190.94518131576334
+  ],
+  "rules, no history, twice the evaluations": [
+   -528.7826871320885,
+   -50.73791251699482
+  ],
+  "rules, population of the same day": [
+   -536.8809990911747,
+   -368.31667102081144
+  ],
+  "rules, population of the day before": [
+   -541.1321156626485,
+   -453.4660662803134
+  ],
+  "rules, population of 60 days before": [
+   -538.6909299461514,
+   -259.0351006865185
+  ]
+ },
+ {
+  "plain JADE": [
+   -590.8100869431506,
+   -341.16690319333554
+  ],
+  "plain JADE, twice the evaluations": [
+   -627.0455495615604,
+   669.6264801360838
+  ],
+  "rules, no history": [
+   -618.5731310394619,
+   -383.55927640303764
+  ],
+  "rules, no history, twice the evaluations": [
+   -1095.6764555284115,
+   -105.07661477822205
+  ],
+  "rules, population of the same day": [
+   -1007.5038166440164,
+   -722.0803866675533
+  ],
+  "rules, population of the day before": [
+   -1341.2057642194561,
+   -546.0944971846575
+  ],
+  "rules, population of 60 days before": [
+   -1171.27301290877,
+   -731.8502983146782
+  ]
+ },
+ {
+  "plain JADE": [
+   -841.078194994982,
+   -106.22540151024671
+  ],
+  "plain JADE, twice the evaluations": [
+   -1055.660712395659,
+   -544.3896324409609
+  ],
+  "rules, no history": [
+   -1453.2419974918182,
+   2362.768681595883
+  ],
+  "rules, no history, twice the evaluations": [
+   -1809.907487817814,
+   157.04329047889178
+  ],
+  "rules, population of the same day": [
+   -1672.7092256055025,
+   -1333.2869125281313
+  ],
+  "rules, population of the day before": [
+   -1914.3691949568074,
+   -1313.036368166988
+  ],
+  "rules, population of 60 days before": [
+   -1856.9672462520891,
+   -828.282187024459
+  ]
+ },
+ {
+  "plain JADE": [
+   -1492.6494671342673,
+   -672.5376483315436
+  ],
+  "plain JADE, twice the evaluations": [
+   -1600.2969476327485,
+   -667.4672605272914
+  ],
+  "rules, no history": [
+   -2003.026431235633,
+   -1031.3337468987224
+  ],
+  "rules, no history, twice the evaluations": [
+   -2194.279479568358,
+   -922.3037789786205
+  ],
+  "rules, population of the same day": [
+   -2213.8256030782545,
+   -1304.476672172119
+  ],
+  "rules, population of the day before": [
+   -2077.2052738632556,
+   -1616.0961235550262
+  ],
+  "rules, population of 60 days before": [
+   -2198.622157390985,
+   -1051.7228266143493
+  ]
+ }
+]
