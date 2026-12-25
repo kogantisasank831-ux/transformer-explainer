@@ -181,6 +181,10 @@ def main() -> None:
     written.add_argument("question")
     written.add_argument("--database")
     written.add_argument("--scope")
+    routed = sub.add_parser("route", help="Try which question route the AI picks for a question")
+    routed.add_argument("question")
+    routed.add_argument("--user", help="Who is asking, when documents have lists of people")
+    routed.add_argument("--scope")
     for name in ("retrieve", "ask"):
         command = sub.add_parser(name)
         command.add_argument("question")
@@ -310,6 +314,8 @@ def main() -> None:
                 output = rag.try_guardrails(args.text, args.where)
             elif args.command == "sql":
                 output = rag.try_sql(args.question, args.database, scope=scope)
+            elif args.command == "route":
+                output = rag.try_route(args.question, scope=scope)
             elif args.command == "resume":
                 output = asdict(rag.resume(args.request_id, scope=scope))
             elif args.command == "delete-session":

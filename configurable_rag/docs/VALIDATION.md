@@ -220,6 +220,19 @@ Neither installation had a search database or a search table. Both used a stand-
 reads the files was not tested. Other search databases, OCR, Docling, the local vision model and splitting by tokens
 were not run; the owner accepted the last three as untested.
 
+## Release 0.11.0, 25 December 2026
+
+596 unit tests pass on Linux, one of them (Ragas) in an installation of its own. The tracking and AI-written SQL tests pass on
+PostgreSQL 16. The search and access tests on PostgreSQL with pgvector, Elasticsearch, Qdrant and MariaDB were not run again;
+the code for these databases did not change. The page and the package agree on 400 random combinations.
+
+From the ZIP, with a small HTTP server standing in for three AI models: "What is the status of RFQ-7?" ran only SQL on
+PostgreSQL, "What is a PO?" used no source, a policy question searched only the documents, and a comparison went through
+the planner and used both. Each step called the model chosen for it. A question sent to general knowledge by mistake was
+handed back and answered from the sources.
+
+How often a real model picks the right route was not tested, and neither was the quality of its plans.
+
 ## Release 0.10.0, 25 December 2026
 
 565 unit tests pass on Linux, one of them (Ragas) in an installation of its own, and one was skipped. The tracking, search

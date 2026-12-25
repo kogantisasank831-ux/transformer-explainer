@@ -751,6 +751,24 @@ class Rag:
             self._semantic_check(prompt_json(result), "tool", budget)
             return json.loads(self.rules.apply(prompt_json(result), "documents"))
 
+    def try_route(self, question: str, *, scope: dict[str, Any] | None = None) -> dict[str, Any]:
+        """The route and the queries that the AI picks for a question, to try out your routes. Nothing runs."""
+        from .intelligence import InvalidDecision, choose_route, validate_tools
+
+        if not self.config.question_routing.enabled:
+            raise FeatureDisabled("Question routing is off: set RAG_QUESTION_ROUTING_ENABLED")
+        budget, question = Budget.from_config(self.config), self._question(question)
+        with self._recorded("route", scope or {}, budget, question=question) as (_, record):
+            self._check_records(question, scope or {}, budget)
+            self._semantic_check(question, "question", budget)
+            try:
+                choice = choose_route(self, question, budget)
+                validate_tools(self, choice.tools, scope or {})
+            except InvalidDecision as exc:
+                raise IntegrationError(f"The AI gave no usable choice: {exc.__cause__ or exc}") from exc
+            record["detail"] = {"route": choice.route}
+            return choice.model_dump()
+
     def _route(self, question: str, budget: Budget) -> Route:
         from .intelligence import offered_tools
 
@@ -807,15 +825,21 @@ class Rag:
             return {**result, "model_calls": budget.calls}
 
     def _evidence(
-        self, hits: list[Hit], live: list[dict[str, Any]], question: str = "", budget: Budget | None = None
+        self,
+        hits: list[Hit],
+        live: list[dict[str, Any]],
+        question: str = "",
+        budget: Budget | None = None,
+        *,
+        files: bool = True,
     ) -> list[dict[str, Any]]:
         evidence: list[dict[str, Any]] = []
-        if self.config.context_files.enabled:
+        if files and self.config.context_files.enabled:
             from .context_files import evidence as context_evidence
 
             # They have a limit of their own, so they never push out search results or live data.
-            files = context_evidence(self, budget or Budget.from_config(self.config))
-            evidence = [{"id": f"S{number}", **file} for number, file in enumerate(files, 1)]
+            found = context_evidence(self, budget or Budget.from_config(self.config))
+            evidence = [{"id": f"S{number}", **file} for number, file in enumerate(found, 1)]
         remaining = self.config.generation.context_max_chars
         for hit in hits:
             if remaining <= 0:

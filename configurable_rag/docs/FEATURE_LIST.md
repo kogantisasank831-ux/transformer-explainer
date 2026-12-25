@@ -46,6 +46,8 @@
 42. One settings file for each part, with passwords and keys kept apart in `.env`.
 43. Lists of people who may see a document, checked before every search, with an optional record number such as an RFQ id.
 44. The fewest tokens a PDF page needs before OCR reads it again, chosen by the user.
+45. Question routes: SQL only, documents, the AI model's own knowledge, or your own, with a separate model for the router.
+46. A separate model for the planner, which can run for difficult questions only.
 
 The core has two direct dependencies: Pydantic and PyYAML. Other libraries are installed only for selected features.
 Confidence scores are quality signals, not guarantees of correctness. Custom scoring functions are registered in Python

@@ -283,7 +283,9 @@ def test_saved_state_is_plain_data_and_loads_without_warnings(corpus: Rag, caplo
 
 def test_picture_in_the_guide_is_current() -> None:
     guide = Path(__file__).resolve().parents[1] / "docs/WORKFLOW.md"
-    assert build(True).compile().get_graph().draw_mermaid(with_styles=False).strip() in guide.read_text()
+    assert (
+        build(True, True).compile().get_graph().draw_mermaid(with_styles=False).strip() in guide.read_text()
+    )
 
 
 def test_one_version_number() -> None:

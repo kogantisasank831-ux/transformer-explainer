@@ -1,0 +1,43 @@
+# Routes for questions. Used when question_routing_enabled is on in quality.yaml.
+# The AI reads the descriptions and examples, and picks one route for each question. A question that fits none may use
+# every source that is on. Change these routes, delete them, or add your own.
+#
+#   use       where the answer comes from: sql, documents, files (the folder context), or several of them.
+#             model: what the AI model knows by itself, without your sources. It cannot be combined with others.
+#   queries   optional: only these queries of queries.yaml, or write_sql for SQL that the AI writes
+#   plan      optional: true lets the planner split the question first. Needs planning_enabled in quality.yaml
+#   note      optional: a sentence under every answer of this route
+#
+# A source that is switched off is left out, and so is a route without sources.
+
+routes:
+  live_data:
+    description: Only the current state, a number or a list from the business database is needed
+    examples:
+      - "What is the status of RFQ-118?"
+      - How many orders are open?
+    use: [sql]
+    # queries: [rfq_status, open_orders]
+
+  documents:
+    description: The answer is in our documents, such as a policy, contract, manual or specification
+    examples:
+      - What does our travel policy say about hotels?
+    use: [documents, files]
+
+  general_knowledge:
+    description: The meaning of a general term or concept, the same in every company
+    examples:
+      - What is a PO?
+      - What is the difference between an RFQ and an RFP?
+    use: [model]
+    note: This answer comes from the AI model's general knowledge, not from your own sources.
+
+  complex:
+    description: >-
+      Needs several steps or sources: comparing, combining figures with documents, or checking a product against
+      requirements
+    examples:
+      - Which open RFQs ask for something that our standard contract does not cover?
+    use: [sql, documents, files]
+    plan: true
