@@ -6,7 +6,7 @@ behavior and limits are in [README.md](README.md). This is not a release candida
 
 The owner approved building the plug-and-play plan on 2026-12-24, starting with phase 1, PostgreSQL tracking
 (RAG-007 to RAG-012) and continuing with phase 2, settings from `.env` (RAG-013 to RAG-015), and phase 3, the
-LangGraph workflow (RAG-016 to RAG-020), phase 4, the setup page and download (RAG-021 to RAG-024), phase 5, MariaDB document search (RAG-025 to RAG-027), guardrails (RAG-028 to RAG-030) and document ingestion (RAG-031 to RAG-033) and optional ingestion (RAG-034 to RAG-036) and SQL modes, config files and guardrail stages (RAG-037 to RAG-043), all asked for on the same day. `G1` to `G3` pass for those phases only. Plan:
+LangGraph workflow (RAG-016 to RAG-020), phase 4, the setup page and download (RAG-021 to RAG-024), phase 5, MariaDB document search (RAG-025 to RAG-027), guardrails (RAG-028 to RAG-030) and document ingestion (RAG-031 to RAG-033) and optional ingestion (RAG-034 to RAG-036) and SQL modes, config files and guardrail stages (RAG-037 to RAG-043), all asked for on the same day. Access lists and the token limit for OCR (RAG-044 to RAG-048) were asked for on 2026-12-25. `G1` to `G3` pass for those phases only. Plan:
 https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 
 | ID | Behavior | Implementation | Verification |
@@ -53,6 +53,11 @@ https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 | RAG-041 | Guardrails run on the question, after retrieval, on the answer, or not at all, as the user chooses (owner, 2026-12-24); a rule that would never run is an error | implemented | `tests/test_guardrails.py` |
 | RAG-042 | The licence is MIT (owner, 2026-12-24) | implemented | `LICENSE`, package metadata |
 | RAG-043 | No separate logins: the package is reused by many projects (owner, 2026-12-24) | implemented | nothing to build |
+| RAG-044 | Access lists are optional. When on, each document names its people at ingestion, and the access check comes before the vector or keyword search (owner, 2026-12-25) | implemented | `tests/test_access.py`; `tests/integration/test_access.py` on PostgreSQL, Elasticsearch, Qdrant, MariaDB |
+| RAG-045 | A question that names a record, such as an RFQ, which the person may not see is refused before any search or model call; a missing record gives the same message (design proposed by Claude) | implemented | `tests/test_access.py` |
+| RAG-046 | Without a list a document is refused; `*` is everyone; without a person a question is refused (proposed) | implemented | `tests/test_access.py` |
+| RAG-047 | The calling application is trusted to name the person: `scope` in Python, `X-RAG-User` in the API (proposed; follows RAG-043) | implemented | `tests/test_access.py` |
+| RAG-048 | The user sets the fewest tokens on a PDF page before OCR (owner, 2026-12-25); the recommended default is 25 (proposed) | implemented | `tests/test_ingestion.py` |
 | RAG-006 | Answer quality with a real model | implemented | not verified: only stand-in models were used |
 
 Change impact: workflow steps or state fields need a new `__version__`, so that older saved requests are refused; tracking table changes need a new entry in `MIGRATIONS` in `tracking.py`; SQLite search table layout changes need a migration in `adapters/sqlite.py`; a new SQL construct for the AI needs an entry in the allow-list of `written_sql.py` and a hostile test; metadata or embedding settings

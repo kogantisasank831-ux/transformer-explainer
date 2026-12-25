@@ -44,6 +44,8 @@
 40. SQL written by the AI by your rules, for listed tables and columns only, instead of or next to approved queries.
 41. Guardrails on the question, after retrieval, on the answer, or none, for all rules or for each one.
 42. One settings file for each part, with passwords and keys kept apart in `.env`.
+43. Lists of people who may see a document, checked before every search, with an optional record number such as an RFQ id.
+44. The fewest tokens a PDF page needs before OCR reads it again, chosen by the user.
 
 The core has two direct dependencies: Pydantic and PyYAML. Other libraries are installed only for selected features.
 Confidence scores are quality signals, not guarantees of correctness. Custom scoring functions are registered in Python

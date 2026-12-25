@@ -10,16 +10,24 @@ from pathlib import Path
 
 TARGETS = {
     "tracking": ["test_tracking.py"],
-    "elasticsearch": ["test_servers.py::test_search_backend[elasticsearch]"],
-    "qdrant": ["test_servers.py::test_search_backend[qdrant]"],
+    "elasticsearch": [
+        "test_servers.py::test_search_backend[elasticsearch]",
+        "test_access.py::test_only_named_people_find_a_document[elasticsearch]",
+    ],
+    "qdrant": [
+        "test_servers.py::test_search_backend[qdrant]",
+        "test_access.py::test_only_named_people_find_a_document[qdrant]",
+    ],
     "pgvector": [
         "test_servers.py::test_search_backend[pgvector]",
+        "test_access.py::test_only_named_people_find_a_document[pgvector]",
         "test_servers.py::test_live_sql[postgresql]",
         "test_servers.py::test_vector_index_never_hides_rows_of_a_small_tenant[pgvector]",
         "test_written_sql.py::test_written_sql[postgresql]",
     ],
     "mariadb-search": [
         "test_servers.py::test_search_backend[mariadb]",
+        "test_access.py::test_only_named_people_find_a_document[mariadb]",
         "test_servers.py::test_vector_index_never_hides_rows_of_a_small_tenant[mariadb]",
         "test_mariadb_search.py",
     ],

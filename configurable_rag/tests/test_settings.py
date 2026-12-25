@@ -50,6 +50,8 @@ FILLED = {
     "RAG_BACKUP_MODEL": "openai/b",
     "RAG_JSON_SCHEMA_FILE": "schema.json",
     "RAG_FIELDS_FILE": "fields.yaml",
+    "RAG_ACCESS_RECORD_FIELD": "rfq_id",
+    "RAG_ACCESS_RECORD_PATTERN": "RFQ-[0-9]+",
     "RAG_API_KEY": "k",
     "RAG_SPLIT_SEPARATOR": "---",
     "RAG_SPLIT_TOKENIZER": "org/tokenizer",
@@ -431,3 +433,18 @@ def test_ingest_and_search_from_a_folder(tmp_path: Path) -> None:
         rag.initialize()
         rag.ingest_text("Annual leave is 20 days.", document_id="policy", source="policy")
         assert rag.retrieve("annual leave")[0].chunk.source == "policy"
+
+
+def test_access_and_page_tokens_work_from_the_files_alone(tmp_path: Path) -> None:
+    path = folder(tmp_path / "x", RAG_POSTGRES_URL="postgresql://u:p@localhost/x")
+    (path / "config").mkdir()
+    search = "search_enabled: true\naccess_enabled: true\n"
+    (path / "config/search.yaml").write_text(search + "access_record_field: rfq_id\n")
+    config = load_config(path)
+    assert config.metadata.fields["allowed_people"].type == "list" and "rfq_id" in config.metadata.fields
+    assert config.ingestion.min_page_tokens == 25
+    (path / "config/ingestion.yaml").write_text("pdf_page_min_tokens: 60\n")
+    assert load_config(path).ingestion.min_page_tokens == 60
+    (path / "config/search.yaml").write_text(search + "access_record_pattern: RFQ-[0-9]+\n")
+    with pytest.raises(ConfigurationError, match="access_record_pattern .* needs access_record_field"):
+        load_config(path)

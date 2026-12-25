@@ -66,6 +66,7 @@ class QdrantStore:
         for name, rule in self.config.metadata.fields.items():
             kind = {
                 "string": "keyword",
+                "list": "keyword",
                 "integer": "integer",
                 "number": "float",
                 "boolean": "bool",
@@ -132,6 +133,16 @@ class QdrantStore:
             points = self.client.query_points(query=vector, using="dense", **common).points
             lists.append([Hit(self._chunk(p.payload), float(p.score), "cosine") for p in points])
         return rrf(lists, limit) if strategy == "hybrid" else lists[0]
+
+    def exists(self, filters: Any) -> bool:
+        records, _ = self.client.scroll(
+            self.name,
+            scroll_filter=qdrant_filter(filters, self.config.metadata),
+            limit=1,
+            with_payload=False,
+            with_vectors=False,
+        )
+        return bool(records)
 
     def fetch_document(
         self, document_id: str, version: str, filters: Any, limit: int, parent_id: str | None = None

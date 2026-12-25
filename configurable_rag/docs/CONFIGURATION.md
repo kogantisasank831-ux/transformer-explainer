@@ -33,6 +33,7 @@ bulk/database ingestion, structured output and offline evaluation.
 | `live_data` | Source connections, `mode`, trusted query templates, typed parameters, optional automatic routing; `written`: model, rules, tables and limits for AI-written SQL, see [SQL.md](SQL.md) |
 | `api` | API-key environment reference, host/port, trusted static scope |
 | `limits` | Overall model-call budget, model timeout, cooperative request deadline, question character limit |
+| `access` | Lists of people who may see a document, record numbers and their pattern; see [ACCESS.md](ACCESS.md) |
 | `metadata` | Typed fields and permitted filter operators; mandatory filter and trusted scope fields |
 | `routing` | LiteLLM deployment selection, cooldowns, optional Redis counters |
 | `retrieval_scoring` | Raw/linear/sigmoid/LLM/custom relevance, threshold before query recovery |
@@ -135,13 +136,15 @@ Output is buffered and checked before release; streaming is intentionally not ex
 
 ## Filters and trusted scope
 
-Fields are scalar string/integer/number/boolean/date. Date values must be quoted `YYYY-MM-DD` strings.
+Fields are string/integer/number/boolean/date, or `list` for several texts; `eq` and `in` ask whether a list contains
+one of the values. Lists of people who may see a document are described in [ACCESS.md](ACCESS.md). Date values must be quoted `YYYY-MM-DD` strings.
 Unknown metadata keys are rejected. Each field explicitly declares allowed operators.
 User filters have `{field, op, value}` or `{op: and|or, conditions: [...]}` shape. Nesting is limited to 8 levels.
 Qdrant supports numeric/date ranges; string ranges must not be configured for Qdrant.
 
 Mandatory policy AND trusted scope AND user filter is enforced for every search route.
 The SDK accepts scope only from the trusted caller. Static API scope is configured server-side; request bodies cannot set it.
+With `access.enabled`, the calling application names the person in the header `X-RAG-User`.
 Always declare access-controlled metadata fields and `scope_fields`; an empty scope configuration intentionally means a
 single shared corpus, not automatic tenant isolation.
 

@@ -1,10 +1,11 @@
 # Current work
 
 Status: `active`. 0.5.0 to 0.8.0 are merged (pull requests 2, 3 and 4). SQL modes, settings in `config`, guardrail
-moments and the MIT licence (0.9.0, RAG-037 to RAG-043) are on branch `claude/project-thread-llc89d`, in a pull request that is
-not merged.
+moments and the MIT licence (0.9.0, RAG-037 to RAG-043) are on branch `claude/project-thread-llc89d`, in pull request 6, not
+merged. Access lists and the token limit for OCR (0.10.0, RAG-044 to RAG-048) are on `claude/project-thread-c4rbwf`, which
+builds on that branch, in a pull request of its own.
 
-Checks: see "Release 0.9.0" in [docs/VALIDATION.md](docs/VALIDATION.md).
+Checks: see "Release 0.10.0" in [docs/VALIDATION.md](docs/VALIDATION.md).
 
 Known gaps:
 
@@ -17,4 +18,6 @@ Known gaps:
 6. `start.py` has not run on Windows or macOS.
 7. Ragas 0.4.3 needs langchain-community 0.4.1; a newer Ragas may lift that.
 
-Next action: the owner reviews and merges the pull request.
+8. Changing a list of people means adding the document again; there is no call that changes only the list.
+
+Next action: the owner merges pull request 6, then the one for 0.10.0.

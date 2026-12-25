@@ -187,6 +187,8 @@ class Ingestion(Feature):
     render_scale: float = Field(1.5, ge=0.5, le=3)
     max_image_pixels: int = Field(16000000, ge=10000)
     min_extracted_chars: int = Field(40, ge=1)
+    # A page with fewer tokens is read again with the next method. Replaces the two limits in characters.
+    min_page_tokens: int | None = Field(None, ge=1, le=10000)
     max_pages: int = Field(200, ge=1, le=10000)
     vlm_model: Literal["smoldocling", "granite_docling"] = "granite_docling"
     max_file_bytes: int = Field(20 * 1024 * 1024, ge=1, le=1024 * 1024 * 1024)
@@ -225,7 +227,7 @@ class ContextFiles(Feature):
 
 
 class FieldRule(Strict):
-    type: Literal["string", "integer", "number", "boolean", "date"]
+    type: Literal["string", "integer", "number", "boolean", "date", "list"]  # list: several texts
     required: bool = False
     operators: list[Literal["eq", "in", "gt", "gte", "lt", "lte"]] = ["eq", "in"]
 
@@ -249,6 +251,32 @@ class Metadata(Strict):
     mandatory_filter: Filter | None = None
     # These values MUST be supplied by the trusted caller, never by the LLM.
     scope_fields: list[str] = Field(default_factory=list)
+
+
+class Access(Feature):
+    """Each document names the people who may see it. Checked before every search."""
+
+    people_field: str = "allowed_people"  # document field with the names; "*" is everyone
+    user: str = "user_id"  # trusted value, given by the application, that names the person who asks
+    record_field: str | None = None  # document field with a record number, such as rfq_id
+    record_pattern: str | None = Field(None, min_length=1, max_length=500)  # how a number looks in a question
+
+    @model_validator(mode="after")
+    def check(self) -> Access:
+        if not self.enabled:
+            return self
+        if self.record_pattern:
+            if not self.record_field:
+                raise ValueError("access.record_pattern requires access.record_field")
+            try:
+                empty = re.compile(self.record_pattern).search("")
+            except re.error:
+                raise ValueError("access.record_pattern is not a valid regular expression") from None
+            if empty:
+                raise ValueError("access.record_pattern must not match an empty text")
+        if self.record_field == self.people_field:
+            raise ValueError("access.record_field and access.people_field must differ")
+        return self
 
 
 class Storage(Feature):
@@ -692,6 +720,7 @@ class Config(Strict):
     metadata_file: str | None = None
     tools_file: str | None = None
     metadata: Metadata = Field(default_factory=Metadata)
+    access: Access = Field(default_factory=Access)
     storage: Storage = Field(default_factory=Storage)
     embeddings: Embeddings = Field(default_factory=Embeddings)
     ingestion: Ingestion = Field(default_factory=Ingestion)
@@ -712,6 +741,23 @@ class Config(Strict):
     def reads_files(self) -> bool:
         """Whether the settings for reading files are used: to ingest them, or to turn them into Markdown."""
         return self.ingestion.enabled or self.context_files.enabled
+
+    @model_validator(mode="before")
+    @classmethod
+    def access_fields(cls, data: Any) -> Any:
+        """Declare the document fields that access needs, so that switching it on is enough."""
+        access = data.get("access") if isinstance(data, dict) else None
+        if not isinstance(access, dict) or access.get("enabled") is not True:
+            return data
+        metadata = data.get("metadata") or {}
+        if not isinstance(metadata, dict):
+            return data
+        added: dict[str, Any] = {
+            access.get("people_field", "allowed_people"): {"type": "list", "required": True}
+        }
+        if access.get("record_field"):
+            added[access["record_field"]] = {"type": "string"}
+        return {**data, "metadata": {**metadata, "fields": {**added, **(metadata.get("fields") or {})}}}
 
     @model_validator(mode="after")
     def dependencies(self) -> Config:
@@ -864,6 +910,22 @@ class Config(Strict):
             set(self.metadata.scope_fields) <= self.metadata.fields.keys(),
             "scope_fields must be declared metadata",
         )
+        fields = self.metadata.fields
+        for name, rule in fields.items():
+            require(
+                rule.type != "list" or set(rule.operators) <= {"eq", "in"},
+                f"metadata field {name} is a list and supports only eq and in",
+            )
+        require(
+            all(fields[name].type != "list" for name in self.metadata.scope_fields),
+            "scope_fields need a single value, not a list",
+        )
+        if self.access.enabled:
+            access = self.access
+            require(self.storage.enabled, "access requires document search (storage)")
+            require(fields[access.people_field].type == "list", "access.people_field must have type list")
+            if access.record_field:
+                require(fields[access.record_field].type == "string", "access.record_field must be a string")
         if any(m.deployments for m in self.models.values()):
             require(self.routing.enabled, "Multiple deployments require routing.enabled")
         if self.embeddings.enabled and self.embeddings.provider == "litellm":

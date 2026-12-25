@@ -29,6 +29,7 @@ class ElasticsearchStore:
             name: {
                 "type": {
                     "string": "keyword",
+                    "list": "keyword",
                     "integer": "long",
                     "number": "double",
                     "boolean": "boolean",
@@ -122,6 +123,12 @@ class ElasticsearchStore:
                 ]
             )
         return rrf(lists, limit) if strategy == "hybrid" else lists[0]
+
+    def exists(self, filters: Any) -> bool:
+        found = self.client.search(
+            index=self.name, size=1, source=False, query={"bool": {"filter": [elastic_filter(filters)]}}
+        )
+        return bool(found["hits"]["hits"])
 
     def fetch_document(
         self, document_id: str, version: str, filters: Any, limit: int, parent_id: str | None = None

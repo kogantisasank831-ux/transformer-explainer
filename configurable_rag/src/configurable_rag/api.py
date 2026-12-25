@@ -25,6 +25,10 @@ from .ingestion import BytesRequest, BytesSource, IngestOptions, IngestRequest, 
 from .pipeline import Rag, ToolCall
 from .tracking import FeedbackInput, create_tracking
 
+# Who is asking, when documents have lists of people. Whoever holds the API key is trusted to tell the truth here,
+# so only a server that has checked the person's login may hold it, never a browser or an app on a phone.
+PERSON_HEADER = "X-RAG-User"
+
 
 class QueryRequest(Strict):
     question: str
@@ -88,7 +92,7 @@ class TooLarge(BaseException):
 
 def create_app(config_path: str | Path | None = None) -> Any:
     optional("fastapi", "api")
-    from fastapi import Depends, FastAPI, File, Form, HTTPException
+    from fastapi import Depends, FastAPI, File, Form, HTTPException, Request
     from fastapi.exceptions import RequestValidationError
     from fastapi.responses import JSONResponse
     from fastapi.security import HTTPBearer
@@ -100,7 +104,7 @@ def create_app(config_path: str | Path | None = None) -> Any:
     expected_key = env(cfg.api.api_key_env)
     security = HTTPBearer(auto_error=True)
     scope = cfg.api.trusted_scope
-    from .filters import combine
+    from .filters import combine, may_see
 
     if cfg.retrieval.enabled:
         combine(cfg.metadata, scope)
@@ -113,6 +117,23 @@ def create_app(config_path: str | Path | None = None) -> Any:
     def authenticate(credentials: Any = Depends(security)) -> None:
         if not hmac.compare_digest(credentials.credentials.encode(), expected_key.encode()):
             raise HTTPException(401, "Invalid API credentials")
+
+    def asker(request: Any) -> dict[str, Any]:
+        """The trusted scope of one request, with the person that the calling application names."""
+        if not cfg.access.enabled:
+            return scope
+        names = request.headers.getlist(PERSON_HEADER)
+        if len(names) != 1:
+            raise AccessDenied(f"The header {PERSON_HEADER} must name the person who asks, once")
+        try:
+            person = names[0].encode("latin-1").decode("utf-8")  # servers read headers as Latin-1
+        except UnicodeError:
+            raise AccessDenied(f"The header {PERSON_HEADER} must be UTF-8 text") from None
+        asking = {**scope, cfg.access.user: person}
+        may_see(cfg.access, asking)
+        return asking
+
+    asker.__annotations__["request"] = Request  # a name inside this function is not found by FastAPI
 
     # One connection pool for every request. Creating it checks the address without connecting.
     tracking = create_tracking(cfg)
@@ -187,7 +208,7 @@ def create_app(config_path: str | Path | None = None) -> Any:
     if cfg.retrieval.enabled:
 
         @app.post("/retrieve")
-        async def retrieve(request: QueryRequest) -> Any:
+        async def retrieve(request: QueryRequest, scope: Any = Depends(asker)) -> Any:
             if request.session_id is not None:
                 raise ConfigurationError("Session context is supported by /ask only")
             if request.request_id is not None:
@@ -204,7 +225,7 @@ def create_app(config_path: str | Path | None = None) -> Any:
     if cfg.generation.enabled:
 
         @app.post("/ask")
-        async def ask(request: QueryRequest) -> Any:
+        async def ask(request: QueryRequest, scope: Any = Depends(asker)) -> Any:
             return await execute(
                 lambda rag: asdict(
                     rag.ask(
@@ -219,35 +240,35 @@ def create_app(config_path: str | Path | None = None) -> Any:
             )
 
         @app.post("/requests/{request_id}/resume")
-        async def resume(request_id: str) -> Any:
+        async def resume(request_id: str, scope: Any = Depends(asker)) -> Any:
             return await execute(lambda rag: asdict(rag.resume(request_id, scope=scope)))
 
     if cfg.live_data.enabled:
 
         @app.post("/tools/{name}")
-        async def tool(name: str, request: ToolRequest) -> Any:
+        async def tool(name: str, request: ToolRequest, scope: Any = Depends(asker)) -> Any:
             return await execute(lambda rag: rag.query_tool(name, request.parameters, scope=scope))
 
     if cfg.monitoring.enabled:
 
         @app.get("/metrics")
-        async def metrics() -> Any:
+        async def metrics(scope: Any = Depends(asker)) -> Any:
             return await execute(lambda rag: rag.metrics(scope=scope))
 
     if cfg.feedback.enabled:
 
         @app.post("/feedback")
-        async def feedback(request: FeedbackInput) -> Any:
+        async def feedback(request: FeedbackInput, scope: Any = Depends(asker)) -> Any:
             return {"feedback_id": await execute(lambda rag: rag.submit_feedback(request, scope=scope))}
 
     if cfg.sessions.enabled:
 
         @app.get("/sessions/{session_id}")
-        async def history(session_id: str) -> Any:
+        async def history(session_id: str, scope: Any = Depends(asker)) -> Any:
             return {"turns": await execute(lambda rag: rag.history(session_id, scope=scope))}
 
         @app.delete("/sessions/{session_id}")
-        async def delete_session(session_id: str) -> Any:
+        async def delete_session(session_id: str, scope: Any = Depends(asker)) -> Any:
             await execute(lambda rag: rag.delete_session(session_id, scope=scope))
             return {"deleted": True}
 

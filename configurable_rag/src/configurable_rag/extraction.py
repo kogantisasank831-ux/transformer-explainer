@@ -116,13 +116,31 @@ def _check_archive(path: Path, cfg: Ingestion) -> None:
 # PDF
 
 
-def quality_ok(text: str, settings: Any) -> bool:
+def estimate_tokens(text: str) -> int:
+    """About as many tokens as a model counts: one for 4 letters of English, one for each other character."""
+    chars = [char for char in text if not char.isspace()]
+    simple = sum(char.isascii() for char in chars)
+    return math.ceil(simple / 4) + len(chars) - simple
+
+
+def readable(text: str, settings: Any) -> bool:
     chars = [char for char in text if not char.isspace()]
     return (
-        len(chars) >= settings.min_chars
-        and sum(c.isalnum() for c in chars) / max(len(chars), 1) >= settings.min_alphanumeric_ratio
+        sum(c.isalnum() for c in chars) / max(len(chars), 1) >= settings.min_alphanumeric_ratio
         and text.count("\ufffd") / max(len(text), 1) <= settings.max_replacement_ratio
     )
+
+
+def quality_ok(text: str, cfg: Ingestion) -> bool:
+    """Whether a page needs no other method."""
+    routing = cfg.page_routing
+    if cfg.min_page_tokens is not None:
+        enough = estimate_tokens(text) >= cfg.min_page_tokens
+    elif routing.enabled:
+        enough = sum(not char.isspace() for char in text) >= routing.min_chars
+    else:
+        enough = len(text.strip()) >= cfg.min_extracted_chars
+    return enough and (not routing.enabled or readable(text, routing))
 
 
 class Pages:
@@ -238,32 +256,32 @@ def _pdf(
             budget.max_calls += len(pages)
         for index in range(len(pages)):
             best, used, failure, good = "", methods[0], None, False
+            best_rank = (False, False, 0)
             for method in methods:
                 budget.remaining()
                 try:
                     text = pages.read(index, method, gateway, budget, prompt)
                 except IntegrationError as exc:
                     text, failure = "", exc
-                if text.strip():
-                    best, used = text, method
-                good = (
-                    quality_ok(text, routing)
-                    if routing.enabled
-                    else len(text.strip()) >= cfg.min_extracted_chars
-                )
+                good, tokens = quality_ok(text, cfg), estimate_tokens(text)
+                # A short page, such as a title page, keeps the better of its readings.
+                rank = (good, readable(text, routing), tokens)
+                if text.strip() and rank >= best_rank:
+                    best, used, best_rank = text, method, rank
                 budget.trace.append(
                     {
                         "event": "pdf_page_extraction",
                         "page": index + 1,
                         "method": method,
+                        "tokens": tokens,
                         "quality_passed": good,
                     }
                 )
                 if good:
                     break
             budget.remaining()
-            if failure is not None and not best:
-                raise failure  # never store a document with a page silently missing
+            if failure is not None and not good:
+                raise failure  # never store a document with a page silently missing or only its header
             if not good and len(methods) > 1 and routing.enabled and routing.on_low_quality == "error":
                 raise DocumentError(f"No method could read page {index + 1} well enough")
             if best.strip():

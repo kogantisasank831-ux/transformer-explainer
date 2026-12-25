@@ -73,7 +73,8 @@ Original compressed evidence is returned separately for inspection. Live validat
 | Extraction | Strict UTF-8 TXT/Markdown; optional Docling for PDFs and supported Office/web/image formats |
 | PDF modes | Native, OCR, local VLM, remote vision via LiteLLM; per-page quality routing and extraction prompts |
 | Chunking | Recursive character, model-token, Markdown structure, semantic paragraph grouping |
-| Metadata | Typed scalar fields, eq/in/ranges, nested AND/OR, mandatory filters, trusted tenant scope |
+| Access | [Lists of people](docs/ACCESS.md) who may see each document, checked before every search |
+| Metadata | Typed fields and lists, eq/in/ranges, nested AND/OR, mandatory filters, trusted tenant scope |
 | Model calls | LiteLLM multi-deployment routing, cooldowns and explicit bounded retry/fallback policy |
 | Confidence | Selectable retrieval scoring, answer assessment and weighted thresholds; custom scorer registry |
 | Escalation | Low quality triggers the configured model, followed by another quality check |
@@ -230,7 +231,8 @@ curl http://127.0.0.1:8000/retrieve \
 
 This initial API uses a deployment-level API key and optional static `api.trusted_scope`. For multiple tenant users,
 embed the SDK behind your existing identity layer and derive scope from verified identity. The API never accepts client
-scope, and a path only inside the documents folder. There is no job queue or browser frontend.
+scope in a request body; with [lists of people](docs/ACCESS.md), your server names the person in a header. It opens a path
+only inside the documents folder. There is no job queue or browser frontend.
 It creates an isolated pipeline per request; use remote model endpoints for efficient API serving. Local model reuse/pooling
 across API requests requires application lifecycle integration.
 

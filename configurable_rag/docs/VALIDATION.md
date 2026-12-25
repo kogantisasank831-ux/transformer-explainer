@@ -220,6 +220,19 @@ Neither installation had a search database or a search table. Both used a stand-
 reads the files was not tested. Other search databases, OCR, Docling, the local vision model and splitting by tokens
 were not run; the owner accepted the last three as untested.
 
+## Release 0.10.0, 25 December 2026
+
+565 unit tests pass on Linux, one of them (Ragas) in an installation of its own, and one was skipped. The tracking, search
+and access tests pass on PostgreSQL 17 with pgvector, Elasticsearch 8.19.3, Qdrant 1.19.0 and MariaDB 11.8. Two cases that
+check the refusal of a MySQL and a MariaDB 11.4 server were not run, nor were the live SQL tests on MySQL and MariaDB.
+
+On each search database, five documents with up to 1,000 names were searched by words, by meaning and both, as people with
+similar names: other capitals, parts of a name, accents, quotes and wildcards. Each found only their own documents.
+
+A scanned page with the stamp "CONFIDENTIAL RFQ-2026-118 Scanned 24 December 2026 Page 3 of 20" (14 tokens) was saved
+as only that stamp under the old limit. With 25 tokens, RapidOCR read the whole page, and a title page with three words
+kept its own text. The value 25 is a judgement, not a measurement on a large collection of documents.
+
 ## Release 0.9.0, 24 December 2026
 
 553 tests pass on Linux, among them the tracking, search, live SQL and AI-written SQL tests on PostgreSQL 16 with pgvector

@@ -5,11 +5,27 @@ from __future__ import annotations
 from datetime import date
 from typing import Any, Callable
 
-from .config import Condition, Filter, Group, Metadata
+from .config import Access, Condition, Filter, Group, Metadata
 from .errors import AccessDenied, ConfigurationError
+
+EVERYONE = "*"
+
+
+MAX_ITEMS, MAX_ITEM_CHARS = 1000, 255
+
+
+def item(value: Any) -> str:
+    """One text of a list, such as a name. Compared exactly, so an invisible difference is refused."""
+    if not isinstance(value, str) or not value or len(value) > MAX_ITEM_CHARS:
+        raise ConfigurationError(f"A list holds texts of 1 to {MAX_ITEM_CHARS} characters")
+    if value != value.strip() or not value.isprintable():
+        raise ConfigurationError("A text in a list has spaces around it or invisible characters")
+    return value
 
 
 def typed(value: Any, kind: str) -> Any:
+    if kind == "list":  # a filter names one text of the list
+        return item(value)
     valid = {
         "string": lambda v: isinstance(v, str),
         "integer": lambda v: type(v) is int,
@@ -41,6 +57,11 @@ def validate_metadata(values: dict[str, Any], schema: Metadata) -> dict[str, Any
         if name not in values:
             if rule.required:
                 raise ConfigurationError(f"Required metadata missing: {name}")
+        elif rule.type == "list":
+            if not isinstance(values[name], list) or len(values[name]) > MAX_ITEMS:
+                raise ConfigurationError(f"{name} must be a list with at most {MAX_ITEMS} texts")
+            for value in values[name]:
+                item(value)
         else:
             typed(values[name], rule.type)
     return dict(values)
@@ -85,6 +106,27 @@ def combine(schema: Metadata, scope: dict[str, Any], user: Filter | None = None)
     return Group(op="and", conditions=terms) if terms else None
 
 
+def may_see(access: Access, scope: dict[str, Any]) -> Condition:
+    """Only documents that name this person, or everyone."""
+    person = scope.get(access.user)
+    try:
+        item(person)
+    except ConfigurationError:
+        person = None
+    if person is None or person == EVERYONE:
+        raise AccessDenied(f"Trusted scope required: {access.user} must name the person who asks")
+    return Condition(field=access.people_field, op="in", value=[person, EVERYONE])
+
+
+def conditions_on(filters: Filter | None, field: str) -> list[Any]:
+    """Every value that a filter compares one field with."""
+    if isinstance(filters, Group):
+        return [value for child in filters.conditions for value in conditions_on(child, field)]
+    if filters is None or filters.field != field:
+        return []
+    return filters.value if filters.op == "in" else [filters.value]
+
+
 def matches(values: dict[str, Any], filters: Filter | None) -> bool:
     if filters is None:
         return True
@@ -94,6 +136,8 @@ def matches(values: dict[str, Any], filters: Filter | None) -> bool:
     if filters.field not in values:
         return False
     actual, expected = values[filters.field], filters.value
+    if isinstance(actual, list):
+        return any(value in actual for value in (expected if filters.op == "in" else [expected]))
     if filters.op == "eq":
         return actual == expected
     if filters.op == "in":
@@ -166,18 +210,29 @@ def sql_field(name: str, metadata_column: Any, schema: Metadata) -> Any:
 
 
 def sql_filter(filters: Filter | None, metadata_column: Any, schema: Metadata) -> Any:
-    return sql_where(filters, lambda name: sql_field(name, metadata_column, schema))
+    return sql_where(
+        filters,
+        schema,
+        lambda name: sql_field(name, metadata_column, schema),
+        lambda name, value: metadata_column[name].contains([value]),
+    )
 
 
-def sql_where(filters: Filter | None, field: Callable[[str], Any]) -> Any:
-    """The filter as SQL. `field` gives the typed expression that holds one metadata value."""
+def sql_where(
+    filters: Filter | None, schema: Metadata, field: Callable[[str], Any], holds: Callable[[str, str], Any]
+) -> Any:
+    """The filter as SQL. `field` gives the typed expression that holds one metadata value, and `holds`
+    says whether a list contains a text."""
     from sqlalchemy import and_, or_, true
 
     if filters is None:
         return true()
     if isinstance(filters, Group):
-        clauses = [sql_where(x, field) for x in filters.conditions]
+        clauses = [sql_where(x, schema, field, holds) for x in filters.conditions]
         return and_(*clauses) if filters.op == "and" else or_(*clauses)
+    if schema.fields[filters.field].type == "list":
+        wanted = filters.value if filters.op == "in" else [filters.value]
+        return or_(*(holds(filters.field, value) for value in wanted))
     expr, value = field(filters.field), filters.value
     return {
         "eq": lambda: expr == value,

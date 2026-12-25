@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "configurable-rag"
-version = "0.9.0"
+version = "0.10.0"
 description = "Opt-in, YAML-configured RAG with replaceable storage and live data tools"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"

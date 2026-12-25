@@ -17,6 +17,10 @@ pdf_page_check_enabled: false
 # The other method, for scanned pages (ocr, tesseract, vlm, llm).
 pdf_page_check_method: ocr
 
+# Fewest tokens on a page. A page with fewer is read again with the other method. We recommend 25, about 100
+# letters: more than a stamp or page number on a scan, less than a page of text.
+pdf_page_min_tokens: 25
+
 # How to read png and jpg files (ocr, tesseract, vlm, llm).
 image_method: ocr
 

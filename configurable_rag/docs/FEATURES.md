@@ -139,7 +139,8 @@ it is right. `on_low_quality: error` (the default here) refuses the whole file a
 `keep` stores what was found, and is what the setting `RAG_PDF_PAGE_CHECK_ENABLED` uses.
 
 `pdf_fallback: ocr` is the short form: pages with fewer than `min_extracted_chars` characters are read again. Use
-either `page_routing` or `pdf_fallback`. If a method fails on a page and no other one reads it, the file is refused.
+either `page_routing` or `pdf_fallback`. `ingestion.min_page_tokens` sets the limit in tokens for both forms and replaces
+`min_chars` and `min_extracted_chars`; `RAG_PDF_PAGE_MIN_TOKENS` is the same setting. If a method fails on a page and no other one reads it, the file is refused.
 
 ## Semantic guardrails
 

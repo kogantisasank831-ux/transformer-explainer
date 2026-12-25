@@ -50,6 +50,7 @@ rag ask "How much annual leave do I get?"
 | Live data from MariaDB | `mariadb_enabled: true` in `sql.yaml`, `RAG_MARIADB_URL` in `.env`, and `queries.yaml` |
 | SQL written by the AI | `sql_mode: ai` or `both` in `sql.yaml`, and `tables` in `queries.yaml` |
 | Guardrails | `guardrails_enabled: true` and the rules you want in `guardrails.yaml` |
+| Documents that only some people may see | `access_enabled: true` in `search.yaml`; see [ACCESS.md](ACCESS.md) |
 | Search by meaning | `embedding_enabled: true`, the model and its dimensions in `search.yaml`; PostgreSQL also needs `CREATE EXTENSION vector` |
 | PDFs, scans, Office files, another way to split | `file_types` and more in `ingestion.yaml` |
 | Follow-up questions | `chat_enabled: true` in `chat.yaml` |
