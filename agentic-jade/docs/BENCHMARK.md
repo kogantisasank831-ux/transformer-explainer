@@ -78,4 +78,24 @@ What this shows:
 - No run converged: results still differ a lot from run to run, so more simulations would help.
 - An earlier day's best settings can be unusable today, for example when the catalyst is fresher. They are always simulated again.
 
+## The stop rule on the plant
+
+`python examples/plant_daily.py 8`: every run stops at 5% better than its initial population or at 5000 simulations, and starts from
+the day before. Medians of 8 series that begin on different dates, fixed rules.
+
+| Day | Profit in the initial population | Profit at the end | Simulations | Runs that used all 5000 |
+|---|---|---|---|---|
+| 1 | -552 | -126 | 111 | 0/8 |
+| 2 | -22 | 306 | 74 | 0/8 |
+| 3 | 364 | 481 | 74 | 0/8 |
+| 4 | 494 | 586 | 148 | 0/8 |
+| 5 | 737 | 869 | 92 | 0/8 |
+| 6 | 983 | 1104 | 148 | 0/8 |
+| 7 | 1206 | 1288 | 185 | 0/8 |
+| 8 | 1306 | 1450 | 388 | 0/8 |
+
+The first run stops while it still makes a loss, because random settings are easy to beat by 5%. The profit then builds up over days.
+When the first day used all 5000 simulations instead (4 series), it ended at a median profit of 2116. The next day, with the 5% rule,
+then used all 5000 simulations in 3 of 4 series, because little was left to gain; the median was 2232.
+
 Not measured: Claude as the advisor, and any real simulator.

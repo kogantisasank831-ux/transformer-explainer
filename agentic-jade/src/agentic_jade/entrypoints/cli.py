@@ -16,7 +16,14 @@ from agentic_jade.adapters.sqlite_history import SqliteHistory
 from agentic_jade.common.errors import AgenticJadeError, InvalidProblem
 from agentic_jade.core.functions import FUNCTIONS
 from agentic_jade.core.models import Decision
-from agentic_jade.entrypoints.api import DEFAULT_HISTORY, Population, Previous, minimize
+from agentic_jade.entrypoints.api import (
+    DEFAULT_BUDGET,
+    DEFAULT_HISTORY,
+    DEFAULT_IMPROVEMENT,
+    Population,
+    Previous,
+    optimize,
+)
 from agentic_jade.entrypoints.bench import run_benchmark
 
 
@@ -32,19 +39,23 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 def _run(args: argparse.Namespace) -> None:
     objective, lower, upper, vectorized = _objective(args)
-    result = minimize(
+    result = optimize(
         objective, lower, upper, name=args.name or args.objective, family=args.family,
-        description=args.description, budget=args.budget, advisor=args.advisor, model=args.model,
+        description=args.description, budget=args.budget, maximize=args.maximize,
+        improvement=args.improvement / 100 if args.improvement else None, advisor=args.advisor, model=args.model,
         day=args.day, previous=_previous(args, len(lower)), history=None if args.no_history else args.history, seed=args.seed, reviews=args.reviews,
         target=args.target, vectorized=vectorized, workers=args.workers, pass_day=args.pass_day,
         on_decision=None if args.json else _show)
     if args.json:
         print(json.dumps({
-            "best": result.fitness, "x": result.x.tolist(), "evaluations": result.evals,
+            "best": result.fitness, "initial_best": result.initial_fitness, "stopped_by": result.stop_reason, "x": result.x.tolist(), "evaluations": result.evals,
             "seeded_points": result.warm_started,
             "decisions": [vars(d) for d in result.decisions]}, indent=2))
         return
-    print(f"\nBest value {result.fitness:.6g} after {result.evals} evaluations")
+    reason = {"improvement": f"it improved by {args.improvement:g}%", "budget": "all simulations are used",
+              "target": "the target is reached"}[result.stop_reason]
+    print(f"\nBest value {result.fitness:.6g}, from {result.initial_fitness:.6g} in the initial population")
+    print(f"Stopped after {result.evals} simulations because {reason}")
     print("x =", [float(f"{v:.6g}") for v in result.x])
 
 
@@ -107,7 +118,7 @@ def _history(args: argparse.Namespace) -> None:
     if not os.path.exists(args.history):
         raise InvalidProblem(f"no history at {args.history}")
     for r in SqliteHistory(args.history).latest(args.limit):
-        print(f"#{r.run_id} day {r.day} {r.problem} ({r.dim} variables): best {r.best_fitness:.6g} after "
+        print(f"#{r.run_id} day {r.day} {r.problem} ({r.dim} variables): best {-r.best_fitness if r.maximize else r.best_fitness:.6g} after "
               f"{r.evals} evaluations, population {len(r.population)}, {r.warm_started} seeded, {r.status}")
 
 
@@ -123,7 +134,7 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="agentic-jade", description=__doc__)
     commands = parser.add_subparsers(required=True)
 
-    run = commands.add_parser("run", help="minimize an objective")
+    run = commands.add_parser("run", help="optimize an objective")
     run.add_argument("objective", help=f"module:function, or a test function: {', '.join(FUNCTIONS)}")
     run.add_argument("--lower", type=float, nargs="+", help="one value for all variables, or one each (default: LOWER and UPPER in your module)")
     run.add_argument("--upper", type=float, nargs="+")
@@ -131,7 +142,11 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--vectorized", action="store_true", help="the objective takes the whole population")
     run.add_argument("--workers", type=int, default=1, help="simulations to run at the same time")
     run.add_argument("--pass-day", action="store_true", help="call the objective with day=<the day>")
-    run.add_argument("--budget", type=int, required=True, help="objective evaluations allowed")
+    run.add_argument("--budget", type=int, default=DEFAULT_BUDGET,
+                     help="stop after this many simulations (default: %(default)s)")
+    run.add_argument("--improvement", type=float, default=100 * DEFAULT_IMPROVEMENT, metavar="PERCENT",
+                     help="stop once this much better than the initial population (default: %(default)s, 0: never)")
+    run.add_argument("--maximize", action="store_true", help="look for the largest value, not the smallest")
     run.add_argument("--name", help="problem name for the history (default: the objective)")
     run.add_argument("--family", default="", help="group of related problems that may learn from each other")
     run.add_argument("--description", default="", help="what the advisor should know about the problem")

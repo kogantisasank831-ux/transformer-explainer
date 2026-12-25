@@ -1,6 +1,6 @@
 # agentic-jade
 
-Minimizes a function you cannot differentiate, with [JADE](https://troja.uksw.edu.pl/zasoby/SL2014-ZhangSanderson2009.pdf)
+Minimizes or maximizes a function you cannot differentiate, with [JADE](https://troja.uksw.edu.pl/zasoby/SL2014-ZhangSanderson2009.pdf)
 (adaptive differential evolution). Two things are added to the algorithm:
 
 - **Claude sets the hyperparameters.** It plans the run (population size, p, c, CR, F, archive, how much to reuse)
@@ -22,12 +22,12 @@ import agentic_jade
 def cost(x):                      # x is a numpy array; return one number to minimize
     return (x[0] - 3) ** 2 + (x[1] + 1) ** 2
 
-result = agentic_jade.minimize(
-    cost, lower=[-10, -10], upper=[10, 10], budget=2000,
+result = agentic_jade.optimize(
+    cost, lower=[-10, -10], upper=[10, 10],
     name="my-cost",               # later runs with this name learn from this one
     description="Smooth, two variables, cheap to evaluate.",
 )
-print(result.x, result.fitness)
+print(result.x, result.fitness, result.stop_reason)
 for decision in result.decisions:
     print(decision.stage, decision.source, decision.applied, decision.reason)
 ```
@@ -35,8 +35,8 @@ for decision in result.decisions:
 Or from the command line, with a test function or your own `module:function`:
 
 ```
-agentic-jade run rastrigin --budget 6000
-agentic-jade run my_module:cost --lower -10 --upper 10 --dim 2 --budget 2000
+agentic-jade run rastrigin --improvement 0 --budget 6000
+agentic-jade run my_module:cost --lower -10 --upper 10 --dim 2
 agentic-jade history
 agentic-jade bench --advisor rules
 ```
@@ -52,7 +52,10 @@ agentic-jade bench --advisor rules
   best, median and worst value, the settings, and what was changed during the run.
 - **Names:** use a new `name` when the objective changes. Give variants, such as the same model on new data, a common
   `family` and they learn from each other.
-- **To maximize,** return the negative value.
+- **When it stops:** at 5% better than the best of the initial population or after 5000 simulations, whichever comes first.
+  Change it with `improvement=0.1` or `None` and `budget=2000` (`--improvement 10` or `0`, `--budget 2000`). A first run starts
+  from random points, where 5% is reached quickly, so `improvement=None` is often better there.
+- **To maximize,** pass `maximize=True` (`--maximize`).
 - **What Claude sees:** the problem's name and description, its size, range widths, and numbers about runs. Never your code
   or any candidate solution.
 - **Calls:** one plus one per review, so five by default (`reviews=4`).
@@ -73,8 +76,8 @@ stream, 12 settings and conditions that change by day.
 
 ```
 cd examples
-agentic-jade run plant:cost --pass-day --workers 4 --budget 800 --day 2026-12-23
-agentic-jade run plant:cost --pass-day --workers 4 --budget 800 --day 2026-12-24 --previous 2026-12-23
+agentic-jade run plant:cost --pass-day --workers 4 --improvement 0 --day 2026-12-23
+agentic-jade run plant:cost --pass-day --workers 4 --day 2026-12-24 --previous 2026-12-23
 ```
 
 ## Results

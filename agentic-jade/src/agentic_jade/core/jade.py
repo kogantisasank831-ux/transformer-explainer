@@ -33,6 +33,7 @@ class Jade:
         self.failed_evals = 0
         self.generation = 0
         self.last_improvement = 0
+        self.initial_best = np.inf
         self.trials = 0
         self.successes = 0
         self.mu_history: list[tuple[float, float]] = []
@@ -46,24 +47,33 @@ class Jade:
         return self.x[int(self.fitness.argmin())].copy()
 
     @property
+    def improvement(self) -> float:
+        """How much better the best value is than at the start, as a share of the size of that value."""
+        if not np.isfinite(self.initial_best) or self.initial_best == 0:
+            return 0.0
+        return (self.initial_best - self.best) / abs(self.initial_best)
+
+    @property
     def diversity(self) -> float:
         """Mean standard deviation per variable, as a share of its range. Uniform sampling gives about 0.29."""
         return float((self.x.std(axis=0) / (self.problem.upper - self.problem.lower)).mean())
 
     def evaluate(self, x: Array) -> Array:
-        """BR-JADE-005: anything that is not a number counts as the worst possible value."""
+        """BR-JADE-005: anything that is not a finite number counts as the worst possible value."""
         values = np.asarray(self._evaluate(x), dtype=float).reshape(-1)
         if len(values) != len(x):
             raise InvalidProblem(f"the objective returned {len(values)} values for {len(x)} candidates")
         self.evals += len(x)
-        self.failed_evals += int((~np.isfinite(values)).sum())
-        return np.where(np.isnan(values), np.inf, values)
+        finite = np.isfinite(values)
+        self.failed_evals += int((~finite).sum())
+        return np.where(finite, values, np.inf)
 
     def initialize(self, population: Array) -> None:
         if population.shape != (self.pop_size, self.problem.dim):
             raise InvalidProblem("the initial population has the wrong shape")
         self.fitness = self.evaluate(population)
         self.x = population.copy()
+        self.initial_best = self.best
 
     def step(self, max_evals: int) -> None:
         """Run one generation. If fewer evaluations than individuals are left, only that many are tried."""
@@ -84,6 +94,8 @@ class Jade:
         self.x[:n][better] = trial[better]
         self.fitness[:n][better] = trial_fitness[better]
         self._adapt(cr[better], f[better])
+        if not np.isfinite(self.initial_best):  # the whole initial population failed
+            self.initial_best = self.best
 
         self.generation += 1
         self.trials += n

@@ -17,14 +17,15 @@ from agentic_jade.core.models import Array, BatchObjective
 
 
 @contextmanager
-def population_objective(objective: Callable[..., Any], workers: int = 1) -> Iterator[BatchObjective]:
+def population_objective(objective: Callable[..., Any], workers: int = 1, *,
+                         maximize: bool = False) -> Iterator[BatchObjective]:
     """Turn an objective for one candidate into one for a population (BR-JADE-005, BR-JADE-006).
 
     Separate processes also keep simulators apart that cannot run twice in one process, such as many DLLs.
     """
     if workers < 1:
         raise InvalidProblem("at least one worker is needed")
-    one = partial(_evaluate, objective)
+    one = partial(_evaluate, objective, -1.0 if maximize else 1.0)
     if workers == 1:
         yield lambda population: np.array([one(x) for x in population])
         return
@@ -40,8 +41,8 @@ def population_objective(objective: Callable[..., Any], workers: int = 1) -> Ite
         pool.shutdown(cancel_futures=True)
 
 
-def _evaluate(objective: Callable[..., Any], x: Array) -> float:
+def _evaluate(objective: Callable[..., Any], sign: float, x: Array) -> float:
     try:
-        return float(objective(x))
+        return sign * float(objective(x))
     except SimulationFailed:
         return math.inf

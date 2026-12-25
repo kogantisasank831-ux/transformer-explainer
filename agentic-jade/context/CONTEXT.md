@@ -8,6 +8,7 @@
 - Source: the request in the project thread of 2026-12-24, and the owner's message of the same day about previous populations.
 - Open questions, all for Sasank:
   - Q-001 (answered 2026-12-24): simulations can be Python functions, DLLs or anything else. Assume a Python function for now, on a hard problem that takes time to run. `examples/plant.py` stands in for it.
-  - Q-004: how long may one simulation take before it is given up? Defaults were tuned on test functions only.
+  - Q-004: how long may one single simulation take before it is given up? The rule for ending a run is settled (BR-STOP). Defaults were tuned on test functions only.
   - Q-002: is Claude the right LLM, and which model at which cost?
   - Q-003: may the previous population fill the whole initial population instead of at most half?
+  - Q-005: should the 5% rule also end a run that has no previous population? It does now.

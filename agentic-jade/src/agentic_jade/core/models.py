@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
@@ -29,6 +30,7 @@ class Problem:
 
     `name` identifies the objective, `family` groups variants of it, and `day` (YYYY-MM-DD) is the day the
     simulation stands for. Values are only comparable between runs of the same name and day.
+    Inside the core every objective is minimized; `maximize` records that the values were negated.
     """
 
     name: str
@@ -37,6 +39,7 @@ class Problem:
     family: str = ""
     description: str = ""
     day: str = ""
+    maximize: bool = False
 
     def __post_init__(self) -> None:
         lower = np.atleast_1d(np.asarray(self.lower, dtype=float))
@@ -55,6 +58,17 @@ class Problem:
     @property
     def dim(self) -> int:
         return len(self.lower)
+
+
+@dataclass(frozen=True)
+class StopRule:
+    """A run ends at whichever comes first (BR-STOP-001..003). None switches a rule off."""
+
+    budget: int
+    """Simulations allowed."""
+    improvement: float | None = None
+    """Share by which the best value must beat the best of the initial population: 0.05 is 5%."""
+    target: float | None = None
 
 
 @dataclass(frozen=True)
@@ -106,6 +120,7 @@ class Snapshot:
     segment_success_rate: float
     generations_without_improvement: int
     failed_evals: int = 0
+    initial_best: float = math.inf
 
 
 @dataclass(frozen=True)
@@ -150,6 +165,9 @@ class RunRecord:
     progress: list[tuple[int, float]] = field(default_factory=list)
     """A few (evaluations used, best value so far) pairs, first to last."""
     failed_evals: int = 0
+    initial_best: float = math.nan
+    stop_reason: str = ""
+    maximize: bool = False
     created_at: str = ""
     run_id: int | None = None
 

@@ -32,15 +32,20 @@ from agentic_jade.core.models import (
     RunRecord,
     Snapshot,
     StartPlan,
+    StopRule,
 )
 
 DEFAULT_MODEL = "claude-opus-5-6"
 MAX_RUNS_SHOWN = 12
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
-SYSTEM = f"""You tune JADE, an adaptive differential evolution optimizer, for one minimization run. \
-You are asked once before the run and again at a few review points. The number of objective evaluations is \
-fixed, so every choice is about spending them well.
+SYSTEM = f"""You tune JADE, an adaptive differential evolution optimizer, for one run. \
+You are asked once before the run and again at a few review points. All values you see are minimized, lower is \
+better; for an objective to maximize they are its negative.
+
+The run ends at the first of these: "budget" evaluations; the best value beats the best of the initial population \
+by the share "improvement" (0.05 is 5% of that first value's size); "target" is reached. null means the rule is \
+off. So spend evaluations well: when an improvement rule is set, reaching it in few evaluations is the goal.
 
 What the settings do:
 - pop_size: larger explores more but leaves fewer generations. The JADE paper uses 30 for up to 10 variables, \
@@ -62,7 +67,8 @@ How to read the data:
 - "same problem, same day" runs have comparable values. Compare them at similar evaluation counts.
 - "same problem, other day" and "same family" runs show how hard the problem is and which settings worked, but \
 their values are not comparable and their optimum may have moved.
-- A final population with low diversity had converged. One with high diversity ran out of budget.
+- A final population with low diversity had converged. One with high diversity was \
+stopped before that; "stopped_by" says why.
 - failed evaluations are candidates the simulation could not compute. Many of them mean that much of the \
 range is unusable, so good previous points are worth more and random restarts less.
 - One run is noisy evidence. Prefer a pattern over several runs to a single good result.
@@ -110,11 +116,11 @@ class ClaudeAdvisor:
         except anthropic.AnthropicError as error:
             raise AdvisorError(f"no Claude client: {error}", permanent=True) from error
 
-    def plan_start(self, problem: Problem, budget: int, runs: list[RunRecord]) -> StartPlan:
+    def plan_start(self, problem: Problem, stop: StopRule, runs: list[RunRecord]) -> StartPlan:
         a = self._ask(_Start, "Choose the settings for a new run.", {
             "problem": _describe(problem),
-            "budget_evaluations": budget,
-            "allowed_pop_size": [MIN_POP, max_population(budget)],
+            "stop_rule": asdict(stop),
+            "allowed_pop_size": [MIN_POP, max_population(stop.budget)],
             "paper_pop_size": paper_population(problem.dim),
             "previous_runs": [_summarize(r, problem) for r in runs[:MAX_RUNS_SHOWN]],
             "previous_runs_total": len(runs),
@@ -181,7 +187,7 @@ def _summarize(run: RunRecord, problem: Problem) -> dict[str, Any]:
         "evaluations": run.evals, "failed_evaluations": run.failed_evals,
         "progress": [list(entry) for entry in run.progress],
         "settings": asdict(run.params), "mean_mu_cr": run.learned_mu_cr, "mean_mu_f": run.learned_mu_f,
-        "seeded_points": run.warm_started,
+        "seeded_points": run.warm_started, "initial_best": run.initial_best, "stopped_by": run.stop_reason or None,
         "changes_at_reviews": [{"evals": d.evals, **d.applied} for d in run.decisions
                                if d.stage == "review" and d.applied],
     }

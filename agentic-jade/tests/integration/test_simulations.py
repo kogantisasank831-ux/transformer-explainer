@@ -6,7 +6,7 @@ import numpy as np
 import plant
 import pytest
 
-from agentic_jade import SimulationFailed, minimize
+from agentic_jade import SimulationFailed, optimize
 from agentic_jade.common.errors import InvalidProblem
 from agentic_jade.core.models import Problem
 from agentic_jade.entrypoints.api import SqliteHistory
@@ -30,8 +30,8 @@ def crashes(x):
 
 
 def run(objective, **options):
-    settings = {"name": "sim", "budget": 200, "advisor": "rules", "history": None, "seed": 1} | options
-    return minimize(objective, [-5, -5], [5, 5], **settings)
+    settings = {"name": "sim", "budget": 200, "improvement": None, "advisor": "rules", "history": None, "seed": 1} | options
+    return optimize(objective, [-5, -5], [5, 5], **settings)
 
 
 @pytest.mark.parametrize("workers", [1, 2])
@@ -96,7 +96,7 @@ def test_hot_plant_runs_away():
 
 
 def test_plant_on_the_command_line_uses_yesterdays_population(tmp_path, capsys):
-    base = ["run", "plant:cost", "--pass-day", "--workers", "2", "--budget", "60", "--advisor", "rules",
+    base = ["run", "plant:cost", "--pass-day", "--workers", "2", "--budget", "60", "--improvement", "0", "--advisor", "rules",
             "--seed", "1", "--history", str(tmp_path / "h.db")]
     assert main([*base, "--day", "2026-12-23"]) == 0
     assert main([*base, "--day", "2026-12-24", "--previous", "2026-12-23"]) == 0

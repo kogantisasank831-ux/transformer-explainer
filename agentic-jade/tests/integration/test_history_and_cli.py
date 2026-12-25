@@ -36,7 +36,7 @@ def test_lookup_by_problem_and_family(tmp_path):
 
 def test_python_api_learns_from_the_previous_run(tmp_path):
     def run(seed):
-        return agentic_jade.minimize(lambda x: float((x**2).sum()), [-5, -5], [5, 5], name="bowl", budget=300,
+        return agentic_jade.optimize(lambda x: float((x**2).sum()), [-5, -5], [5, 5], name="bowl", budget=300, improvement=None,
                                      advisor="rules", history=tmp_path / "h.db", seed=seed)
     first, second = run(1), run(2)
     assert first.warm_started == 0 and second.warm_started > 0
@@ -46,12 +46,12 @@ def test_choosing_the_previous_population(tmp_path):
     seen = []
 
     class Spy(RuleAdvisor):
-        def plan_start(self, problem, budget, runs):
+        def plan_start(self, problem, stop, runs):
             seen.append([(r.day, r.run_id) for r in runs])
-            return super().plan_start(problem, budget, runs)
+            return super().plan_start(problem, stop, runs)
 
     def run(day, previous=None, name="bowl"):
-        return agentic_jade.minimize(lambda x: float((x**2).sum()), [-5, -5], [5, 5], name=name, budget=100,
+        return agentic_jade.optimize(lambda x: float((x**2).sum()), [-5, -5], [5, 5], name=name, budget=100, improvement=None,
                                      advisor=Spy(), history=tmp_path / "h.db", day=day, previous=previous, seed=1)
 
     run("2026-12-22")
@@ -78,7 +78,7 @@ def test_choosing_the_previous_population(tmp_path):
 def test_cli_takes_a_population_file(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "population.csv").write_text("0.5,0.5,0.5\n0.1,0.1,0.02\n")
-    command = ["run", "sphere", "--dim", "2", "--budget", "100", "--advisor", "rules", "--json"]
+    command = ["run", "sphere", "--dim", "2", "--budget", "100", "--improvement", "0", "--advisor", "rules", "--json"]
     assert main([*command, "--previous-file", "population.csv", "--previous-file-day", "2026-12-23"]) == 0
     output = json.loads(capsys.readouterr().out)
     assert output["seeded_points"] == 5 and output["best"] <= 0.02 + 1e-12
@@ -91,7 +91,7 @@ def test_without_credentials_the_run_finishes_on_the_rules(tmp_path, monkeypatch
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
     p = problem()
-    result = agentic_jade.minimize(sphere, p.lower, p.upper, name="p", budget=300, history=None, vectorized=True)
+    result = agentic_jade.optimize(sphere, p.lower, p.upper, name="p", budget=300, improvement=None, history=None, vectorized=True)
     assert result.evals == 300
     assert "no Claude credentials" in result.decisions[0].source
 
@@ -99,7 +99,7 @@ def test_without_credentials_the_run_finishes_on_the_rules(tmp_path, monkeypatch
 def test_cli_runs_your_own_objective(tmp_path, monkeypatch, capsys):
     (tmp_path / "my_cli_objective.py").write_text("def cost(x):\n    return sum(v * v for v in x)\n")
     monkeypatch.chdir(tmp_path)
-    command = ["run", "my_cli_objective:cost", "--lower", "-1", "--upper", "1", "2", "--budget", "200",
+    command = ["run", "my_cli_objective:cost", "--lower", "-1", "--upper", "1", "2", "--budget", "200", "--improvement", "0",
                "--advisor", "rules", "--seed", "1", "--json"]
     assert main(command) == 0
     output = json.loads(capsys.readouterr().out)
@@ -129,3 +129,52 @@ def test_benchmark_makes_a_row_for_every_arm():
 def test_schema_file_matches_the_code():
     contract = Path(__file__).resolve().parents[2] / "contracts" / "run_history.sql"
     assert contract.read_text().endswith(SCHEMA)
+
+
+def test_defaults_are_five_percent_or_5000_simulations():
+    def run(objective):
+        return agentic_jade.optimize(objective, [-5] * 3, [5] * 3, name="s", advisor="plain", history=None, seed=1)
+
+    easy, hopeless = run(lambda x: 10 + float((x**2).sum())), run(lambda x: 1.0)
+    assert easy.stop_reason == "improvement" and easy.fitness <= 0.95 * easy.initial_fitness
+    assert hopeless.stop_reason == "budget" and hopeless.evals == 5000
+
+
+@pytest.mark.parametrize("vectorized", [False, True])
+def test_maximizing(tmp_path, vectorized):
+    def hill(x):
+        return 100 - (x**2).sum(axis=-1)
+
+    def run(**options):
+        settings = {"name": "hill", "maximize": True, "advisor": "rules", "history": tmp_path / "h.db", "seed": 1,
+                    "vectorized": vectorized}
+        return agentic_jade.optimize(hill, [-9] * 3, [9] * 3, **(settings | options))
+
+    first = run(improvement=None, budget=600)
+    assert first.fitness == pytest.approx(100, abs=0.5) and first.fitness >= first.initial_fitness
+    assert first.population_values[0] == first.fitness == first.trace[-1][1]
+    second = run(target=99, previous=1)
+    assert second.stop_reason == "target" and second.fitness >= 99
+    own = agentic_jade.Population([[9, 9, 9], [1, 1, 1]], [-143, 97])
+    assert run(previous=own, budget=20).initial_fitness >= 97
+    with pytest.raises(InvalidProblem, match="other direction"):
+        run(previous=1, maximize=False)
+    assert run(maximize=False, budget=20).warm_started == 0
+
+
+def test_failed_simulations_are_worst_when_maximizing():
+    def fragile(x):
+        if x[0] > 0:
+            raise agentic_jade.SimulationFailed("no")
+        return float(x[0])
+
+    result = agentic_jade.optimize(fragile, [-1], [1], name="f", maximize=True, advisor="rules", history=None, seed=1)
+    assert -1 < result.fitness <= 0
+
+
+def test_cli_says_why_it_stopped(tmp_path, capsys):
+    command = ["run", "sphere", "--advisor", "rules", "--seed", "1", "--no-history"]
+    assert main(command) == 0
+    assert "because it improved by 5%" in capsys.readouterr().out
+    assert main([*command, "--maximize", "--improvement", "0", "--budget", "100"]) == 0
+    assert "Stopped after 100 simulations because all simulations are used" in capsys.readouterr().out

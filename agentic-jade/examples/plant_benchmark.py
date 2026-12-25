@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import plant
 
-from agentic_jade import minimize
+from agentic_jade import optimize
 
 BUDGET = 800
 EARLIER = {"the same day": 0, "the day before": 1, "60 days before": 60}
@@ -23,7 +23,8 @@ def one_repeat(repeat: int) -> dict[str, tuple[float, float]]:
 
     with tempfile.TemporaryDirectory() as folder:
         def run(advisor, day, seed, budget=BUDGET, **options):
-            return minimize(plant.cost, plant.LOWER, plant.UPPER, name="plant", budget=budget, advisor=advisor,
+            return optimize(plant.cost, plant.LOWER, plant.UPPER, name="plant", budget=budget, improvement=None,
+                            advisor=advisor,
                             day=day, seed=seed, pass_day=True, history=Path(folder) / f"{seed}.db", **options)
 
         def summary(result):

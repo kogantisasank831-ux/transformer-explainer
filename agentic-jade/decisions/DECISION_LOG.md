@@ -12,3 +12,4 @@ Append-only, oldest first. Change a status with `log_decision.py status`; never 
 | 2026-12-24 | D-20261224-06 | Keep run history in a SQLite file | proposed | [2026-12-24-06-keep-run-history-in-a-sqlite-file.md](2026-12-24-06-keep-run-history-in-a-sqlite-file.md) |
 | 2026-12-24 | D-20261224-07 | Tie every run to a simulation day | proposed | [2026-12-24-07-tie-every-run-to-a-simulation-day.md](2026-12-24-07-tie-every-run-to-a-simulation-day.md) |
 | 2026-12-24 | D-20261224-08 | Develop against a slow plant simulation in Python | proposed | [2026-12-24-08-develop-against-a-slow-plant-simulation-in-python.md](2026-12-24-08-develop-against-a-slow-plant-simulation-in-python.md) |
+| 2026-12-25 | D-20261225-01 | Stop at 5 percent improvement or 5000 simulations | accepted | [2026-12-25-01-stop-at-5-percent-improvement-or-5000-simulations.md](2026-12-25-01-stop-at-5-percent-improvement-or-5000-simulations.md) |

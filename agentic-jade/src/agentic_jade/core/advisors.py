@@ -14,6 +14,7 @@ from agentic_jade.core.models import (
     RunRecord,
     Snapshot,
     StartPlan,
+    StopRule,
 )
 
 DEFAULT_SEED_FRACTION = 0.5
@@ -26,7 +27,7 @@ class Advisor(Protocol):
     def source(self) -> str:
         """Who made the latest decision."""
 
-    def plan_start(self, problem: Problem, budget: int, runs: list[RunRecord]) -> StartPlan: ...
+    def plan_start(self, problem: Problem, stop: StopRule, runs: list[RunRecord]) -> StartPlan: ...
 
     def review(self, problem: Problem, snapshot: Snapshot, decisions: list[Decision]) -> ReviewPlan: ...
 
@@ -36,7 +37,7 @@ class PlainAdvisor:
 
     source = "plain"
 
-    def plan_start(self, problem: Problem, budget: int, runs: list[RunRecord]) -> StartPlan:
+    def plan_start(self, problem: Problem, stop: StopRule, runs: list[RunRecord]) -> StartPlan:
         return StartPlan(HyperParams(paper_population(problem.dim)), 0.0, "Settings from the JADE paper.")
 
     def review(self, problem: Problem, snapshot: Snapshot, decisions: list[Decision]) -> ReviewPlan:
@@ -48,9 +49,9 @@ class RuleAdvisor:
 
     source = "rules"
 
-    def plan_start(self, problem: Problem, budget: int, runs: list[RunRecord]) -> StartPlan:
+    def plan_start(self, problem: Problem, stop: StopRule, runs: list[RunRecord]) -> StartPlan:
         # A short budget is better spent on more generations than on a large population.
-        pop_size = min(paper_population(problem.dim), max(10, budget // 100))
+        pop_size = min(paper_population(problem.dim), max(10, stop.budget // 100))
         if not runs:
             return StartPlan(HyperParams(pop_size), 0.0, "No previous runs, so the paper's settings are used.")
         return StartPlan(
@@ -74,15 +75,15 @@ class FallbackAdvisor:
         self._gave_up: str | None = None
         self.source = primary.source
 
-    def plan_start(self, problem: Problem, budget: int, runs: list[RunRecord]) -> StartPlan:
+    def plan_start(self, problem: Problem, stop: StopRule, runs: list[RunRecord]) -> StartPlan:
         if self._gave_up is None:
             try:
-                plan = self._primary.plan_start(problem, budget, runs)
+                plan = self._primary.plan_start(problem, stop, runs)
                 self.source = self._primary.source
                 return plan
             except AdvisorError as error:
                 self._note(error)
-        return self._backup.plan_start(problem, budget, runs)
+        return self._backup.plan_start(problem, stop, runs)
 
     def review(self, problem: Problem, snapshot: Snapshot, decisions: list[Decision]) -> ReviewPlan:
         if self._gave_up is None:

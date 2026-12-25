@@ -8,7 +8,7 @@ from agentic_jade.common.errors import AdvisorError, InvalidProblem
 from agentic_jade.core.advisors import FallbackAdvisor, PlainAdvisor, RuleAdvisor
 from agentic_jade.core.functions import sphere
 from agentic_jade.core.limits import limit_review, limit_start, paper_population
-from agentic_jade.core.models import HyperParams, ReviewPlan, Snapshot, StartPlan
+from agentic_jade.core.models import HyperParams, ReviewPlan, Snapshot, StartPlan, StopRule
 from agentic_jade.core.optimizer import optimize
 
 
@@ -20,7 +20,7 @@ class Scripted:
         self.plan = review or ReviewPlan("same")
         self.seen_runs, self.snapshots = [], []
 
-    def plan_start(self, problem, budget, runs):
+    def plan_start(self, problem, stop, runs):
         self.seen_runs = runs
         return self.start
 
@@ -51,14 +51,14 @@ def test_never_exceeds_the_budget(budget, restart):
         seen.append(len(x))
         return sphere(x) + 1
 
-    result = optimize(problem(), count, budget=budget, seed=0,
+    result = optimize(problem(), count, stop=StopRule(budget), seed=0,
                       advisor=Scripted(review=ReviewPlan("r", restart_fraction=restart)))
     assert sum(seen) == result.evals == budget
 
 
 def test_reviews_are_applied_and_recorded():
     advisor = Scripted(review=ReviewPlan("shake", mu_f=0.9, restart_fraction=0.25))
-    result = optimize(problem(), sphere, budget=1000, advisor=advisor, reviews=3, seed=0)
+    result = optimize(problem(), sphere, stop=StopRule(1000), advisor=advisor, reviews=3, seed=0)
     assert [d.stage for d in result.decisions] == ["start"] + ["review"] * 3
     assert result.decisions[1].applied == {"mu_f": 0.9, "restarted_points": 5}
     assert [s.evals for s in advisor.snapshots] == [250, 500, 750]
@@ -66,9 +66,9 @@ def test_reviews_are_applied_and_recorded():
 
 def test_second_run_starts_from_the_first():
     history = MemoryHistory()
-    first = optimize(problem(), sphere, budget=2000, advisor=Scripted(), history=history, seed=0)
+    first = optimize(problem(), sphere, stop=StopRule(2000), advisor=Scripted(), history=history, seed=0)
     advisor = Scripted()
-    second = optimize(problem(), sphere, budget=20, advisor=advisor, history=history, seed=1)
+    second = optimize(problem(), sphere, stop=StopRule(20), advisor=advisor, history=history, seed=1)
     assert first.warm_started == 0 and second.warm_started > 0
     assert len(advisor.seen_runs) == 1
     assert second.fitness <= first.fitness
@@ -77,8 +77,8 @@ def test_second_run_starts_from_the_first():
 def test_old_values_are_never_trusted():
     """The objective changed since the stored run; the seeded points must be scored again."""
     history = MemoryHistory()
-    optimize(problem(), sphere, budget=1000, advisor=Scripted(), history=history, seed=0)
-    result = optimize(problem(), lambda x: sphere(x) + 100, budget=1000, advisor=Scripted(), history=history, seed=0)
+    optimize(problem(), sphere, stop=StopRule(1000), advisor=Scripted(), history=history, seed=0)
+    result = optimize(problem(), lambda x: sphere(x) + 100, stop=StopRule(1000), advisor=Scripted(), history=history, seed=0)
     assert result.fitness >= 100
 
 
@@ -92,21 +92,21 @@ def test_interrupted_run_is_remembered():
         return sphere(x)
 
     with pytest.raises(RuntimeError):
-        optimize(problem(), breaks, budget=1000, advisor=Scripted(), history=history)
+        optimize(problem(), breaks, stop=StopRule(1000), advisor=Scripted(), history=history)
     assert history.records[0].status == "interrupted" and history.records[0].population
 
 
 def test_only_the_given_runs_are_used():
     history, advisor = MemoryHistory([run_record([([1, 1, 1], 3)])]), Scripted()
     chosen = run_record([([2, 2, 2], 12)])
-    optimize(problem(), sphere, budget=100, advisor=advisor, history=history, previous=[chosen], seed=0)
+    optimize(problem(), sphere, stop=StopRule(100), advisor=advisor, history=history, previous=[chosen], seed=0)
     assert advisor.seen_runs == [chosen]
     assert len(history.records) == 2
 
 
 def test_run_leaves_its_whole_population_and_progress():
     history = MemoryHistory()
-    result = optimize(problem(day="2026-12-24"), sphere, budget=1000, advisor=Scripted(), history=history, seed=0)
+    result = optimize(problem(day="2026-12-24"), sphere, stop=StopRule(1000), advisor=Scripted(), history=history, seed=0)
     [record] = history.records
     assert record.day == "2026-12-24"
     assert [q.fitness for q in record.population] == result.population_values.tolist()
@@ -115,18 +115,53 @@ def test_run_leaves_its_whole_population_and_progress():
 
 
 def test_target_stops_early():
-    assert optimize(problem(), sphere, budget=5000, advisor=PlainAdvisor(), target=1.0, seed=0).evals < 5000
+    assert optimize(problem(), sphere, stop=StopRule(5000, target=1.0), advisor=PlainAdvisor(), seed=0).evals < 5000
+
+
+@pytest.mark.parametrize("offset", [100.0, -10_000.0])
+def test_stops_at_the_wanted_improvement(offset):
+    result = optimize(problem(), lambda x: sphere(x) + offset, stop=StopRule(5000, improvement=0.05),
+                      advisor=PlainAdvisor(), seed=0)
+    if offset > 0:
+        assert result.stop_reason == "improvement" and result.evals < 5000
+        assert result.fitness <= 0.95 * result.initial_fitness < result.trace[-2][1]
+    else:  # nothing is 5% better than the start, so only the budget ends the run
+        assert result.stop_reason == "budget" and result.evals == 5000
+
+
+def test_improvement_of_a_negative_value():
+    result = optimize(problem(), lambda x: 50 * sphere(x) - 10_000, stop=StopRule(5000, improvement=0.01),
+                      advisor=PlainAdvisor(), seed=0)
+    assert result.initial_fitness < 0 and result.stop_reason == "improvement"
+    assert result.fitness <= 1.01 * result.initial_fitness
+
+
+def test_improvement_counts_from_the_first_value_when_the_initial_population_fails():
+    calls = []
+
+    def fails_first(x):
+        calls.append(1)
+        return np.full(len(x), np.inf) if len(calls) == 1 else sphere(x) + 100
+
+    result = optimize(problem(), fails_first, stop=StopRule(5000, improvement=0.05), advisor=PlainAdvisor(), seed=0)
+    assert np.isfinite(result.initial_fitness) and result.stop_reason == "improvement"
+
+
+def test_improvement_must_be_positive():
+    for value in (0.0, -1.0, float("nan")):
+        with pytest.raises(InvalidProblem):
+            optimize(problem(), sphere, stop=StopRule(100, improvement=value), advisor=PlainAdvisor())
 
 
 def test_same_seed_same_result():
-    a, b = (optimize(problem(), sphere, budget=500, advisor=RuleAdvisor(), seed=3) for _ in range(2))
+    a, b = (optimize(problem(), sphere, stop=StopRule(500), advisor=RuleAdvisor(), seed=3) for _ in range(2))
     assert a.fitness == b.fitness and (a.x == b.x).all()
 
 
 @pytest.mark.parametrize(("permanent", "calls"), [(True, 1), (False, 5)])
 def test_run_goes_on_when_the_llm_fails(permanent, calls):
     llm = Failing(permanent)
-    result = optimize(problem(), sphere, budget=1000, advisor=FallbackAdvisor(llm, RuleAdvisor()), seed=0)
+    result = optimize(problem(), sphere, stop=StopRule(1000), advisor=FallbackAdvisor(llm, RuleAdvisor()), seed=0)
     assert llm.calls == calls
     assert all(d.source == "rules (llm failed: down)" for d in result.decisions)
 
@@ -162,7 +197,7 @@ def test_rules_restart_only_a_collapsed_stalled_search():
 
 def test_bad_settings_are_rejected():
     with pytest.raises(InvalidProblem):
-        optimize(problem(), sphere, budget=5, advisor=PlainAdvisor())
+        optimize(problem(), sphere, stop=StopRule(5), advisor=PlainAdvisor())
     with pytest.raises(InvalidProblem):
         problem(half=-1.0)
     with pytest.raises(InvalidProblem):

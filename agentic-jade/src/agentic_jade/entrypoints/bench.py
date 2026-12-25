@@ -12,7 +12,7 @@ import numpy as np
 
 from agentic_jade.adapters.sqlite_history import SqliteHistory
 from agentic_jade.core.functions import FUNCTIONS, shifted
-from agentic_jade.core.models import Problem
+from agentic_jade.core.models import Problem, StopRule
 from agentic_jade.core.optimizer import optimize
 from agentic_jade.entrypoints.api import make_advisor
 
@@ -71,8 +71,8 @@ def _error(name: str, dim: int, budget: int, advisor: str, model: str | None, di
             old = shift + step if distance < 0.1 else np.where(shift > 0, shift - abs(step), shift + abs(step))
             for i in range(PREVIOUS_RUNS):
                 optimize(Problem(f"{name}-before", -bounds, bounds, family=name), shifted(function, old),
-                         budget=budget, advisor=make_advisor("plain"), history=history, seed=1000 * repeat + i)
-        result = optimize(problem, shifted(function, shift), budget=budget, advisor=make_advisor(advisor, model),
+                         stop=StopRule(budget), advisor=make_advisor("plain"), history=history, seed=1000 * repeat + i)
+        result = optimize(problem, shifted(function, shift), stop=StopRule(budget), advisor=make_advisor(advisor, model),
                           history=history, seed=repeat)
     early = min(value for evals, value in result.trace if evals <= max(budget // 5, result.trace[0][0]))
     return result.fitness, early

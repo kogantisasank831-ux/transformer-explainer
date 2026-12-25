@@ -25,7 +25,7 @@ def relevant_runs(problem: Problem, runs: list[RunRecord]) -> list[RunRecord]:
     def newest(run: RunRecord) -> tuple[str, str, int]:
         return run.day, run.created_at, run.run_id or 0
 
-    usable = [r for r in runs if r.dim == problem.dim]
+    usable = [r for r in runs if r.dim == problem.dim and r.maximize == problem.maximize]
     same_day = sorted((r for r in usable if is_comparable(problem, r)), key=lambda r: r.best_fitness)
     other_days = [r for r in usable if r.problem == problem.name and not is_comparable(problem, r)]
     family = [r for r in usable if problem.family and r.family == problem.family and r.problem != problem.name]
@@ -91,6 +91,8 @@ def provided_population(problem: Problem, x: Array, values: Array | None = None,
     x = np.atleast_2d(np.asarray(x, dtype=float))
     if x.shape[1] != problem.dim or not len(x) or not np.isfinite(x).all():
         raise InvalidProblem(f"the previous population needs rows of {problem.dim} finite numbers")
+    if values is not None and problem.maximize:
+        values = -np.asarray(values, dtype=float)
     if values is None:  # keep the caller's order; without values nothing can be ranked
         points, best = [Point(row.tolist(), math.nan) for row in x], math.nan
     else:
@@ -102,4 +104,5 @@ def provided_population(problem: Problem, x: Array, values: Array | None = None,
     return RunRecord(
         problem=problem.name, family=problem.family, lower=problem.lower.tolist(), upper=problem.upper.tolist(),
         budget=0, evals=0, seed=None, status="provided", best_fitness=best, params=None, learned_mu_cr=math.nan,
-        learned_mu_f=math.nan, warm_started=0, population=points, decisions=[], day=check_day(day) if day else "")
+        learned_mu_f=math.nan, warm_started=0, population=points, decisions=[], day=check_day(day) if day else "",
+        maximize=problem.maximize)

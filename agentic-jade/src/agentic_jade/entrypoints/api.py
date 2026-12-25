@@ -1,10 +1,10 @@
-"""The Python API: `minimize` wires an objective, an advisor and the run history together."""
+"""The Python API: `optimize` wires an objective, an advisor and the run history together."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from contextlib import nullcontext
-from dataclasses import dataclass
+from contextlib import AbstractContextManager, nullcontext
+from dataclasses import dataclass, replace
 from datetime import date
 from functools import partial
 from pathlib import Path
@@ -15,12 +15,15 @@ import numpy as np
 from agentic_jade.adapters.evaluation import population_objective
 from agentic_jade.adapters.sqlite_history import SqliteHistory
 from agentic_jade.common.errors import AdvisorError, InvalidProblem
+from agentic_jade.core import optimizer
 from agentic_jade.core.advisors import Advisor, FallbackAdvisor, PlainAdvisor, RuleAdvisor
-from agentic_jade.core.models import Decision, Problem, RunRecord, check_day
-from agentic_jade.core.optimizer import RunResult, optimize
+from agentic_jade.core.models import BatchObjective, Decision, Problem, RunRecord, StopRule, check_day
+from agentic_jade.core.optimizer import RunResult
 from agentic_jade.core.warm_start import provided_population
 
 DEFAULT_HISTORY = "jade_history.db"
+DEFAULT_BUDGET = 5000
+DEFAULT_IMPROVEMENT = 0.05
 
 
 @dataclass(frozen=True)
@@ -68,14 +71,20 @@ class _Unavailable:
         raise self._error
 
 
-def minimize(objective: Callable[..., Any], lower: Sequence[float], upper: Sequence[float], *, name: str,
-             budget: int, family: str = "", description: str = "", advisor: str | Advisor = "claude",
+def optimize(objective: Callable[..., Any], lower: Sequence[float], upper: Sequence[float], *, name: str,
+             maximize: bool = False,
+             improvement: float | None = DEFAULT_IMPROVEMENT, budget: int = DEFAULT_BUDGET, target: float | None = None,
+             family: str = "", description: str = "", advisor: str | Advisor = "claude",
              model: str | None = None, day: str | date | None = None,
              previous: Previous | Sequence[Previous] | None = None, history: str | Path | None = DEFAULT_HISTORY, seed: int | None = None,
-             reviews: int = 4, target: float | None = None, vectorized: bool = False,
+             reviews: int = 4, vectorized: bool = False,
              workers: int = 1, pass_day: bool = False,
              on_decision: Callable[[Decision], None] | None = None) -> RunResult:
-    """Minimize `objective` within the bounds.
+    """Minimize `objective` within the bounds, or maximize it with `maximize=True`.
+
+    The run stops once the best value beats the best of the initial population by `improvement` (0.05 is 5%),
+    once `budget` simulations are used, or once `target` is reached, whichever comes first. `None` switches
+    off `improvement` or `target`.
 
     `name` is how later runs find this one, so use the same name for the same objective and a new name when
     the objective changes. Give variants a common `family` to let them learn from each other.
@@ -87,19 +96,30 @@ def minimize(objective: Callable[..., Any], lower: Sequence[float], upper: Seque
     with the keyword argument `day`. An objective raises `SimulationFailed` for a candidate it cannot compute.
     """
     problem = Problem(name, np.asarray(lower, float), np.asarray(upper, float), family, description,
-                      str(day or date.today()))
+                      str(day or date.today()), maximize)
     store = SqliteHistory(history) if history is not None else None
     if vectorized and workers != 1:
         raise InvalidProblem("a vectorized objective gets the whole population at once, so it cannot use workers")
     runs = None if previous is None else select_runs(problem, store, previous)
     if pass_day:
         objective = partial(objective, day=problem.day)
-    with nullcontext(objective) if vectorized else population_objective(objective, workers) as evaluate:
-        return optimize(
-            problem, evaluate, budget=budget,
+    sign = -1.0 if maximize else 1.0
+    context: AbstractContextManager[BatchObjective]
+    if vectorized:
+        context = nullcontext(lambda x: sign * np.asarray(objective(x), dtype=float))
+    else:
+        context = population_objective(objective, workers, maximize=maximize)
+    with context as evaluate:
+        result = optimizer.optimize(
+            problem, evaluate,
+            stop=StopRule(budget, improvement, None if target is None else sign * target),
             advisor=make_advisor(advisor, model) if isinstance(advisor, str) else advisor,
-            history=store, previous=runs, seed=seed, reviews=reviews, target=target, on_decision=on_decision,
+            history=store, previous=runs, seed=seed, reviews=reviews, on_decision=on_decision,
         )
+    if not maximize:
+        return result
+    return replace(result, fitness=-result.fitness, initial_fitness=-result.initial_fitness,
+                   population_values=-result.population_values, trace=[(n, -best) for n, best in result.trace])
 
 
 def select_runs(problem: Problem, store: SqliteHistory | None,
@@ -121,13 +141,16 @@ def select_runs(problem: Problem, store: SqliteHistory | None,
                                           and not (problem.family and run.family == problem.family)):
                 raise InvalidProblem(f"run {choice} belongs to {run.problem} with {run.dim} variables; "
                                      "give both problems the same family to reuse it")
+            if run.maximize != problem.maximize:
+                raise InvalidProblem(f"run {choice} was optimized in the other direction")
             found = [run]
         elif choice == "same-day":  # the first run of a day has nothing to start from, which is fine
             found = store.runs_of_day(problem, problem.day)
         else:
             day = check_day(str(choice))
             found = store.runs_of_day(problem, day)
-            if not found:
+            if not any(run.maximize == problem.maximize for run in found):
                 raise InvalidProblem(f"there is no stored run of {problem.name} for {day}")
+        found = [run for run in found if run.maximize == problem.maximize]
         runs |= {run.run_id: run for run in found}
     return list(runs.values())
