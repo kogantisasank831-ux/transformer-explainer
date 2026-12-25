@@ -39,6 +39,8 @@ def model(monkeypatch: Any) -> Iterator[Model]:
     state = Model()
 
     class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"  # as real providers: a dropped connection differs from the end
+
         def log_message(self, *args: Any) -> None:
             pass
 
@@ -53,28 +55,36 @@ def model(monkeypatch: Any) -> Iterator[Model]:
                 message = {"role": "assistant", "content": "".join(pieces)}
                 choices = [{"index": 0, "message": message, "finish_reason": "stop"}]
                 body = {**base, "object": "chat.completion", "choices": choices, "usage": usage}
+                encoded = json.dumps(body).encode()
                 self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(encoded)))
                 self.end_headers()
-                self.wfile.write(json.dumps(body).encode())
+                self.wfile.write(encoded)
                 return
             self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Transfer-Encoding", "chunked")
             self.end_headers()
+
+            def write(text: str) -> None:
+                self.wfile.write(f"{len(text.encode()):x}\r\n{text}\r\n".encode())
+                self.wfile.flush()
 
             def send(delta: dict[str, Any] | None, finish: str | None = None, **more: Any) -> None:
                 choices = [] if delta is None else [{"index": 0, "delta": delta, "finish_reason": finish}]
                 body = {**base, "object": "chat.completion.chunk", "choices": choices, **more}
-                self.wfile.write(f"data: {json.dumps(body)}\n\n".encode())
-                self.wfile.flush()
+                write(f"data: {json.dumps(body)}\n\n")
 
             for number, piece in enumerate(pieces):
                 if number == 1 and state.gate is not None:
                     state.gate.wait(10)
                 if piece is BREAK:
+                    self.close_connection = True
                     return
                 send({"role": "assistant", "content": piece})
             send({}, "stop")
             send(None, usage=usage)
-            self.wfile.write(b"data: [DONE]\n\n")
+            write("data: [DONE]\n\n")
+            write("")
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server.daemon_threads = True
@@ -112,7 +122,7 @@ RAILS = {"enabled": True, "stages": ["answer"]}
 @pytest.fixture
 def folder(tmp_path: Path) -> Path:
     (tmp_path / "context").mkdir()
-    (tmp_path / "context" / "leave.md").write_text("Employees get 20 days of leave.")
+    (tmp_path / "context" / "leave.md").write_text("Employees get 20 days of leave.", encoding="utf-8")
     return tmp_path
 
 
@@ -269,7 +279,9 @@ def client(base: Path, cfg: Config) -> Any:
 
     from configurable_rag.api import create_app
 
-    (base / "rag.yaml").write_text(yaml.safe_dump(cfg.model_dump(mode="json", exclude_defaults=True)))
+    (base / "rag.yaml").write_text(
+        yaml.safe_dump(cfg.model_dump(mode="json", exclude_defaults=True)), encoding="utf-8"
+    )
     return TestClient(create_app(base / "rag.yaml"))
 
 

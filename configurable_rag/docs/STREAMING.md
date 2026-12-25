@@ -101,6 +101,9 @@ data: {"type": "answer", "answer": {"status": "answered", "answer": "Employees g
 - When the reader leaves, the question is still finished and recorded.
 - The API key must stay on your server, as with every call; see [ACCESS.md](ACCESS.md).
 
+A connection that breaks off is noticed, and the answer starts again or fails. With the tested LiteLLM version 1.102.1, a server
+that ends the stream normally in the middle of an answer is not noticed: the short answer counts as complete.
+
 If a provider does not report tokens for streamed answers, LiteLLM estimates them, and the estimate is recorded.
 A gateway of your own streams when it has a method `stream(alias, messages, budget, progress)`; otherwise answers
 appear whole. `POST /requests/{id}/resume` does not stream.
