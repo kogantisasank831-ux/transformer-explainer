@@ -84,7 +84,8 @@ better. Raw losses per day: [results/plant_24_days.json](results/plant_24_days.j
 - No run converged: results still differ a lot from run to run, so more simulations would help.
 - An earlier day's best settings can be unusable today, for example when the catalyst is fresher. They are always simulated again.
 
-`--claude` adds the same arms with Claude as the advisor (15 calls per day, 360 for 24 days). It has not been run yet.
+`--advisor claude`, or `--advisor llm --model NAME --base-url URL`, adds the same arms with that model as the advisor (about 15 calls per day, 360
+for 24 days). It has not been run yet.
 
 ## The stop rule on the plant
 
@@ -117,4 +118,4 @@ This is why a first run ignores the 5%. Before that decision it stopped there to
 
 The first run stopped while it still made a loss, because random settings are easy to beat by 5%. The profit then built up over days.
 
-Not measured: Claude as the advisor, and any real simulator.
+Not measured: a language model as the advisor, and any real simulator.

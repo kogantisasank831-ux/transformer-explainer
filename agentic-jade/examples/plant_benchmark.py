@@ -1,10 +1,11 @@
 """What are previous populations worth on the plant? Takes a few minutes on 4 cores.
 
     python examples/plant_benchmark.py --repeats 24 --out results.json
-    python examples/plant_benchmark.py --repeats 24 --out claude.json --claude
+    python examples/plant_benchmark.py --repeats 24 --out claude.json --advisor claude
+    python examples/plant_benchmark.py --repeats 24 --out llm.json --advisor llm --model NAME --base-url URL
 
-With --claude, Claude sets the hyperparameters in three more arms, each beside the same arm with the rules. That is
-15 calls for each repeat. The comparison ends when Claude does not answer, so that rules never pass for Claude.
+With --advisor, a language model sets the hyperparameters in three more arms, each beside the same arm with the rules. That is
+15 calls for each repeat. The comparison ends when the model does not answer, so that rules never pass for it.
 """
 
 import argparse
@@ -12,6 +13,7 @@ import json
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date, timedelta
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -25,7 +27,7 @@ DESCRIPTION = ("Loss per hour of a simulated chemical plant with three cooled re
                "Many settings make a bed run away; those simulations fail. Conditions change a little every day.")
 
 
-def one_repeat(repeat: int, llm: str | None = None) -> dict[str, tuple[float, float]]:
+def one_repeat(repeat: int, source: str | None = None, **llm: str | None) -> dict[str, tuple[float, float]]:
     today = date(2026, 1, 10) + timedelta(days=37 * repeat)
 
     with tempfile.TemporaryDirectory() as folder:
@@ -51,12 +53,12 @@ def one_repeat(repeat: int, llm: str | None = None) -> dict[str, tuple[float, fl
             earlier = today - timedelta(days=distance)
             run("plain", earlier, seed)
             results[f"rules, population of {label}"] = summary(run("rules", today, seed, previous=1))
-            if llm and distance == 1:
-                results[f"{llm}, population of {label}"] = summary(run(llm, today, seed, previous=1))
-        if llm:
-            results[f"{llm}, no history"] = summary(run(llm, today, 100 * repeat + 1, history=None))
-            results[f"{llm}, no history, twice the evaluations"] = summary(
-                run(llm, today, 100 * repeat + 3, 2 * BUDGET, history=None))
+            if source and distance == 1:
+                results[f"{source}, population of {label}"] = summary(run(source, today, seed, previous=1, **llm))
+        if source:
+            results[f"{source}, no history"] = summary(run(source, today, 100 * repeat + 1, history=None, **llm))
+            results[f"{source}, no history, twice the evaluations"] = summary(
+                run(source, today, 100 * repeat + 3, 2 * BUDGET, history=None, **llm))
         return results
 
 
@@ -64,11 +66,14 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repeats", type=int, default=8)
     parser.add_argument("--out", type=Path, help="file for the raw results")
-    parser.add_argument("--claude", action="store_true", help="add the arms in which Claude is the advisor")
+    parser.add_argument("--advisor", choices=["claude", "llm"], help="add the arms in which this model decides")
+    parser.add_argument("--model")
+    parser.add_argument("--base-url")
     args = parser.parse_args()
     repeats = args.repeats
+    job = partial(one_repeat, source=args.advisor, model=args.model, base_url=args.base_url)
     with ProcessPoolExecutor() as pool:
-        results = list(pool.map(one_repeat, range(repeats), ["claude" if args.claude else None] * repeats))
+        results = list(pool.map(job, range(repeats)))
     if args.out:
         args.out.write_text(json.dumps(results, indent=1))
     print(f"| Arm | Median profit per hour after {BUDGET // 4} | at the end | Worst | Beats plain JADE |")

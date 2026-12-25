@@ -13,6 +13,7 @@ from typing import Any
 import numpy as np
 
 from agentic_jade.adapters.evaluation import population_objective
+from agentic_jade.adapters.llm_advisor import Ask, LLMAdvisor
 from agentic_jade.adapters.sqlite_history import SqliteHistory
 from agentic_jade.common.errors import AdvisorError, InvalidProblem
 from agentic_jade.core import optimizer
@@ -38,31 +39,46 @@ class Population:
 Previous = str | date | int | Population
 
 
-def make_advisor(name: str, model: str | None = None) -> Advisor:
-    """'claude' (falls back to the rules), 'rules', or 'plain' for the paper's fixed settings."""
+def make_advisor(name: str | Ask, model: str | None = None, base_url: str | None = None) -> Advisor:
+    """'claude', 'llm' for any other model, 'rules', 'plain' for the paper's fixed settings, or your own function.
+
+    'llm' needs a model name, and a base_url unless it is a model of OpenAI. A function gets the system prompt and
+    the message and returns the model's text. When a model fails, the rules take over.
+    """
+    if not isinstance(name, str):
+        return FallbackAdvisor(LLMAdvisor(name, model or "llm"), RuleAdvisor())
+    if name != "llm" and base_url:
+        raise InvalidProblem("a base_url needs advisor='llm'")
     if name == "plain":
         return PlainAdvisor()
     if name == "rules":
         return RuleAdvisor()
-    if name != "claude":
-        raise InvalidProblem(f"unknown advisor {name!r}: use claude, rules or plain")
+    primary: Advisor
     try:
-        from agentic_jade.adapters.claude_advisor import DEFAULT_MODEL, ClaudeAdvisor
+        if name == "claude":
+            from agentic_jade.adapters.claude_advisor import DEFAULT_MODEL, ClaudeAdvisor
+
+            primary = ClaudeAdvisor(model or DEFAULT_MODEL)
+        elif name == "llm":
+            if not model:
+                raise InvalidProblem("the llm advisor needs a model name")
+            from agentic_jade.adapters.openai_advisor import OpenAICompatibleAdvisor
+
+            primary = OpenAICompatibleAdvisor(model, base_url)
+        else:
+            raise InvalidProblem(f"unknown advisor {name!r}: use claude, llm, rules or plain")
     except ImportError as error:
-        raise InvalidProblem("the claude advisor needs: pip install 'agentic-jade[claude]'") from error
-    try:
-        return FallbackAdvisor(ClaudeAdvisor(model or DEFAULT_MODEL), RuleAdvisor())
+        raise InvalidProblem(f"the {name} advisor needs: pip install 'agentic-jade[{name}]'") from error
     except AdvisorError as error:
-        return FallbackAdvisor(_Unavailable(error), RuleAdvisor())
+        primary = _Unavailable(error, model or name)
+    return FallbackAdvisor(primary, RuleAdvisor())
 
 
 class _Unavailable:
     """Stands in for an advisor that could not be set up, so that the reason shows up in the decisions."""
 
-    source = "claude"
-
-    def __init__(self, error: AdvisorError) -> None:
-        self._error = error
+    def __init__(self, error: AdvisorError, source: str) -> None:
+        self._error, self.source = error, source
 
     def plan_start(self, *_: Any) -> Any:
         raise self._error
@@ -74,8 +90,8 @@ class _Unavailable:
 def optimize(objective: Callable[..., Any], lower: Sequence[float], upper: Sequence[float], *, name: str,
              maximize: bool = False,
              improvement: float | None = DEFAULT_IMPROVEMENT, budget: int = DEFAULT_BUDGET, target: float | None = None,
-             family: str = "", description: str = "", advisor: str | Advisor = "claude",
-             model: str | None = None, day: str | date | None = None,
+             family: str = "", description: str = "", advisor: str | Ask | Advisor = "claude",
+             model: str | None = None, base_url: str | None = None, day: str | date | None = None,
              previous: Previous | Sequence[Previous] | None = None, history: str | Path | None = DEFAULT_HISTORY, seed: int | None = None,
              reviews: int = 4, vectorized: bool = False,
              workers: int = 1, pass_day: bool = False,
@@ -92,6 +108,8 @@ def optimize(objective: Callable[..., Any], lower: Sequence[float], upper: Seque
     `day` is the day the simulation stands for (default: today). `previous` says which earlier populations to
     use, and then only those are used: "same-day", a day such as "2026-12-23", the number of a stored run, a
     `Population`, or a list of these. Without it, all stored runs of the problem count, this day's first.
+    `advisor` decides the hyperparameters: "claude"; "llm" with a `model` and, for anything but OpenAI, the
+    `base_url` of an OpenAI-compatible API; "rules"; "plain"; or a function from system prompt and message to text.
     `history=None` runs without memory. `vectorized=True` passes the whole population, one row each.
     `workers` simulations run at the same time, each in its own process. `pass_day=True` calls the objective
     with the keyword argument `day`. An objective raises `SimulationFailed` for a candidate it cannot compute.
@@ -110,11 +128,13 @@ def optimize(objective: Callable[..., Any], lower: Sequence[float], upper: Seque
         context = nullcontext(lambda x: sign * np.asarray(objective(x), dtype=float))
     else:
         context = population_objective(objective, workers, maximize=maximize)
+    chosen = (make_advisor(advisor, model, base_url) if isinstance(advisor, str) or callable(advisor)
+              else advisor)
     with context as evaluate:
         result = optimizer.optimize(
             problem, evaluate,
             stop=StopRule(budget, improvement, None if target is None else sign * target),
-            advisor=make_advisor(advisor, model) if isinstance(advisor, str) else advisor,
+            advisor=chosen,
             history=store, previous=runs, seed=seed, reviews=reviews, on_decision=on_decision,
         )
     if not maximize:

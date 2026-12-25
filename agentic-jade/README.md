@@ -3,7 +3,7 @@
 Minimizes or maximizes a function you cannot differentiate, with [JADE](https://troja.uksw.edu.pl/zasoby/SL2014-ZhangSanderson2009.pdf)
 (adaptive differential evolution). Two things are added to the algorithm:
 
-- **Claude sets the hyperparameters.** It plans the run (population size, p, c, CR, F, archive, how much to reuse)
+- **A language model sets the hyperparameters.** Use Claude, any other model, or a local one. It plans the run (population size, p, c, CR, F, archive, how much to reuse)
   and reviews the search a few times, when it can change values or restart part of the population.
 - **Previous runs seed the next one.** Every run is stored, and its best points form part of the next initial population.
 
@@ -41,14 +41,14 @@ agentic-jade history
 agentic-jade bench --advisor rules
 ```
 
-- **Advisor:** `claude` (default), `rules` (offline, fixed rules) or `plain` (the paper's settings, no reuse; the baseline).
-  Without credentials or when Claude fails, the rules take over and the decision says so.
+- **Advisor:** `claude` (default), `llm` (any other model, see below), `rules` (offline, fixed rules) or `plain` (the paper's settings, no reuse; the baseline).
+  Without credentials or when the model fails, the rules take over and the decision says so.
 - **Previous population:** every run belongs to a simulation day, today unless you pass `day="2026-12-24"`. By default all
   stored runs count, that day's first. To use only certain ones, pass `previous=`: `"same-day"`, a day such as
   `"2026-12-23"`, a run number, your own `agentic_jade.Population(points, values, day)`, or a list of these. On the command
   line: `--day`, `--previous` and `--previous-file population.csv`. If the problem does not change from day to day, use one
   fixed `day` for all runs.
-- **What Claude learns from them:** the day, how the best value developed, how spread out the final population was, its
+- **What the model learns from them:** the day, how the best value developed, how spread out the final population was, its
   best, median and worst value, the settings, and what was changed during the run.
 - **Names:** use a new `name` when the objective changes. Give variants, such as the same model on new data, a common
   `family` and they learn from each other.
@@ -56,9 +56,31 @@ agentic-jade bench --advisor rules
   A first run, without points of previous runs, ignores the 5%, because random points are easy to beat. Change the numbers with
   `improvement=0.1` or `None` and `budget=2000` (`--improvement 10` or `0`, `--budget 2000`).
 - **To maximize,** pass `maximize=True` (`--maximize`).
-- **What Claude sees:** the problem's name and description, its size, range widths, and numbers about runs. Never your code
+- **What the model sees:** the problem's name and description, its size, range widths, and numbers about runs. Never your code
   or any candidate solution.
 - **Calls:** one plus one per review, so five by default (`reviews=4`).
+
+## Any language model
+
+`advisor="llm"` works with every model behind an OpenAI-compatible chat API, which many providers and local servers offer. Install it
+with `pip install -e '.[llm]'`.
+
+```python
+agentic_jade.optimize(cost, lower, upper, name="my-cost", advisor="llm", model="MODEL")          # OpenAI, reads OPENAI_API_KEY
+agentic_jade.optimize(cost, lower, upper, name="my-cost", advisor="llm", model="MODEL",
+                      base_url="http://localhost:11434/v1")                                     # for example Ollama
+```
+
+With a `base_url` the key is read from `LLM_API_KEY`, so an OpenAI key never reaches another provider. On the command line:
+`--advisor llm --model MODEL --base-url URL`. For anything else, pass your own function as the advisor. It gets the system prompt and
+the message, and returns the model's text:
+
+```python
+agentic_jade.optimize(cost, lower, upper, name="my-cost", advisor=lambda system, message: my_model(system, message))
+```
+
+Claude's answers are held to the schema by its API. Other models are asked for JSON in the prompt; an answer that does not fit is
+sent back once, and then the rules decide.
 
 ## Your simulation
 
@@ -85,7 +107,7 @@ agentic-jade run plant:cost --pass-day --workers 4 --day 2026-12-24 --previous 2
 With the paper's settings the JADE core reproduces the paper's results. Reusing runs reached the same quality
 much earlier when the optimum was the same or near, and cost little when it was far. On the plant, starting from the day
 before gave a clearly higher profit than a fresh run of the same length, and about the same as a fresh run of twice the length. See [docs/BENCHMARK.md](docs/BENCHMARK.md).
-**No run with the real Claude API has been made yet**, so its benefit over the fixed rules is unknown:
+**No run with a real language model has been made yet**, so its benefit over the fixed rules is unknown:
 `agentic-jade bench --advisor claude --repeats 5` measures it (500 calls).
 
 ## Test

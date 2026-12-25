@@ -42,7 +42,7 @@ def _run(args: argparse.Namespace) -> None:
     result = optimize(
         objective, lower, upper, name=args.name or args.objective, family=args.family,
         description=args.description, budget=args.budget, maximize=args.maximize,
-        improvement=args.improvement / 100 if args.improvement else None, advisor=args.advisor, model=args.model,
+        improvement=args.improvement / 100 if args.improvement else None, advisor=args.advisor, model=args.model, base_url=args.base_url,
         day=args.day, previous=_previous(args, len(lower)), history=None if args.no_history else args.history, seed=args.seed, reviews=args.reviews,
         target=args.target, vectorized=vectorized, workers=args.workers, pass_day=args.pass_day,
         on_decision=None if args.json else _show)
@@ -127,7 +127,7 @@ def _bench(args: argparse.Namespace) -> None:
     if unknown:
         raise InvalidProblem(f"unknown functions: {', '.join(sorted(unknown))}")
     print(run_benchmark(functions=args.functions, dim=args.dim, budget=args.budget, repeats=args.repeats,
-                        advisor=args.advisor, model=args.model))
+                        advisor=args.advisor, model=args.model, base_url=args.base_url))
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -157,8 +157,9 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--previous-file", metavar="CSV",
                      help="use this population: one point per row, optionally followed by its value")
     run.add_argument("--previous-file-day", default="", help="day the population in the file comes from")
-    run.add_argument("--advisor", choices=["claude", "rules", "plain"], default="claude")
-    run.add_argument("--model", help="Claude model ID")
+    run.add_argument("--advisor", choices=["claude", "llm", "rules", "plain"], default="claude")
+    run.add_argument("--model", help="model name, needed for llm")
+    run.add_argument("--base-url", help="address of an OpenAI-compatible API, for llm")
     run.add_argument("--reviews", type=int, default=4, help="advisor reviews during the run")
     run.add_argument("--target", type=float, help="stop once this value is reached")
     run.add_argument("--seed", type=int)
@@ -174,8 +175,9 @@ def _parser() -> argparse.ArgumentParser:
 
     bench = commands.add_parser("bench", help="compare an advisor with plain JADE")
     bench.add_argument("--functions", nargs="+", default=list(FUNCTIONS))
-    bench.add_argument("--advisor", choices=["claude", "rules"], default="rules")
+    bench.add_argument("--advisor", choices=["claude", "llm", "rules"], default="rules")
     bench.add_argument("--model")
+    bench.add_argument("--base-url")
     bench.add_argument("--dim", type=int, default=10)
     bench.add_argument("--budget", type=int, default=10_000)
     bench.add_argument("--repeats", type=int, default=25)

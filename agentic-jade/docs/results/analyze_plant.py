@@ -19,9 +19,9 @@ PAIRS = [
     ("{a}, population of the same day", "{a}, no history, twice the evaluations"),
     ("{a}, population of the day before", "{a}, no history, twice the evaluations"),
     ("{a}, population of 60 days before", "{a}, no history, twice the evaluations"),
-    ("claude, no history", "rules, no history"),
-    ("claude, no history, twice the evaluations", "rules, no history, twice the evaluations"),
-    ("claude, population of the day before", "rules, population of the day before"),
+    ("{m}, no history", "rules, no history"),
+    ("{m}, no history, twice the evaluations", "rules, no history, twice the evaluations"),
+    ("{m}, population of the day before", "rules, population of the day before"),
 ]
 
 
@@ -36,10 +36,10 @@ def main() -> None:
     rng = np.random.default_rng(0)
     print("\n| Arm | Against | Median difference | 95% interval | Better on | Wilcoxon p |\n|---|---|---|---|---|---|")
     done = set()
-    for name in ("rules", "claude"):
+    for name in ("rules", "claude", "llm"):
         for pair in PAIRS:
-            arm, other = (label.format(a=name) for label in pair)
-            if (arm, other) in done or arm not in profit or other not in profit:
+            arm, other = (label.format(a=name, m=name) for label in pair)
+            if arm == other or (arm, other) in done or arm not in profit or other not in profit:
                 continue
             done.add((arm, other))
             difference = profit[arm] - profit[other]
