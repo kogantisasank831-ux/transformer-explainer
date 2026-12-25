@@ -222,9 +222,12 @@ were not run; the owner accepted the last three as untested.
 
 ## Tests on GitHub, since 25 December 2026
 
-`.github/workflows/configurable-rag.yml` runs when the package changes: the unit tests on Linux (Python 3.12 and 3.13),
-Windows and macOS, the Ragas test in an installation of its own, and the database tests on PostgreSQL 17 with pgvector,
+`.github/workflows/configurable-rag.yml` runs when the package changes: the unit tests on Linux (Python 3.12 and 3.13)
+and Windows, the Ragas test in an installation of its own, and the database tests on PostgreSQL 17 with pgvector,
 Elasticsearch 8.19.3, Qdrant 1.19.0, MySQL 8.4, MariaDB 11.4 and MariaDB 11.8. The page of each run has its result.
+
+The unit tests also run on macOS, but only on main or when started by hand, because GitHub often has no free Mac. They had not
+run there when this was written. Intel Macs cannot install the tested versions: onnxruntime and cryptography have no files for them.
 
 The live and AI-written SQL tests passed on MySQL 8.4 and MariaDB 11.4 there for the first time.
 Real models, Docling, the local vision model and splitting by tokens are not part of it.

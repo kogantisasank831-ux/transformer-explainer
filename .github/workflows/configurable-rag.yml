@@ -31,11 +31,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Not on pull requests: GitHub often has no free Mac, and the check then fails for no fault in the code.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        python: ['3.12']
         include:
-          - {os: ubuntu-latest, python: '3.12'}
           - {os: ubuntu-latest, python: '3.13'}
-          - {os: windows-latest, python: '3.12'}
-          - {os: macos-latest, python: '3.12'}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
