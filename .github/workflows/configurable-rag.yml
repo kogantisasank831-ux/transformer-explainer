@@ -104,7 +104,7 @@ jobs:
       - name: Install the package with the tested versions
         run: >-
           python -m pip install --disable-pip-version-check -c constraints-tested.txt
-          -e '.[dev,llm,elasticsearch,qdrant,postgres,mysql,sql]'
+          -e '.[dev,llm,elasticsearch,qdrant,postgres,mysql,sql,api]'
       # This script fails, instead of skipping, when a server is missing.
       - name: Run the tests
         run: python scripts/run_integration.py tracking pgvector qdrant elasticsearch mysql mariadb mariadb-search

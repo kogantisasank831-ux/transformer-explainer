@@ -10,7 +10,7 @@ They do not touch other indexes/tables. Hosted model tests send synthetic policy
 From the package root:
 
 ```bash
-pip install '.[dev,llm,elasticsearch,qdrant,postgres,mysql,sql]'
+pip install '.[dev,llm,elasticsearch,qdrant,postgres,mysql,sql,api]'
 podman compose -f integration/compose.yaml up -d --wait postgres qdrant elasticsearch
 ```
 
