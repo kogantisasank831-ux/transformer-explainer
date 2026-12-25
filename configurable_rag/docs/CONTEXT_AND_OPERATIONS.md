@@ -121,7 +121,7 @@ Every request is recorded whether or not `monitoring` is enabled. The switch onl
 `rag.metrics(scope=...)`, `rag --config ... metrics --scope scope.json`, or authenticated `GET /metrics`.
 Results include counts by status, mean/p95 answer latency, model calls, provider-reported tokens, escalations, empty
 or failed retrievals, tool calls/errors and abstentions. Scope must match the answer request scope. Token usage
-unavailable from a provider is not estimated. There is no money estimate or dashboard.
+unavailable from a provider is not estimated, except for [streamed answers](STREAMING.md). There is no money estimate or dashboard.
 
 ## Feedback and real-data evaluation
 

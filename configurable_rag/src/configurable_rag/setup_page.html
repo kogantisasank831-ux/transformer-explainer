@@ -350,8 +350,13 @@ const TITLES = {
   RAG_PLANNING_ENABLED: "Plan before answering difficult questions", RAG_PLANNING_MODEL: "Model that plans. Empty: the AI model",
   RAG_PLANNING_STEPS_ENABLED: "Look up step by step", RAG_PLANNING_MAX_STEPS: "Most steps for one question",
   RAG_QUESTION_ROUTING_ENABLED: "Send each kind of question down its own route", RAG_ROUTER_MODEL: "Model that picks the route. Empty: the AI model",
+  RAG_CHAT_PAGE_ENABLED: "Chat page, to try it on this computer", RAG_CHAT_PAGE_PORT: "Port of the chat page",
+  RAG_STREAMING_ENABLED: "Show the answer while it is written", RAG_STREAMING_BEFORE_SOURCE_CHECK: "Do not wait for the source check",
 };
 const NOTES = {
+  RAG_CHAT_PAGE_ENABLED: "Shows each answer with its sources and the way it was found. Only this computer can open it, and whoever starts it chooses the name it asks with.",
+  RAG_STREAMING_ENABLED: "Shows each step at once, such as searching documents. The words appear one by one only when nothing has to check the finished answer: with guardrails on the answer, the answer check, JSON answers or required sources, it appears whole after the check.",
+  RAG_STREAMING_BEFORE_SOURCE_CHECK: "The words then appear at once although sources are required. If the finished answer names none, it is taken back. Guardrails and the answer check still come first.",
   RAG_PLANNING_ENABLED: "The AI splits the question into parts and chooses where to look for each. One more model call.",
   RAG_PLANNING_STEPS_ENABLED: "For questions where one lookup needs the result of another: first the product in an RFQ, then the warranty of that product. Slower, with one more AI call for each step.",
   RAG_QUESTION_ROUTING_ENABLED: "For example, the status of an RFQ goes straight to SQL, and “What is a PO?” is answered from what the AI model knows. Change or add routes in config/routes.yaml. With planning on, only the routes that say so are planned.",
@@ -615,6 +620,7 @@ function steps() {
   else if (on("RAG_SEARCH_ENABLED", v)) step("Search.", `python3 start.py retrieve "annual leave"`);
   if (mode !== "approved") step("See the SQL that the AI writes, and its rows.", `python3 start.py sql "Your question"`);
   if (on("RAG_GUARDRAILS_ENABLED", v)) step("See what the guardrails do with a text.", `python3 start.py guard "What does Ana earn?"`);
+  if (on("RAG_CHAT_PAGE_ENABLED", v)) step("Or ask on the chat page. It opens in your browser." + (on("RAG_ACCESS_ENABLED", v) ? " Say whose documents it may use." : ""), "python3 start.py chat" + (on("RAG_ACCESS_ENABLED", v) ? " --user alice" : ""));
   if (on("RAG_API_ENABLED", v)) step("Start the API.", "python3 start.py serve");
   $("steps").replaceChildren(...out);
   const names = extras(v).join(",");

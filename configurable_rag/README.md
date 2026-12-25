@@ -81,6 +81,7 @@ Original compressed evidence is returned separately for inspection. Live validat
 | Live data | Your own read-only SQL queries, [SQL that the AI writes](docs/SQL.md) for listed tables, or both; PostgreSQL, MySQL/MariaDB |
 | Routing | Explicit tool calls, or separately enabled model selection of approved tools |
 | Question routes | Optional: SQL, documents, the model's own knowledge or your own routes; see [docs/ROUTING.md](docs/ROUTING.md) |
+| Chat page and streaming | Optional: try it in the browser, and see answers while they are written; see [docs/STREAMING.md](docs/STREAMING.md) |
 | Guardrails | On the question, after retrieval, on the answer, or none: pattern rules, personal data, topic, injection and content checks, your own rules with [your own prompts](docs/GUARDRAILS.md), optional LiteLLM Proxy |
 | Intelligent decisions | Question decomposition, approved source/tool selection, clarification, evidence coverage/conflict checks and bounded targeted retrieval |
 | Additional options | Parent expansion, JSONL manifests, snapshot/incremental DB ingestion, JSON-schema output, built-in/Ragas evaluation |
@@ -220,7 +221,8 @@ rag --config examples/api.yaml serve
 `examples/api.yaml` reads the same SQLite demo index after the local ingestion quickstart. Enabled routes:
 `GET /health`, `POST /retrieve`, `POST /ask`, `POST /requests/{id}/resume`, `POST /tools/{name}`, `GET` and `DELETE /sessions/{id}`. With
 `api.documents.enabled`, also `POST /documents`, `POST /documents/upload` and `DELETE /documents/{id}`; see
-[docs/INGESTION.md](docs/INGESTION.md). Routes for disabled capabilities do not exist.
+[docs/INGESTION.md](docs/INGESTION.md). With `streaming.enabled`, also `POST /ask/stream`; see
+[docs/STREAMING.md](docs/STREAMING.md). Routes for disabled capabilities do not exist.
 All application endpoints require `Authorization: Bearer <key>`.
 
 ```bash
@@ -233,7 +235,7 @@ curl http://127.0.0.1:8000/retrieve \
 This initial API uses a deployment-level API key and optional static `api.trusted_scope`. For multiple tenant users,
 embed the SDK behind your existing identity layer and derive scope from verified identity. The API never accepts client
 scope in a request body; with [lists of people](docs/ACCESS.md), your server names the person in a header. It opens a path
-only inside the documents folder. There is no job queue or browser frontend.
+only inside the documents folder. There is no job queue. The [chat page](docs/STREAMING.md) is only for trying things out on your own computer.
 It creates an isolated pipeline per request; use remote model endpoints for efficient API serving. Local model reuse/pooling
 across API requests requires application lifecycle integration.
 

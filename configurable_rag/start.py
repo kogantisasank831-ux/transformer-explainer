@@ -30,7 +30,10 @@ def stop(message: str) -> None:
 
 
 def run(*command: object) -> None:
-    done = subprocess.run([str(part) for part in command], cwd=HERE)
+    try:
+        done = subprocess.run([str(part) for part in command], cwd=HERE)
+    except KeyboardInterrupt:  # Ctrl+C ends serve and chat
+        sys.exit(130)
     if done.returncode:
         sys.exit(done.returncode)
 

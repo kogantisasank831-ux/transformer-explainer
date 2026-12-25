@@ -87,8 +87,8 @@ rag.ask("How much annual leave?", scope=scope, request_id="order-page-7f3a91c2")
 Any server that shares the PostgreSQL database can resume the question, with these rules:
 
 - The scope must be the same as in the first attempt. Otherwise the request is unknown.
-- The settings and the package version must be the same. The `api`, `tracking`, `monitoring`, `feedback` and
-  `evaluation` sections may differ.
+- The settings and the package version must be the same. The `api`, `chat_page`, `streaming`, `tracking`,
+  `monitoring`, `feedback` and `evaluation` sections may differ.
 - After a crash, wait until the first attempt could no longer be running: `limits.request_deadline_seconds` plus
   30 seconds. Until then the reply is HTTP 429.
 - Each attempt gets a new deadline and a new allowance of model calls. Tokens, time and trace are added up in one audit
