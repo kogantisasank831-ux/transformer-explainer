@@ -48,6 +48,7 @@
 44. The fewest tokens a PDF page needs before OCR reads it again, chosen by the user.
 45. Question routes: SQL only, documents, the AI model's own knowledge, or your own, with a separate model for the router.
 46. A separate model for the planner, which can run for difficult questions only.
+47. Step-by-step lookup: the planner uses the result of one lookup in the next, up to a limit chosen by the user.
 
 The core has two direct dependencies: Pydantic and PyYAML. Other libraries are installed only for selected features.
 Confidence scores are quality signals, not guarantees of correctness. Custom scoring functions are registered in Python

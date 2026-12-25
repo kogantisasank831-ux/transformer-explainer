@@ -11,15 +11,22 @@ graph TD;
 	check -.-> write;
 	compose -.-> fetch;
 	compose -.-> gather;
+	compose -.-> next_step;
 	compose -.-> search;
 	fetch -.-> gather;
+	fetch -.-> next_step;
 	fetch -.-> search;
 	gather -.-> __end__;
 	gather -.-> review;
+	next_step -.-> compose;
+	next_step -.-> fetch;
+	next_step -.-> gather;
+	next_step -.-> search;
 	plan -.-> __end__;
 	plan -.-> compose;
 	plan -.-> fetch;
 	plan -.-> gather;
+	plan -.-> next_step;
 	plan -.-> search;
 	review -.-> __end__;
 	review -.-> search;
@@ -31,7 +38,8 @@ graph TD;
 	route -.-> plan;
 	route -.-> search;
 	route -.-> write;
-	search --> gather;
+	search -.-> gather;
+	search -.-> next_step;
 	understand --> route;
 	write -.-> check;
 	write -.-> plan;
@@ -45,6 +53,7 @@ graph TD;
 | `compose` | Writes SQL for the listed tables, checks it, and corrects it once if refused | `sql_mode` is `ai` or `both` and SQL is needed |
 | `fetch` | Runs the live queries | live data is needed |
 | `search` | Searches the documents, always with the scope filter | documents are needed |
+| `next_step` | Reads the results so far and plans the next lookups, or none | step-by-step planning is on and the planner made the plan |
 | `gather` | Reads the context files, fits the evidence into the context, and compresses it if that is on | evidence is needed |
 | `review` | Checks that the evidence covers the question; can search again | `evidence_check` is on |
 | `write` | Writes the answer | there is evidence, or the route uses what the model knows |

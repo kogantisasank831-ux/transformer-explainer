@@ -103,7 +103,7 @@ Duplicate queries are suppressed. Evidence is merged by chunk/parent identity; n
 space first. The checker sees exactly the context that will be sent to generation and reassesses after each round.
 It can recover from an initial search with no results.
 
-Follow-ups do not execute new SQL tools or arbitrary calculations. Live calls are selected in the initial plan and
+These follow-ups are separate from step-by-step planning, which can; see [ROUTING.md](ROUTING.md). Follow-ups do not execute new SQL tools or arbitrary calculations. Live calls are selected in the initial plan and
 retain their fetch timestamps. A live-query failure stops the answer; document evidence is not substituted for it.
 
 Hard bounds:

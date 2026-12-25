@@ -626,10 +626,17 @@ class Limits(Strict):
     max_question_chars: int = Field(16000, ge=1, le=1000000)
 
 
+class StepByStep(Feature):
+    """The planner reads what a step found before it plans the next one."""
+
+    max_steps: int = Field(3, ge=2, le=6)  # rounds of lookups for one question, the first one included
+
+
 class Planning(Feature):
     model: str | None = None
     max_requirements: int = Field(6, ge=1, le=8)
     max_queries: int = Field(3, ge=1, le=5)
+    step_by_step: StepByStep = Field(default_factory=StepByStep)
     timezone: str = "UTC"
 
     @model_validator(mode="after")
@@ -888,6 +895,8 @@ class Config(Strict):
             require(self.generation.enabled, "planning requires generation")
             require(not self.live_data.auto_route, "planning replaces live_data.auto_route; enable only one")
             model(self.planning.model)
+        if self.planning.step_by_step.enabled:
+            require(self.planning.enabled, "planning.step_by_step requires planning")
         if self.question_routing.enabled:
             require(self.generation.enabled, "question_routing requires generation")
             require(bool(self.question_routing.routes), "question_routing requires routes")

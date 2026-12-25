@@ -51,6 +51,7 @@ You need Python 3.12 or 3.13. Docker is needed only if the databases should run 
 | Choose when guardrails run | `guardrail_stages` in `config/guardrails.yaml`; see [docs/GUARDRAILS.md](docs/GUARDRAILS.md) |
 | Send each kind of question its own way: SQL, documents or what the AI knows | `question_routing_enabled` in `config/quality.yaml`, routes in `config/routes.yaml`; see [docs/ROUTING.md](docs/ROUTING.md) |
 | Plan before answering, and choose the model for it | `planning_enabled` and `planning_model` in `config/quality.yaml` |
+| Let one lookup use the result of another | `planning_steps_enabled` in `config/quality.yaml`; see [docs/ROUTING.md](docs/ROUTING.md) |
 | Choose between SQL, a few files and document search | See [docs/SOURCES.md](docs/SOURCES.md) |
 | Let only some people see a document | `access_enabled` in `config/search.yaml`; see [docs/ACCESS.md](docs/ACCESS.md) |
 | Filter by your own fields | Edit `config/fields.yaml` and set `fields_file: config/fields.yaml` in `config/ingestion.yaml` |

@@ -73,6 +73,30 @@ rag route "What is the status of RFQ-118?"
 
 A caller that sends its own `tool_calls` has already chosen, so its question is not routed.
 
+## Step by step
+
+"What warranty terms apply to the product in RFQ-118?" needs two linked lookups: SQL finds the product, and only then can the
+documents be searched for its warranty. For such questions, switch on:
+
+```yaml
+# config/quality.yaml
+planning_enabled: true
+planning_steps_enabled: true
+planning_max_steps: 3        # 2 to 6, the first step included
+```
+
+After each step the planner reads what was found and plans the next one with those values. It stops when nothing is
+missing, when it only repeats itself, or at the limit. Then the answer is written from the results of all steps.
+
+- Each step after the first costs one more call to the planner, so these answers are slower. All steps share
+  `max_model_calls` and `request_seconds` in `config/model.yaml`. A question that finds everything at once also needs one
+  extra call, to see that nothing is missing.
+- With routing on, only routes with `plan: true` have steps, and every step stays inside the route.
+- Every step has the same access checks and guardrails as the first. The planner sees results after personal data is
+  hidden, so it cannot search for a hidden value. A lookup for a record that the person may not see is left out.
+- If the planner returns something unusable after the first step, the answer is written from what was found so far.
+- `next_step` in the audit trail shows each step.
+
 ## Answers from what the AI model knows
 
 Such an answer has no sources that anyone can check, so it is marked:
@@ -92,8 +116,8 @@ from asking about anything at all, switch on the topic check in `config/guardrai
 
 - The AI can pick the wrong route. A question sent only to SQL does not look in the documents; if the data does not hold the
   answer, the reply says so. Better descriptions and examples help most.
-- The planner decides all its steps at once. A step cannot use the result of an earlier one, such as looking up a product in
-  SQL and then searching for its name. `followup_search_enabled` can only search the documents again.
+- Without step-by-step lookup, the planner decides everything at once, and a lookup cannot use the result of another one.
 - `routing_enabled` in `config/model.yaml` is something else: it shares calls between several servers of one model.
 
-In `rag.yaml` the sections are `question_routing` (`enabled`, `model`, `routes`) and `planning`.
+In `rag.yaml` the sections are `question_routing` (`enabled`, `model`, `routes`) and `planning`, with
+`planning.step_by_step` (`enabled`, `max_steps`).

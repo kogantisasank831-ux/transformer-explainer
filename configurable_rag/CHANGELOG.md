@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.12.0 (2026-12-25)
+
+Questions where one lookup needs the result of another.
+
+### Upgrade
+
+- Questions stopped under 0.11.0 cannot be resumed after the upgrade; ask them again.
+
+### Added
+
+- `RAG_PLANNING_STEPS_ENABLED`: the planner reads what a step found before it plans the next one, such as the product in an
+  RFQ and then the warranty of that product. Off by default. See [docs/ROUTING.md](docs/ROUTING.md).
+- `RAG_PLANNING_MAX_STEPS`: the most steps for one question, 3 by default.
+
 ## 0.11.0 (2026-12-25)
 
 Each kind of question can go its own way, and the planner has a model of its own.

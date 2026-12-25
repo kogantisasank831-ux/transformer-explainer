@@ -348,10 +348,12 @@ const TITLES = {
   RAG_DOWNLOAD_HOSTS: "Servers that files may be downloaded from", RAG_API_DOCUMENTS_FOLDER: "Folder on the server for calls with a path",
   RAG_CHECK_MODEL: "Model for the checks. Empty: the AI model",
   RAG_PLANNING_ENABLED: "Plan before answering difficult questions", RAG_PLANNING_MODEL: "Model that plans. Empty: the AI model",
+  RAG_PLANNING_STEPS_ENABLED: "Look up step by step", RAG_PLANNING_MAX_STEPS: "Most steps for one question",
   RAG_QUESTION_ROUTING_ENABLED: "Send each kind of question down its own route", RAG_ROUTER_MODEL: "Model that picks the route. Empty: the AI model",
 };
 const NOTES = {
   RAG_PLANNING_ENABLED: "The AI splits the question into parts and chooses where to look for each. One more model call.",
+  RAG_PLANNING_STEPS_ENABLED: "For questions where one lookup needs the result of another: first the product in an RFQ, then the warranty of that product. Slower, with one more AI call for each step.",
   RAG_QUESTION_ROUTING_ENABLED: "For example, the status of an RFQ goes straight to SQL, and “What is a PO?” is answered from what the AI model knows. Change or add routes in config/routes.yaml. With planning on, only the routes that say so are planned.",
   RAG_SQL_MODE: "AI-written SQL can only read, and only the tables and columns that you list in config/queries.yaml. Every query is checked before it runs.",
   RAG_SQL_RULES: "For example: Revenue leaves out cancelled orders. A financial year starts on 1 April.",

@@ -13,11 +13,12 @@ from typing import TYPE_CHECKING, Any, Callable, TypedDict
 
 from . import __version__
 from .config import WRITE_SQL, Condition, Config, Group, QuestionRoute
-from .errors import ConfigurationError, FeatureDisabled, IntegrationError
+from .errors import AccessDenied, ConfigurationError, FeatureDisabled, IntegrationError
 from .intelligence import (
     InvalidDecision,
     PlannedTool,
     choose_route,
+    plan_next_step,
     plan_question,
     review_evidence,
     validate_tools,
@@ -49,6 +50,8 @@ class State(TypedDict, total=False):
     requirements: list[str]
     tools: list[dict[str, Any]]
     queries: list[str]  # still to search
+    step: int  # which step of the planner is running; 0 when it plans no more
+    asked: list[dict[str, Any]]  # the live queries of all steps, as the planner wrote them
     searched: list[str]
     round: int
     live: list[dict[str, Any]]
@@ -230,7 +233,76 @@ def plan(run: Run, state: State) -> dict[str, Any]:
             queries = [rag._question(query) for query in queries]
         except ConfigurationError:
             return stop(run, "invalid_plan", "A planned query exceeded the configured question limits.")
-    return {"requirements": requirements, "queries": queries, "tools": distinct(calls)}
+    tools = distinct(calls)
+    stepping = cfg.planning.enabled and cfg.planning.step_by_step.enabled
+    return {
+        "requirements": requirements,
+        "queries": queries,
+        "tools": tools,
+        **({"step": 1, "asked": tools} if stepping else {}),
+    }
+
+
+def next_step(run: Run, state: State) -> dict[str, Any]:
+    """Let the planner read what was found and choose the next lookups, until it needs none or the limit is reached."""
+    rag, step = run.rag, state["step"]
+    cfg, done = rag.config.planning.step_by_step, {"step": 0, "queries": [], "tools": []}
+    if step >= cfg.max_steps:
+        run.budget.trace.append({"event": "next_step", "step": step, "reason": "step_limit"})
+        return done
+    # The same text that the answer gets: personal data is already hidden in it.
+    found = rag._evidence(
+        [unpack(hit) for hit in state.get("hits", [])],
+        state.get("live", []),
+        state["resolved"],
+        run.budget,
+        files=allowed(run, state, "files"),
+    )
+    asked, searched = state["asked"], state.get("searched", [])
+    try:
+        planned = plan_next_step(
+            rag,
+            state["resolved"],
+            state["requirements"],
+            found,
+            {"queries": searched, "tools": asked},
+            cfg.max_steps - step,
+            run.budget,
+            state["tool_calls"] is not None,
+            chosen(run, state),
+        )
+        validate_tools(rag, planned.tools, run.scope)
+        queries = [rag._question(query) for query in planned.queries]
+    except (InvalidDecision, ConfigurationError):
+        # What was found so far still counts; the answer names the parts that are missing.
+        run.budget.trace.append({"event": "next_step", "step": step + 1, "reason": "invalid_plan"})
+        return done
+    queries = [q for q in queries if normal(q) not in searched and may_ask(run, q)]
+    tools = [
+        call
+        for call in distinct(planned.tools)
+        if call not in asked and may_ask(run, prompt_json(call["parameters"]))
+    ]
+    run.budget.trace.append(
+        {
+            "event": "next_step",
+            "step": step + 1,
+            "query_count": len(queries),
+            "tools": [call["name"] for call in tools],
+        }
+    )
+    if not queries and not tools:
+        return done
+    return {"step": step + 1, "queries": queries, "tools": tools, "asked": [*asked, *tools]}
+
+
+def may_ask(run: Run, text: str) -> bool:
+    """A result can name a record that this person may not see. A lookup for it is left out, as if it had no result."""
+    try:
+        run.rag._check_records(text, run.scope, run.budget)
+    except (AccessDenied, ConfigurationError):
+        return False
+    return True
 
 
 def compose(run: Run, state: State) -> dict[str, Any]:
@@ -253,7 +325,7 @@ def compose(run: Run, state: State) -> dict[str, Any]:
 
 def fetch(run: Run, state: State) -> dict[str, Any]:
     """Run the live queries first: a combined answer must not rest on documents alone if SQL fails."""
-    live = []
+    live = list(state.get("live", []))  # of the earlier steps
     for call in state["tools"]:
         run.budget.remaining()
         if call["name"] == WRITE_SQL:
@@ -493,7 +565,11 @@ def after_compose(state: State) -> str:
 
 
 def after_fetch(state: State) -> str:
-    return "search" if state["queries"] else "gather"
+    return "search" if state["queries"] else after_search(state)
+
+
+def after_search(state: State) -> str:
+    return "next_step" if state.get("step") else "gather"
 
 
 def after_write(state: State) -> str:
@@ -504,9 +580,9 @@ def after_check(state: State) -> str:
     return END if "result" in state else "write"
 
 
-@lru_cache(maxsize=2)
-def build(reviewed: bool, routed: bool = False) -> Any:
-    """The same steps for every request; the review and the routing are left out when they are switched off."""
+@lru_cache(maxsize=8)
+def build(reviewed: bool, routed: bool = False, stepped: bool = False) -> Any:
+    """The same steps for every request; review, routing and next_step are left out when they are switched off."""
     from langgraph.graph import START, StateGraph
 
     def step(action: Callable[[Run, State], dict[str, Any]]) -> Any:
@@ -539,6 +615,7 @@ def build(reviewed: bool, routed: bool = False) -> Any:
         check,
         *([review] if reviewed else []),
         *([route] if routed else []),
+        *([next_step] if stepped else []),
     ]
     for action in actions:
         graph.add_node(action.__name__, step(action))
@@ -555,10 +632,15 @@ def build(reviewed: bool, routed: bool = False) -> Any:
     else:
         graph.add_edge("understand", "plan")
         graph.add_edge("write", "check")
-    choose("plan", after_plan, "compose", "fetch", "search", "gather", END)
-    choose("compose", after_compose, "fetch", "search", "gather")
-    choose("fetch", after_fetch, "search", "gather")
-    graph.add_edge("search", "gather")
+    then = ("next_step", "gather") if stepped else ("gather",)
+    choose("plan", after_plan, "compose", "fetch", "search", *then, END)
+    choose("compose", after_compose, "fetch", "search", *then)
+    choose("fetch", after_fetch, "search", *then)
+    if stepped:
+        choose("search", after_search, *then)
+        choose("next_step", after_plan, "compose", "fetch", "search", "gather")
+    else:
+        graph.add_edge("search", "gather")
     choose("gather", after_gather, following, END)
     if reviewed:
         choose("review", after_review, "search", "write", END)
@@ -571,11 +653,17 @@ def run_workflow(run: Run, request_id: str, inputs: State | None, saver: Any) ->
     import psycopg
 
     cfg = run.rag.config
-    graph = build(cfg.evidence_check.enabled, cfg.question_routing.enabled).compile(checkpointer=saver)
+    stepped = cfg.planning.enabled and cfg.planning.step_by_step.enabled
+    graph = build(cfg.evidence_check.enabled, cfg.question_routing.enabled, stepped).compile(
+        checkpointer=saver
+    )
     options: dict[str, Any] = {
         "configurable": {"thread_id": request_id},
         # A backstop: the call budget and deadline stop a request much earlier.
-        "recursion_limit": 16 + 3 * cfg.followup_retrieval.max_rounds + 2 * cfg.escalation.max_attempts,
+        "recursion_limit": 16
+        + 3 * cfg.followup_retrieval.max_rounds
+        + 2 * cfg.escalation.max_attempts
+        + 4 * cfg.planning.step_by_step.max_steps,
     }
     settings = fingerprint(cfg)
     try:
