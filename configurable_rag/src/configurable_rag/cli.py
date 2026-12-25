@@ -117,6 +117,11 @@ def main() -> None:
     )
     sub.add_parser("init")
     sub.add_parser("serve")
+    chat = sub.add_parser("chat", help="A chat page for this computer, to try things out")
+    chat.add_argument("--user", help="Ask as this person. The page cannot change it")
+    chat.add_argument("--scope")
+    chat.add_argument("--port", type=int)
+    chat.add_argument("--no-browser", action="store_true", help="Only print the address")
     ingest = sub.add_parser("ingest", help="Add a document")
     sent = ingest.add_mutually_exclusive_group(required=True)
     sent.add_argument("path", nargs="?", help="A file on this computer")
@@ -258,6 +263,12 @@ def main() -> None:
             from .api import create_app
 
             optional("uvicorn", "api").run(create_app(args.config), host=cfg.api.host, port=cfg.api.port)
+            return
+        if args.command == "chat":
+            from .chat_page import serve
+
+            chosen = {**json_file(args.scope), **({cfg.access.user: args.user} if args.user else {})}
+            serve(cfg, base, chosen, port=args.port, browser=not args.no_browser)
             return
         with Rag(cfg, base) as rag:
             scope = json_file(getattr(args, "scope", None))

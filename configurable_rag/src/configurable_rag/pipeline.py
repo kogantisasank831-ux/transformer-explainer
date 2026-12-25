@@ -43,6 +43,7 @@ from .ingestion import (
 )
 from .models import Budget, Embedder, LiteLLMGateway, evidence_view, parse_json, prompt_json
 from .splitting import chunk_parts
+from .streaming import Listener, Progress
 from .tracking import FeedbackInput, TrackingStore, create_tracking, scope_key
 from .types import Answer, Assessment, Chunk, Gateway, Hit, Store, TextPart
 
@@ -1026,8 +1027,15 @@ class Rag:
         tool_calls: list[ToolCall] | None = None,
         session_id: str | None = None,
         request_id: str | None = None,
+        on_event: Listener | None = None,
     ) -> Answer:
-        """Answer a question. Choose a request_id to be able to resume it after a server crash."""
+        """Answer a question. Choose a request_id to be able to resume it after a server crash.
+
+        on_event is called with each step and, where no check could still refuse them, with the words; see
+        docs/STREAMING.md.
+        """
+        if on_event is not None and not self.config.streaming.enabled:
+            raise FeatureDisabled("Streaming is off: see RAG_STREAMING_ENABLED")
         if request_id is not None and not re.fullmatch(r"[a-zA-Z0-9_-]{8,100}", request_id):
             raise ConfigurationError("request_id needs 8 to 100 letters, digits, _ or -")
         scope = scope or {}
@@ -1053,7 +1061,11 @@ class Rag:
                 "filters": filters.model_dump(mode="json") if filters else None,
                 "tool_calls": None if tool_calls is None else [c.model_dump(mode="json") for c in tool_calls],
             }
-            return self._answer(request_id, inputs, scope, session_id, budget, record)
+            progress = Progress(on_event) if on_event else None
+            answer = self._answer(request_id, inputs, scope, session_id, budget, record, progress)
+            if progress is not None and answer.status != "answered":
+                progress.discard()
+            return answer
 
     def resume(self, request_id: str, *, scope: dict[str, Any] | None = None) -> Answer:
         """Continue a stopped or failed question after its last finished step, with a new time allowance."""
@@ -1080,9 +1092,10 @@ class Rag:
         session_id: str | None,
         budget: Budget,
         record: dict[str, Any],
+        progress: Progress | None = None,
     ) -> Answer:
         try:
-            answer = self._turn(request_id, inputs, scope, session_id, budget, record)
+            answer = self._turn(request_id, inputs, scope, session_id, budget, record, progress)
         except BudgetExceeded:
             answer = Answer("budget_exhausted", "Request stopped at its configured limit.")
         except IntegrationError as exc:
@@ -1112,11 +1125,12 @@ class Rag:
         session_id: str | None,
         budget: Budget,
         record: dict[str, Any],
+        progress: Progress | None = None,
     ) -> Answer:
         """Run the steps, with the memory of the chat when there is one."""
         from .workflow import Run, run_workflow
 
-        run = Run(self, budget, scope, record)
+        run = Run(self, budget, scope, record, progress=progress)
         saver = self.tracking.saver()
         if session_id is None:
             return run_workflow(run, request_id, inputs, saver)[0]

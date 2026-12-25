@@ -618,6 +618,19 @@ class API(Feature):
     trusted_scope: dict[str, Any] = Field(default_factory=dict)
 
 
+class Streaming(Feature):
+    """Show the steps of a question, and the words of the answer where no check could still refuse them."""
+
+    # Show the words before the check that the answer names its sources. A refused answer is then taken back.
+    before_source_check: bool = False
+
+
+class ChatPage(Feature):
+    """A web page to try the package on this computer: rag chat. It is never offered to other computers."""
+
+    port: int = Field(8001, ge=1, le=65535)
+
+
 class Limits(Strict):
     max_total_model_calls: int = Field(8, ge=1, le=100)
     request_deadline_seconds: float = Field(60, gt=0, le=3600)
@@ -773,6 +786,8 @@ class Config(Strict):
     guardrails: Guardrails = Field(default_factory=Guardrails)
     live_data: LiveData = Field(default_factory=LiveData)
     api: API = Field(default_factory=API)
+    chat_page: ChatPage = Field(default_factory=ChatPage)
+    streaming: Streaming = Field(default_factory=Streaming)
     limits: Limits = Field(default_factory=Limits)
 
     @property
@@ -891,6 +906,10 @@ class Config(Strict):
             )
         if self.context_files.enabled:
             require(self.generation.enabled, "context_files requires generation")
+        for name, feature in (("chat_page", self.chat_page), ("streaming", self.streaming)):
+            require(self.generation.enabled or not feature.enabled, f"{name} requires generation")
+        if self.streaming.before_source_check:
+            require(self.streaming.enabled, "streaming.before_source_check requires streaming")
         if self.planning.enabled:
             require(self.generation.enabled, "planning requires generation")
             require(not self.live_data.auto_route, "planning replaces live_data.auto_route; enable only one")

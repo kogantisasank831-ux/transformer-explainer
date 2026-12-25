@@ -12,11 +12,13 @@ import math
 import os
 import time
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 
 from .adapters.common import env, optional
 from .config import Config
 from .errors import BudgetExceeded, ConfigurationError, GuardrailBlocked, IntegrationError
+from .streaming import Progress
 from .types import CallResult
 
 logger = logging.getLogger(__name__)
@@ -143,7 +145,9 @@ class LiteLLMGateway:
             )
         return self.routers[alias]
 
-    def _dispatch(self, alias: str, operation: str, budget: Budget, **kwargs: Any) -> tuple[Any, str]:
+    def _dispatch(
+        self, alias: str, operation: str, budget: Budget, progress: Progress | None = None, **kwargs: Any
+    ) -> tuple[Any, str]:
         alternatives = self.config.fallback.models.get(alias, []) if self.config.fallback.enabled else []
         # Embeddings cannot fallback to a different embedding space.
         aliases = [alias] + (alternatives if operation == "completion" else [])
@@ -171,6 +175,8 @@ class LiteLLMGateway:
                         disable_fallbacks=True,
                         **extra,
                     )
+                    if progress is not None:
+                        result = self._read(result, chosen, budget, progress)
                     budget.remaining()
                     usage = getattr(result, "usage", None)
                     usage_dict = usage.model_dump() if hasattr(usage, "model_dump") else {}
@@ -220,8 +226,44 @@ class LiteLLMGateway:
                         time.sleep(delay)
         raise IntegrationError("All configured model attempts failed")
 
+    def _read(self, stream: Any, alias: str, budget: Budget, progress: Progress) -> Any:
+        """Pass the words on as they arrive. The result looks like that of a call without streaming."""
+        started, limit = time.monotonic(), self.config.limits.model_timeout_seconds
+        progress.discard()  # of an attempt that broke off
+        pieces, usage, model = [], None, alias
+        try:
+            for chunk in stream:
+                budget.remaining()
+                if time.monotonic() - started > limit:
+                    raise self.sdk.Timeout("The model took too long", model=alias, llm_provider="")
+                usage = getattr(chunk, "usage", None) or usage
+                model = getattr(chunk, "model", None) or model
+                piece = chunk.choices[0].delta.content if chunk.choices else None
+                if piece:
+                    pieces.append(piece)
+                    progress.text(piece)
+        finally:
+            close = getattr(stream, "close", None)
+            if close is not None:
+                close()
+        progress.finish()
+        message = SimpleNamespace(content="".join(pieces))
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=usage, model=model)
+
+    def stream(
+        self, alias: str, messages: list[dict[str, Any]], budget: Budget, progress: Progress
+    ) -> CallResult:
+        """Like call, and shows the words while the model writes them."""
+        more = {"stream": True, "stream_options": {"include_usage": True}}
+        response, chosen = self._dispatch(alias, "completion", budget, progress, messages=messages, **more)
+        return self._text(response, chosen)
+
     def call(self, alias: str, messages: list[dict[str, Any]], budget: Budget) -> CallResult:
         response, chosen = self._dispatch(alias, "completion", budget, messages=messages)
+        return self._text(response, chosen)
+
+    @staticmethod
+    def _text(response: Any, chosen: str) -> CallResult:
         content = response.choices[0].message.content
         if not isinstance(content, str) or not content.strip():
             raise IntegrationError("Model returned no text")

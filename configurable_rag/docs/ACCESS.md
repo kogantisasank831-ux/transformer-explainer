@@ -69,6 +69,7 @@ call to the AI model.
 - Take the name from the login that your application has verified, never from the question or a field that the
   person can edit.
 - Whoever has `RAG_API_KEY` can ask as anybody. Keep it on your server, never in a browser or a phone app.
+- The [chat page](STREAMING.md) asks as the one person named in the terminal, and only your own computer can open it.
 - Adding and deleting documents is not limited by the lists. Only your application should be able to do it.
 
 These lists protect **documents in the search**. Two other sources have rules of their own:

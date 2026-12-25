@@ -824,6 +824,29 @@ SETTINGS: tuple[Setting, ...] = (
         "feedback.enabled",
         needs=("RAG_SAVE_TEXT",),
     ),
+    switch(
+        "RAG_CHAT_PAGE_ENABLED",
+        OPERATIONS,
+        "A chat page to try it on this computer: rag chat. Other computers cannot open it",
+        "chat_page.enabled",
+        needs=("RAG_AI_ENABLED",),
+    ),
+    Setting("RAG_CHAT_PAGE_PORT", OPERATIONS, "Port of the chat page", "integer", 8001, "chat_page.port"),
+    switch(
+        "RAG_STREAMING_ENABLED",
+        OPERATIONS,
+        "Show each step while a question is answered, and the answer word by word where no check has to read it "
+        "first",
+        "streaming.enabled",
+        needs=("RAG_AI_ENABLED",),
+    ),
+    switch(
+        "RAG_STREAMING_BEFORE_SOURCE_CHECK",
+        OPERATIONS,
+        "Show the words before the check that the answer names its sources. An answer that fails is taken back",
+        "streaming.before_source_check",
+        needs=("RAG_STREAMING_ENABLED",),
+    ),
     switch("RAG_API_ENABLED", OPERATIONS, "Offer an HTTP API", "api.enabled", requires=("RAG_API_KEY",)),
     Setting("RAG_API_KEY", OPERATIONS, "A long random password that API callers must send", "secret"),
     switch(

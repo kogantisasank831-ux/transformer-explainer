@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<link rel="icon" href="data:,">
+<title>RAG chat</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0d0c);--ink:light-dark(#0b0d0c,#f3f6f4);--soft:light-dark(#59625d,#a3ada7);--line:light-dark(#d5dad7,#333a36);--field:light-dark(#b8f5d0,#12291c);--on:light-dark(#0b0d0c,#b8f5d0);--onink:light-dark(#fff,#0b0d0c);--warn:light-dark(#a32a00,#ffb199)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto}
+header,main,form{width:100%;max-width:800px;margin:0 auto;padding-inline:16px}
+header{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;padding-block:16px;border-bottom:2px solid var(--ink)}
+h1{font-size:23px;line-height:1.2;letter-spacing:-.01em;margin:0}
+#who{color:var(--soft);font-size:14px;flex:1;overflow-wrap:anywhere}
+p,ul,ol,pre{margin:0}
+main{padding-block:24px;display:flex;flex-direction:column;gap:28px}
+#empty{color:var(--soft);max-width:60ch}
+.asked{align-self:flex-end;max-width:85%;background:var(--field);padding:10px 16px;border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+.reply{display:grid;gap:12px}
+.words{display:grid;gap:10px;overflow-wrap:anywhere}
+.words ul,.words ol{padding-left:24px}
+.words h2{font-size:18px;line-height:1.3;margin:6px 0 0}
+.words pre{overflow-x:auto;border:1px solid var(--line);border-radius:4px;padding:12px}
+code,pre{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.none{color:var(--warn)}
+.now{color:var(--soft)}
+.now::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--on);margin-right:10px;animation:beat 1.2s ease-in-out infinite alternate}
+@keyframes beat{to{opacity:.2}}
+@media (prefers-reduced-motion:reduce){.now::before{animation:none}}
+details{border-top:1px solid var(--line)}
+summary{cursor:pointer;padding-block:10px;font-weight:600;overflow-wrap:anywhere}
+details details{margin-left:18px}
+details details summary{font-weight:400}
+details>p,details>pre,details>ol,dl{margin:0 0 14px 18px;color:var(--soft);font-size:14px}
+details>pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow-y:auto}
+details>ol{padding-left:20px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 16px}dd{margin:0;overflow-wrap:anywhere;color:var(--ink)}
+form{position:sticky;bottom:0;background:var(--bg);padding-block:12px 16px;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;border-top:1px solid var(--line)}
+textarea{width:100%;min-height:48px;max-height:200px;padding:11px 12px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:4px;resize:none;field-sizing:content}
+button{font:600 16px system-ui,sans-serif;min-height:48px;padding:0 20px;border-radius:4px;border:2px solid var(--on);background:var(--on);color:var(--onink);cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button.plain{min-height:44px;background:none;color:var(--ink);border-color:var(--ink)}
+button.cite{all:unset;cursor:pointer;font-size:13px;font-weight:600;padding:2px 5px;margin:0 1px;border-radius:4px;background:var(--field)}
+:focus-visible,button.cite:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+.hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<header><h1>RAG chat</h1><span id="who"></span><button class="plain" id="new" type="button" hidden>New chat</button></header>
+<main id="chat"><p id="empty"></p></main>
+<form id="form">
+<label class="hidden" for="question">Your question</label>
+<textarea id="question" rows="1" placeholder="Ask a question" autofocus></textarea>
+<button id="send">Ask</button>
+</form>
+<p class="hidden" id="said" role="status"></p>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const make = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+const STEPS = {
+  understand: "Reading the question", route: "Choosing where to look", plan: "Deciding what to look up", compose: "Writing a database query",
+  fetch: "Getting business data", search: "Searching the documents", next_step: "Deciding what to look up next", gather: "Collecting what was found",
+  review: "Checking that it covers the question", write: "Writing the answer", check: "Checking the answer",
+};
+const NO_ANSWER = {
+  insufficient_evidence: "No answer", not_assessed: "Not checked", invalid_output: "No answer", invalid_plan: "No answer",
+  source_unavailable: "Something is not reachable", budget_exhausted: "Stopped at a limit", needs_clarification: "A question back",
+};
+const BASIS = {sources: "your sources", model_knowledge: "what the AI model knows, not your sources"};
+
+// The key is behind the # of the address. A reload keeps it, another tab does not get it.
+const store = {get: () => { try { return sessionStorage.getItem("key"); } catch { return null; } }, set: x => { try { sessionStorage.setItem("key", x); } catch {} }};
+let key = location.hash.slice(1) || store.get();
+if (location.hash) { store.set(key); history.replaceState(null, "", "/"); }
+const id = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, "0")).join("");
+let chat = id(), about = {}, busy = false;
+
+const call = (path, body) => fetch(path, {
+  method: body ? "POST" : "GET",
+  headers: {Authorization: `Bearer ${key}`, ...(body && {"Content-Type": "application/json"})},
+  body: body && JSON.stringify(body),
+});
+const OPEN_AGAIN = "Open the address that the terminal shows. It changes with every start.";
+
+async function start() {
+  try {
+    const reply = key ? await call("/about") : {status: 401};
+    if (reply.status === 401 || reply.status === 403) return stop(OPEN_AGAIN);
+    if (!reply.ok) return stop("The chat page did not start. Look at the terminal.");
+    about = await reply.json();
+  } catch { return stop("The chat page is not running. Start it again in the terminal."); }
+  $("who").textContent = about.person ? `Asking as ${about.person}` : "";
+  $("question").maxLength = about.max_question_chars;
+  $("new").hidden = false;
+  greet();
+}
+function greet() {
+  $("empty").textContent = about.remembers ? "Ask a question about your sources. Follow-up questions work too."
+    : "Ask a question about your sources. Each question stands alone, because chat history is off.";
+}
+function stop(words) { $("empty").textContent = words; $("question").disabled = $("send").disabled = true; }
+
+// Markdown as far as answers use it. Everything becomes text nodes, so nothing in an answer can run or load.
+function inline(text, cite) {
+  const out = [];
+  for (const part of text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[\s*S\d+(?:\s*[,;]\s*S\d+)*\s*\])/)) {
+    if (/^\*\*[^*]+\*\*$/.test(part)) out.push(make("strong", {}, ...inline(part.slice(2, -2), cite)));
+    else if (/^`[^`]+`$/.test(part)) out.push(make("code", {textContent: part.slice(1, -1)}));
+    else if (/^\[\s*S\d/.test(part)) for (const name of part.match(/S\d+/g))
+      out.push(cite ? make("button", {type: "button", className: "cite", textContent: name, title: "Show this source", onclick: () => cite(name)}) : `[${name}]`);
+    else if (part) out.push(part);
+  }
+  return out;
+}
+function blocks(text, cite) {
+  const out = [];
+  let list = null, lines = [], code = null;
+  const flush = () => { if (lines.length) out.push(make("p", {}, ...lines.flatMap((l, i) => i ? [make("br"), ...inline(l, cite)] : inline(l, cite)))); lines = []; };
+  for (const line of text.split("\n")) {
+    if (/^\s*```/.test(line)) {
+      if (code) code = null;
+      else { flush(); list = null; code = make("pre"); out.push(code); }
+      continue;
+    }
+    if (code) { code.append(line + "\n"); continue; }
+    const item = line.match(/^\s*(?:([-*•])|(\d+)[.)])\s+(.*)/), head = line.match(/^#{1,6}\s+(.*)/);
+    if (item) {
+      flush();
+      const kind = item[1] ? "UL" : "OL";
+      if (list?.tagName !== kind) { list = make(kind, item[2] ? {start: +item[2]} : {}); out.push(list); }
+      list.append(make("li", {}, ...inline(item[3], cite)));
+    } else if (head) { flush(); list = null; out.push(make("h2", {}, ...inline(head[1], cite))); }
+    else if (!line.trim()) { flush(); }
+    else { list = null; lines.push(line); }
+  }
+  flush();
+  return out;
+}
+
+function sources(found) {
+  const box = make("details", {}, make("summary", {textContent: `Sources (${found.length})`})), byName = {};
+  for (const s of found) {
+    const where = [s.source, s.page && `page ${s.page}`, s.section, s.fetched_at && `fetched ${new Date(s.fetched_at).toLocaleString()}`].filter(Boolean).join(", ");
+    let text = s.text;
+    if (s.kind === "live_data") try { text = JSON.stringify(JSON.parse(text), null, 2); } catch {}
+    byName[s.id] = make("details", {}, make("summary", {textContent: `${s.id}: ${where}${s.truncated ? " (shortened)" : ""}`}), make("pre", {textContent: text}));
+    box.append(byName[s.id]);
+  }
+  const cite = name => { const one = byName[name]; if (one) { box.open = one.open = true; one.querySelector("summary").focus(); one.scrollIntoView({block: "center"}); } };
+  return [box, cite];
+}
+function way(answer, steps) {
+  const facts = [["Route", answer.route], ["Based on", BASIS[answer.basis]], ["AI calls", answer.model_calls], ["Request", answer.request_id]];
+  return make("details", {}, make("summary", {textContent: "How it was answered"}),
+    make("dl", {}, ...facts.filter(([, x]) => x || x === 0).flatMap(([name, x]) => [make("dt", {textContent: name}), make("dd", {textContent: x})])),
+    ...(steps.length ? [make("ol", {}, ...steps.map(s => make("li", {textContent: STEPS[s] ?? s})))] : []));
+}
+
+async function* read(body) {
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = "";
+  for (;;) {
+    const {done, value} = await reader.read();
+    if (done) return;
+    const parts = (rest + value).split("\n\n");
+    rest = parts.pop();
+    for (const part of parts) if (part.startsWith("data: ")) yield JSON.parse(part.slice(6));
+  }
+}
+
+async function ask(question) {
+  busy = $("send").disabled = $("new").disabled = true;
+  $("empty").hidden = true;
+  const words = make("div", {className: "words"}), now = make("p", {className: "now", textContent: "Starting"});
+  const reply = make("article", {className: "reply"}, words, now), steps = [];
+  let text = "", ended = false;
+  const follow = () => { if (innerHeight + scrollY > document.documentElement.scrollHeight - 160) requestAnimationFrame(() => scrollTo(0, document.documentElement.scrollHeight)); };
+  const failed = message => { ended = true; now.remove(); words.replaceChildren(make("p", {className: "none", textContent: message})); $("said").textContent = message; };
+  $("chat").append(make("p", {className: "asked", textContent: question}), reply);
+  scrollTo(0, document.documentElement.scrollHeight);
+  try {
+    const got = await call("/ask", {question, ...(about.remembers && {session_id: chat})});
+    if (!got.ok) {
+      const why = await got.json().catch(() => ({}));
+      failed(got.status === 401 ? OPEN_AGAIN : why.message ?? "The question could not be sent.");
+    } else for await (const event of read(got.body)) {
+      if (event.type === "step") { steps.push(event.step); now.textContent = STEPS[event.step] ?? event.step; }
+      else if (event.type === "text") { text += event.text; words.replaceChildren(...blocks(text)); }
+      else if (event.type === "discard") { text = ""; words.replaceChildren(); }
+      else if (event.type === "error") failed(event.message);
+      else if (event.type === "answer") {
+        ended = true;
+        const a = event.answer, [box, cite] = sources(a.sources), label = a.status !== "answered" && (NO_ANSWER[a.status] ?? "No answer");
+        now.remove();
+        words.replaceChildren(...(label ? [make("strong", {className: "none", textContent: label})] : []), ...blocks(a.answer, a.sources.length ? cite : null));
+        if (a.sources.length) reply.append(box);
+        reply.append(way(a, steps));
+        $("said").textContent = `${label || "Answer"}: ${a.answer}`;
+      }
+      follow();
+    }
+    if (!ended) failed("The connection ended before the answer was complete.");
+  } catch { failed("The chat page is not reachable. Is it still running in the terminal?"); }
+  busy = $("send").disabled = $("new").disabled = false;
+  follow();
+  $("question").focus({preventScroll: true});
+}
+
+$("form").onsubmit = event => {
+  event.preventDefault();
+  const question = $("question").value.trim();
+  if (busy || !question) return;
+  $("question").value = "";
+  ask(question);
+};
+$("question").onkeydown = event => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); $("form").requestSubmit(); } };
+$("new").onclick = () => { chat = id(); $("chat").replaceChildren($("empty")); $("empty").hidden = false; $("question").focus(); };
+start();
+</script>
+</body>
+</html>

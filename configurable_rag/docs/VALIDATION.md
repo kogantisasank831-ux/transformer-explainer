@@ -220,6 +220,18 @@ Neither installation had a search database or a search table. Both used a stand-
 reads the files was not tested. Other search databases, OCR, Docling, the local vision model and splitting by tokens
 were not run; the owner accepted the last three as untested.
 
+## Release 0.13.0, 25 December 2026
+
+635 unit tests pass on Linux, one of them (Ragas) in an installation of its own. The tracking tests pass on PostgreSQL 16.
+Tests that need another search or SQL server were not run again; the code for them did not change.
+
+From the ZIP, with PostgreSQL 16 and a small HTTP server standing in for the AI, in Chromium: `rag chat` did not start without
+a person while documents had lists of people. As `alice` it answered word by word, named the source, understood a
+follow-up question and never used the document that only `bob` may see. An answer without a source appeared and was taken
+back. HTML in an answer was shown as text. Without the key in the address the page could not ask.
+
+Streaming with a real AI provider was not tested, nor were other browsers.
+
 ## Release 0.12.0, 25 December 2026
 
 611 unit tests pass on Linux, one of them (Ragas) in an installation of its own. The tracking tests pass on PostgreSQL 16.

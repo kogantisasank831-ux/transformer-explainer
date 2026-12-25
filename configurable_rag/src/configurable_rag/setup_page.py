@@ -94,6 +94,9 @@ MAIN = {
     "RAG_BUSINESS_POSTGRES_URL",
     "RAG_SQL_MODE",
     "RAG_SQL_RULES",
+    "RAG_CHAT_PAGE_ENABLED",
+    "RAG_STREAMING_ENABLED",
+    "RAG_STREAMING_BEFORE_SOURCE_CHECK",
     "RAG_API_ENABLED",
     "RAG_API_KEY",
     "RAG_API_DOCUMENTS_ENABLED",
@@ -211,6 +214,7 @@ WHEN = {
     "RAG_DATA_SUMMARY_ENABLED": BUSINESS,
     "RAG_DATABASE_IMPORT_ENABLED": BUSINESS,
     **dict.fromkeys(("RAG_API_KEY", "RAG_API_HOST", "RAG_API_PORT", "RAG_API_SCOPE"), "RAG_API_ENABLED"),
+    "RAG_CHAT_PAGE_PORT": "RAG_CHAT_PAGE_ENABLED",
     "RAG_API_DOCUMENTS_FOLDER": "RAG_API_DOCUMENTS_ENABLED",
 }
 # Must be filled in when they are shown, besides the `requires` of a switch.
@@ -237,7 +241,7 @@ EXTRAS = (
     ("local-models", "RAG_EMBEDDING_PROVIDER=local | RAG_RERANKING_ENABLED"),
     ("mysql", "RAG_SEARCH_DATABASE=mariadb | RAG_MARIADB_ENABLED | RAG_MYSQL_ENABLED"),
     ("sql", WRITING),
-    ("api", "RAG_API_ENABLED"),
+    ("api", "RAG_API_ENABLED | RAG_CHAT_PAGE_ENABLED"),
     ("structured", "RAG_JSON_ANSWER_ENABLED"),
     ("files", f"RAG_FILE_TYPES~pdf | RAG_FILE_TYPES~png | RAG_FILE_TYPES~jpg | {OFFICE}"),
     (

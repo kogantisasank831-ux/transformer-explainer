@@ -145,6 +145,26 @@
       "title": "BulkIngestion",
       "type": "object"
     },
+    "ChatPage": {
+      "additionalProperties": false,
+      "description": "A web page to try the package on this computer: rag chat. It is never offered to other computers.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "port": {
+          "default": 8001,
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Port",
+          "type": "integer"
+        }
+      },
+      "title": "ChatPage",
+      "type": "object"
+    },
     "Chunking": {
       "additionalProperties": false,
       "properties": {
@@ -2590,6 +2610,24 @@
       "title": "Storage",
       "type": "object"
     },
+    "Streaming": {
+      "additionalProperties": false,
+      "description": "Show the steps of a question, and the words of the answer where no check could still refuse them.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "before_source_check": {
+          "default": false,
+          "title": "Before Source Check",
+          "type": "boolean"
+        }
+      },
+      "title": "Streaming",
+      "type": "object"
+    },
     "StructuredOutput": {
       "additionalProperties": false,
       "properties": {
@@ -2974,6 +3012,12 @@
     },
     "api": {
       "$ref": "#/$defs/API"
+    },
+    "chat_page": {
+      "$ref": "#/$defs/ChatPage"
+    },
+    "streaming": {
+      "$ref": "#/$defs/Streaming"
     },
     "limits": {
       "$ref": "#/$defs/Limits"
