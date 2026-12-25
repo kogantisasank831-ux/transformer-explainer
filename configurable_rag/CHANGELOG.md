@@ -14,6 +14,24 @@ A newer LiteLLM, which notices a streamed answer that the AI server ends too ear
 - LiteLLM 1.102.1 passed on the first part of a streamed answer as if it were whole when the server ended it without an
   error. LiteLLM 1.114.2 reports an error. This matters only with streaming (0.13.0).
 
+## 0.13.0 (2026-12-25)
+
+A chat page to try the package, and answers that appear while they are made. See [docs/STREAMING.md](docs/STREAMING.md).
+
+### Upgrade
+
+- Questions stopped under 0.12.0 cannot be resumed after the upgrade; ask them again.
+
+### Added
+
+- `RAG_CHAT_PAGE_ENABLED`: `rag chat` opens a chat page with the answer, its sources, the route and the steps. Only the
+  computer that runs it can open it, and the page cannot choose who asks. Off by default.
+- `RAG_STREAMING_ENABLED`: `POST /ask/stream`, `on_event` in Python and the chat page show each step, and the words
+  while the model writes them. Words that a check of the finished answer could still hide or refuse are held back. Off by default.
+- `RAG_STREAMING_BEFORE_SOURCE_CHECK`: do not hold the words back for the check that the answer names its sources, which
+  is on by default. A refused answer is taken back.
+- `rag check` says which checks hold the words back.
+
 ## 0.12.0 (2026-12-25)
 
 Questions where one lookup needs the result of another.

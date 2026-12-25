@@ -6,6 +6,20 @@ metrics_enabled: false
 # Collect ratings and corrections. Needs save_text.
 feedback_enabled: false
 
+# A chat page to try it on this computer: rag chat. Other computers cannot open it. Needs ai_enabled.
+chat_page_enabled: false
+
+# Port of the chat page.
+chat_page_port: 8001
+
+# Show each step while a question is answered, and the answer word by word where no check has to read it
+# first. Needs ai_enabled.
+streaming_enabled: false
+
+# Show the words before the check that the answer names its sources. An answer that fails is taken back. Needs
+# streaming_enabled.
+streaming_before_source_check: false
+
 # Offer an HTTP API.
 api_enabled: false
 

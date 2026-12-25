@@ -33,6 +33,8 @@ bulk/database ingestion, structured output and offline evaluation.
 | `guardrails` | `stages`, local rules or LiteLLM Proxy forwarding; see [GUARDRAILS.md](GUARDRAILS.md) |
 | `live_data` | Source connections, `mode`, trusted query templates, typed parameters, optional automatic routing; `written`: model, rules, tables and limits for AI-written SQL, see [SQL.md](SQL.md) |
 | `api` | API-key environment reference, host/port, trusted static scope |
+| `chat_page` | A chat page for this computer only, with its port; requires generation; see [STREAMING.md](STREAMING.md) |
+| `streaming` | Show steps and words while a question is answered; requires generation; see [STREAMING.md](STREAMING.md) |
 | `limits` | Overall model-call budget, model timeout, cooperative request deadline, question character limit |
 | `access` | Lists of people who may see a document, record numbers and their pattern; see [ACCESS.md](ACCESS.md) |
 | `metadata` | Typed fields and permitted filter operators; mandatory filter and trusted scope fields |

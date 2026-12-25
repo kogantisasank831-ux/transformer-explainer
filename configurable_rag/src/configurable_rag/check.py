@@ -10,6 +10,7 @@ from .adapters import create_store
 from .adapters.common import env, optional
 from .config import Config
 from .models import Budget, LiteLLMGateway
+from .streaming import waits_for
 from .tracking import create_tracking
 
 MODEL_KEYS = ("model", "evaluator_model", "rewrite_model", "router_model", "vision_model")
@@ -44,7 +45,7 @@ def extras(config: Config) -> list[str]:
         or any(guard.provider == "transformers" for guard in semantic),
         "mysql": "mysql" in reads or (c.storage.enabled and c.storage.backend == "mariadb"),
         "sql": c.live_data.enabled and c.live_data.mode != "approved",
-        "api": c.api.enabled,
+        "api": c.api.enabled or c.chat_page.enabled,
         "structured": c.structured_output.enabled,
         "evaluation": c.evaluation.enabled and c.evaluation.engine == "ragas",
         "files": bool(files - {"txt", "md"}),
@@ -202,6 +203,18 @@ def check(config: Config, base: Path, *, models: bool = True) -> list[dict[str, 
             return "ready to start"
 
         attempt("API", api)
+    if config.chat_page.enabled:
+
+        def page() -> str:
+            for module in ("fastapi", "uvicorn"):
+                optional(module, "api")
+            return "start it with: rag chat"
+
+        attempt("Chat page", page)
+    if config.streaming.enabled:
+        waiting = waits_for(config)
+        shown = f"shows the steps; the words wait for: {', '.join(waiting)}" if waiting else "word by word"
+        attempt("Streaming", lambda: shown)
     if models:
         _check_models(config, attempt)
     return results

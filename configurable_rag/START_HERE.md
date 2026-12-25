@@ -57,6 +57,8 @@ You need Python 3.12 or 3.13. Docker is needed only if the databases should run 
 | Filter by your own fields | Edit `config/fields.yaml` and set `fields_file: config/fields.yaml` in `config/ingestion.yaml` |
 | Change the code | Edit `src/configurable_rag`. Changes work at once, without installing again |
 | Read PDFs, scans or Office files, or split differently | See [docs/INGESTION.md](docs/INGESTION.md) |
+| Ask on a chat page in your browser | Switch it on in `setup.html`, then run `python3 start.py chat`; see [docs/STREAMING.md](docs/STREAMING.md) |
+| Show answers while they are written | `streaming_enabled` in `config/service.yaml`; see [docs/STREAMING.md](docs/STREAMING.md) |
 | Start the HTTP API | Switch it on in `setup.html`, then run `python3 start.py serve` |
 | Stop the databases | `docker compose stop`. Your data stays |
 

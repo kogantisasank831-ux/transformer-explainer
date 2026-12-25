@@ -25,6 +25,7 @@ from .intelligence import (
 )
 from .models import Budget, evidence_view, prompt_json
 from .output import cited_ids, validate_output
+from .streaming import Progress, waits_for
 from .tracking import storable
 from .types import Answer, Assessment, Chunk, Hit
 
@@ -75,11 +76,13 @@ class Run:
     scope: dict[str, Any]
     record: dict[str, Any]
     memory: dict[str, Any] | None = None
+    progress: Progress | None = None  # somebody follows the question while it is answered
 
 
 def fingerprint(config: Config) -> str:
     # Servers may listen on different ports; these sections do not change an answer.
-    settings = config.model_dump_json(exclude={"api", "tracking", "monitoring", "feedback", "evaluation"})
+    outside = {"api", "chat_page", "streaming", "tracking", "monitoring", "feedback", "evaluation"}
+    settings = config.model_dump_json(exclude=outside)
     return hashlib.sha256((__version__ + settings).encode()).hexdigest()
 
 
@@ -474,10 +477,19 @@ def write(run: Run, state: State) -> dict[str, Any]:
     # An enforced format would leave the model no way to say that it needs sources; check() looks at it instead.
     if cfg.structured_output.enabled and cfg.structured_output.provider_enforcement and not knowledge:
         response = rag.gateway.call_structured(model, messages, run.budget, schema)
+    elif (
+        run.progress is not None
+        and not waits_for(cfg, knowledge=knowledge)
+        and (stream := getattr(rag.gateway, "stream", None))  # a gateway of your own may not have it
+    ):
+        run.progress.expect(NEEDS_SOURCES if knowledge else "")
+        response = stream(model, messages, run.budget, run.progress)
     else:
         response = rag.gateway.call(model, messages, run.budget)
     if knowledge and NEEDS_SOURCES in response.text:
         run.budget.trace.append({"event": "question_route", "route": None, "reason": "needs_sources"})
+        if run.progress is not None:
+            run.progress.discard()
         return {"route": None, "knowledge": False, "draft": {}, "attempt": 0, "feedback": []}
     return {"draft": {"text": rag.rules.apply(response.text, "answer"), "model": response.model}}
 
@@ -589,6 +601,8 @@ def build(reviewed: bool, routed: bool = False, stepped: bool = False) -> Any:
         def node(state: State, runtime: Any) -> dict[str, Any]:
             run: Run = runtime.context
             run.budget.remaining()
+            if run.progress is not None:
+                run.progress.step(action.__name__)
             changes = action(run, state)
             changes["trace"] = run.budget.trace
             if len(run.budget.originals) != len(state.get("originals", {})):

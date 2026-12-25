@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import json
+import logging
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from . import __version__
 from .adapters.common import env, optional
-from .config import Condition, Group, Strict, load_config, locate
+from .config import Condition, Config, Group, Strict, load_config, locate
 from .errors import (
     AccessDenied,
     Busy,
@@ -23,7 +25,10 @@ from .errors import (
 )
 from .ingestion import BytesRequest, BytesSource, IngestOptions, IngestRequest, validated
 from .pipeline import Rag, ToolCall
+from .streaming import Listener, events
 from .tracking import FeedbackInput, create_tracking
+
+logger = logging.getLogger(__name__)
 
 # Who is asking, when documents have lists of people. Whoever holds the API key is trusted to tell the truth here,
 # so only a server that has checked the person's login may hold it, never a browser or an app on a phone.
@@ -90,13 +95,97 @@ class TooLarge(BaseException):
     """Not an Exception, so that nothing between the reader and BodyLimit turns it into another error."""
 
 
+def described(exc: Exception) -> tuple[int, dict[str, str]]:
+    """The HTTP status and the body for an error. Only messages written in this package are passed on."""
+    if not isinstance(exc, RagError):
+        logger.error("request_failed", extra={"error_type": type(exc).__name__})
+        return 500, {"error": "InternalError", "message": "The server failed to answer"}
+    if isinstance(exc, Busy):
+        status = 429
+    elif isinstance(exc, (AccessDenied, GuardrailBlocked)):
+        status = 403
+    elif isinstance(exc, (ConfigurationError, DocumentError, FeatureDisabled)):
+        status = 422
+    else:
+        status = 503
+    return status, {"error": type(exc).__name__, "message": str(exc)}
+
+
+async def refused(request: Any, exc: Exception) -> Any:
+    from fastapi.responses import JSONResponse
+
+    status, body = described(exc)
+    return JSONResponse(body, status, headers={"Retry-After": "1"} if status == 429 else None)
+
+
+class Service:
+    """The connections of one server, and the way it runs a question outside the event loop."""
+
+    def __init__(self, cfg: Config, base: Path) -> None:
+        self.cfg, self.base = cfg, base
+        # One connection pool for every request. Creating it checks the address without connecting.
+        self.tracking = create_tracking(cfg)
+        self.runtime: Any = None
+        self.running: set[Any] = set()  # streamed questions, also those that nobody reads any more
+
+    @asynccontextmanager
+    async def lifespan(self, app: Any) -> Any:
+        from starlette.concurrency import run_in_threadpool
+
+        # Do not accept requests that cannot be recorded.
+        await run_in_threadpool(self.tracking.prepare)
+        if self.cfg.generation.enabled:
+            await run_in_threadpool(self.tracking.saver)
+        if self.cfg.api.concurrency.enabled:
+            from .runtime import Runtime
+
+            self.runtime = Runtime(self.cfg, self.base, self.tracking)
+        try:
+            yield
+        finally:
+            if self.running:  # their last writes need the connections
+                await asyncio.wait(self.running)
+            if self.runtime is not None:
+                await run_in_threadpool(self.runtime.close)
+                self.runtime = None
+            await run_in_threadpool(self.tracking.close)
+
+    async def execute(self, operation: Callable[[Rag], Any]) -> Any:
+        from starlette.concurrency import run_in_threadpool
+
+        if self.cfg.api.concurrency.enabled:
+            if self.runtime is None:
+                raise Busy("API runtime is not started")
+            return await self.runtime.run(operation)
+
+        def once() -> Any:
+            with Rag(self.cfg, self.base, tracking=self.tracking) as rag:
+                return operation(rag)
+
+        return await run_in_threadpool(once)
+
+    async def stream(self, question: str, **options: Any) -> Any:
+        """The answer as server-sent events. With streaming off there is only the last one."""
+        from fastapi.encoders import jsonable_encoder
+        from fastapi.responses import StreamingResponse
+
+        async def work(listen: Listener) -> dict[str, Any]:
+            on_event = listen if self.cfg.streaming.enabled else None
+            answer = await self.execute(lambda rag: rag.ask(question, on_event=on_event, **options))
+            return jsonable_encoder(asdict(answer))
+
+        found = await events(work, lambda exc: described(exc)[1], self.running)
+        # The second header asks nginx not to collect the events.
+        headers = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
+        return StreamingResponse(found, media_type="text/event-stream", headers=headers)
+
+
 def create_app(config_path: str | Path | None = None) -> Any:
     optional("fastapi", "api")
     from fastapi import Depends, FastAPI, File, Form, HTTPException, Request
     from fastapi.exceptions import RequestValidationError
     from fastapi.responses import JSONResponse
     from fastapi.security import HTTPBearer
-    from starlette.concurrency import run_in_threadpool
 
     cfg, base = load_config(config_path), locate(config_path)[0]
     if not cfg.api.enabled:
@@ -135,45 +224,13 @@ def create_app(config_path: str | Path | None = None) -> Any:
 
     asker.__annotations__["request"] = Request  # a name inside this function is not found by FastAPI
 
-    # One connection pool for every request. Creating it checks the address without connecting.
-    tracking = create_tracking(cfg)
-    runtime = None
-
-    @asynccontextmanager
-    async def lifespan(app: FastAPI) -> Any:
-        nonlocal runtime
-        # Do not accept requests that cannot be recorded.
-        await run_in_threadpool(tracking.prepare)
-        if cfg.generation.enabled:
-            await run_in_threadpool(tracking.saver)
-        if cfg.api.concurrency.enabled:
-            from .runtime import Runtime
-
-            runtime = Runtime(cfg, base, tracking)
-        try:
-            yield
-        finally:
-            if runtime is not None:
-                await run_in_threadpool(runtime.close)
-                runtime = None
-            await run_in_threadpool(tracking.close)
-
-    async def execute(operation: Any) -> Any:
-        if cfg.api.concurrency.enabled:
-            if runtime is None:
-                raise Busy("API runtime is not started")
-            return await runtime.run(operation)
-
-        def once() -> Any:
-            with Rag(cfg, base, tracking=tracking) as rag:
-                return operation(rag)
-
-        return await run_in_threadpool(once)
+    service = Service(cfg, base)
+    execute = service.execute
 
     app = FastAPI(
         title="Configurable RAG",
         version=__version__,
-        lifespan=lifespan,
+        lifespan=service.lifespan,
         dependencies=[Depends(authenticate)],
         docs_url=None,
         redoc_url=None,
@@ -188,18 +245,7 @@ def create_app(config_path: str | Path | None = None) -> Any:
         details = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
         return JSONResponse(status_code=422, content={"detail": details})
 
-    @app.exception_handler(RagError)
-    async def error_handler(request: Any, exc: RagError) -> JSONResponse:
-        if isinstance(exc, Busy):
-            return JSONResponse(
-                status_code=429, content={"error": "Busy", "message": str(exc)}, headers={"Retry-After": "1"}
-            )
-        status = (
-            403
-            if isinstance(exc, (AccessDenied, GuardrailBlocked))
-            else (422 if isinstance(exc, (ConfigurationError, DocumentError, FeatureDisabled)) else 503)
-        )
-        return JSONResponse(status_code=status, content={"error": type(exc).__name__, "message": str(exc)})
+    app.add_exception_handler(RagError, refused)
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -238,6 +284,20 @@ def create_app(config_path: str | Path | None = None) -> Any:
                     )
                 )
             )
+
+        if cfg.streaming.enabled:
+
+            @app.post("/ask/stream")
+            async def ask_stream(request: QueryRequest, scope: Any = Depends(asker)) -> Any:
+                """Server-sent events: step, text and discard, then answer or error. See docs/STREAMING.md."""
+                return await service.stream(
+                    request.question,
+                    filters=request.filters,
+                    scope=scope,
+                    tool_calls=request.tools,
+                    session_id=request.session_id,
+                    request_id=request.request_id,
+                )
 
         @app.post("/requests/{request_id}/resume")
         async def resume(request_id: str, scope: Any = Depends(asker)) -> Any:
