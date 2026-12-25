@@ -1,0 +1,113 @@
+name: Configurable RAG
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['configurable_rag/**', '.github/workflows/configurable-rag.yml']
+  push:
+    branches: ['main']
+    paths: ['configurable_rag/**', '.github/workflows/configurable-rag.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: configurable-rag-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+    working-directory: configurable_rag
+
+env:
+  LITELLM_LOCAL_MODEL_COST_MAP: 'True' # no download while testing
+
+jobs:
+  unit:
+    name: Unit tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, python: '3.12'}
+          - {os: ubuntu-latest, python: '3.13'}
+          - {os: windows-latest, python: '3.12'}
+          - {os: macos-latest, python: '3.12'}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            configurable_rag/pyproject.toml
+            configurable_rag/constraints-tested.txt
+      - name: Install Tesseract
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq tesseract-ocr
+      - name: Install the package with the tested versions
+        run: >-
+          python -m pip install --disable-pip-version-check -c constraints-tested.txt
+          -e '.[dev,llm,files,structured,elasticsearch,qdrant,postgres,mysql,sql,api,ocr,tesseract]'
+      - name: Check code style
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: |
+          ruff check .
+          ruff format --check src tests scripts start.py
+      # Ragas and the database tests have jobs of their own.
+      - name: Run the tests
+        run: >-
+          python -m pytest -q -rs --ignore=tests/integration
+          --deselect tests/test_new_features.py::test_ragas_metrics_use_configured_gateway
+
+  ragas:
+    name: Ragas test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            configurable_rag/pyproject.toml
+            configurable_rag/constraints-tested.txt
+      - run: python -m pip install --disable-pip-version-check -c constraints-tested.txt -e '.[dev,llm,evaluation]'
+      - run: python -m pytest -q tests/test_new_features.py::test_ragas_metrics_use_configured_gateway
+
+  databases:
+    name: Database tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      RAG_TEST_POSTGRES_URL: postgresql://ragtest:ragtest@127.0.0.1:15432/ragtest
+      RAG_TEST_QDRANT_URL: http://127.0.0.1:16333
+      RAG_TEST_ELASTICSEARCH_URL: http://127.0.0.1:19200
+      RAG_TEST_MYSQL_URL: mysql://ragtest:ragtest@127.0.0.1:13306/ragtest
+      RAG_TEST_MARIADB_URL: mysql://ragtest:ragtest@127.0.0.1:13307/ragtest
+      RAG_TEST_MARIADB_SEARCH_URL: mysql://ragtest:ragtest@127.0.0.1:13308/ragtest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            configurable_rag/pyproject.toml
+            configurable_rag/constraints-tested.txt
+      - name: Start the databases
+        run: docker compose -f integration/compose.yaml up -d --wait --wait-timeout 300
+      - name: Install the package with the tested versions
+        run: >-
+          python -m pip install --disable-pip-version-check -c constraints-tested.txt
+          -e '.[dev,llm,elasticsearch,qdrant,postgres,mysql,sql]'
+      # This script fails, instead of skipping, when a server is missing.
+      - name: Run the tests
+        run: python scripts/run_integration.py tracking pgvector qdrant elasticsearch mysql mariadb mariadb-search
+      - name: Show the database logs
+        if: failure()
+        run: docker compose -f integration/compose.yaml logs --tail 60
