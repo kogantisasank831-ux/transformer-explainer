@@ -40,6 +40,8 @@ class Problem:
     description: str = ""
     day: str = ""
     maximize: bool = False
+    current: Array = field(default_factory=lambda: np.empty(0))
+    """What the plant runs with now, one row per operating point. These points always enter generation 0."""
 
     def __post_init__(self) -> None:
         lower = np.atleast_1d(np.asarray(self.lower, dtype=float))
@@ -54,6 +56,14 @@ class Problem:
             object.__setattr__(self, "day", check_day(self.day))
         object.__setattr__(self, "lower", lower)
         object.__setattr__(self, "upper", upper)
+        current = np.asarray(self.current, dtype=float)
+        current = np.atleast_2d(current) if current.size else np.empty((0, len(lower)))
+        if current.ndim != 2 or current.shape[1] != len(lower):
+            raise InvalidProblem(f"the current settings need {len(lower)} values each")
+        outside = sorted({int(i) + 1 for i in np.nonzero(~((current >= lower) & (current <= upper)))[1]})
+        if outside:
+            raise InvalidProblem(f"the current settings are outside the bounds for variable {outside}")
+        object.__setattr__(self, "current", current)
 
     @property
     def dim(self) -> int:

@@ -42,6 +42,8 @@ class RunResult:
     population_values: Array
     initial_fitness: float
     """The best value of the initial population, which the improvement is measured against."""
+    current_fitness: float | None
+    """The best simulated value of the plant's current settings, if they were given and could be simulated."""
     stop_reason: str
     evals: int
     generations: int
@@ -80,8 +82,8 @@ def optimize(problem: Problem, evaluate: BatchObjective, *, stop: StopRule, advi
     runs = relevant_runs(problem, previous)
     plan, limited = limit_start(advisor.plan_start(problem, stop, runs), problem.dim, budget)
     params = plan.params
-    population, warm = initial_population(problem, runs, params.pop_size, plan.seed_fraction, rng)
-    if not warm:  # BR-STOP-004: random points are easy to beat, so a first run is not cut short
+    population, warm, reused = initial_population(problem, runs, params.pop_size, plan.seed_fraction, rng)
+    if not reused:  # BR-STOP-004: a run without points of previous runs is not cut short
         stop = replace(stop, improvement=None)
     record(Decision("start", 0, advisor.source, plan.reason, {
         "pop_size": params.pop_size, "p": params.p, "c": params.c, "mu_cr": params.mu_cr, "mu_f": params.mu_f,
@@ -91,8 +93,11 @@ def optimize(problem: Problem, evaluate: BatchObjective, *, stop: StopRule, advi
     jade = Jade(problem, params, evaluate, rng)
     status = "interrupted"
     trace: list[tuple[int, float]] = []
+    current: float | None = None
     try:
         jade.initialize(population)
+        now = jade.fitness[: min(len(problem.current), params.pop_size // 2)]
+        current = float(now.min()) if len(now) and np.isfinite(now).any() else None
         trace.append((jade.evals, jade.best))
         for part in range(1, reviews + 2):
             segment = _Segment(jade)
@@ -108,7 +113,7 @@ def optimize(problem: Problem, evaluate: BatchObjective, *, stop: StopRule, advi
             history.save(_to_record(problem, jade, params, budget, seed, status, warm, decisions, trace,
                                     _stop_reason(jade, stop)))
     order = np.argsort(jade.fitness, kind="stable")
-    return RunResult(jade.best_x, jade.best, jade.x[order], jade.fitness[order], jade.initial_best,
+    return RunResult(jade.best_x, jade.best, jade.x[order], jade.fitness[order], jade.initial_best, current,
                      _stop_reason(jade, stop), jade.evals, jade.generation, params, warm, decisions, trace)
 
 

@@ -180,3 +180,21 @@ def test_cli_says_why_it_stopped(tmp_path, capsys):
     assert "Stopped after 300 simulations because all simulations are used" in capsys.readouterr().out
     assert main(command) == 0
     assert "because it improved by 5%" in capsys.readouterr().out
+
+
+def test_a_run_can_start_from_what_the_plant_runs_with_now(tmp_path, capsys):
+    def profit(x):
+        return 100 - 10 * float((x**2).sum())
+
+    result = agentic_jade.optimize(profit, [-5] * 4, [5] * 4, name="p", maximize=True, advisor="rules", history=None,
+                                   current=[3, 0, 0, 0], budget=2000, seed=0)
+    assert result.current_fitness == 10 and result.warm_started == 10
+    assert result.initial_fitness >= 10
+    assert result.stop_reason == "budget"  # without previous runs the 5% rule does not apply, as in any first run
+
+    file = tmp_path / "now.csv"
+    file.write_text("1,1\n2,2\n")
+    options = ["run", "sphere", "--dim", "2", "--advisor", "rules", "--no-history", "--budget", "100"]
+    assert main([*options, "--current-file", str(file)]) == 0
+    assert "The current settings give 2" in capsys.readouterr().out
+    assert main([*options, "--current", "1", "900"]) == 2

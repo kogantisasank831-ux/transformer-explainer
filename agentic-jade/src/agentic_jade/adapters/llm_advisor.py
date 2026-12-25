@@ -54,7 +54,9 @@ What the settings do:
 JADE adapts both itself every generation.
 - use_archive: adds recently replaced solutions to the mutation pool, for more diversity.
 - seed_fraction (0 to {MAX_SEED_FRACTION}): share of the initial population taken from the best points of \
-previous runs and points close to them. The rest is random. Use 0 when there are no previous runs. In our \
+previous runs and points close to them. The rest is random. Points that the plant runs with now \
+("current_settings", their number) always enter and use up part of this share; the rest of it is filled from \
+previous runs and points close to both. Use 0 when there are neither. In our \
 benchmark 0.5 was best when the old optimum was near and cost little when it was far.
 - restart_fraction (0 to {MAX_RESTART_FRACTION}, reviews only): share of the worst individuals replaced by \
 random points. The best half always survives. It costs evaluations.
@@ -190,7 +192,7 @@ def _message(task: str, data: dict[str, Any]) -> str:
 def _describe(problem: Problem) -> dict[str, Any]:
     width = problem.upper - problem.lower
     return {"name": problem.name, "family": problem.family, "description": problem.description,
-            "day": problem.day or None, "variables": problem.dim, "range_width_min": float(width.min()), "range_width_max": float(width.max())}
+            "day": problem.day or None, "variables": problem.dim, "current_settings": len(problem.current), "range_width_min": float(width.min()), "range_width_max": float(width.max())}
 
 
 def _summarize(run: RunRecord, problem: Problem) -> dict[str, Any]:

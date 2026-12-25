@@ -52,6 +52,9 @@ class RuleAdvisor:
     def plan_start(self, problem: Problem, stop: StopRule, runs: list[RunRecord]) -> StartPlan:
         # A short budget is better spent on more generations than on a large population.
         pop_size = min(paper_population(problem.dim), max(10, stop.budget // 100))
+        if not runs and len(problem.current):
+            return StartPlan(HyperParams(pop_size), DEFAULT_SEED_FRACTION,
+                             "Half of the population starts from the current settings and points around them.")
         if not runs:
             return StartPlan(HyperParams(pop_size), 0.0, "No previous runs, so the paper's settings are used.")
         return StartPlan(

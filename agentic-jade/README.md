@@ -60,6 +60,48 @@ agentic-jade bench --advisor rules
   or any candidate solution.
 - **Calls:** one plus one per review, so five by default (`reviews=4`).
 
+## Start from what the plant runs with now
+
+Pass the settings the plant runs with as `current`, one value per variable, or a list of several operating points:
+
+```python
+result = agentic_jade.optimize(simulate, lower, upper, name="plant", maximize=True, current=[610, 25, 4.0])
+print(result.current_fitness, "->", result.fitness)      # what the current settings give, and the best found
+```
+
+Generation 0 then holds, in this order: the current settings, the best points of recent runs (today's first, then the newest days), points
+close to both, and random points for the other half. All of them are simulated again, because an earlier day's result can be wrong
+today. The earlier results decide which points are picked and tell the model how the simulation has been performing. Current settings
+alone do not switch on the 5% rule: without points of previous runs, a run uses all its simulations. On the command line: `--current 610 25 4.0`, or `--current-file now.csv` with one operating
+point per row.
+
+## On your laptop, with an LLM key
+
+```
+git clone https://github.com/kogantisasank831-ux/transformer-explainer.git
+cd transformer-explainer/agentic-jade
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -e ".[llm,claude]"
+```
+
+Set the key in the same terminal, never in a file you commit (Windows PowerShell: `$env:LLM_API_KEY = "..."`):
+
+| Model | Key | Add to the command |
+|---|---|---|
+| OpenAI | `export OPENAI_API_KEY=...` | `--advisor llm --model MODEL` |
+| Another provider | `export LLM_API_KEY=...` | `--advisor llm --model MODEL --base-url URL` (the provider's OpenAI-compatible address) |
+| Claude | `ant auth login` or `export ANTHROPIC_API_KEY=...` | nothing, it is the default |
+
+Then try it on the made-up plant, starting from settings that work but earn little:
+
+```
+cd examples
+agentic-jade run plant:cost --pass-day --workers 4 --budget 800 --current 610 610 610 620 620 620 0.2 0.2 25 0.3 4 3 --advisor llm --model MODEL
+```
+
+The first line shows who decided. If it says `rules (... failed: ...)`, the model did not answer and the reason follows.
+
 ## Any language model
 
 `advisor="llm"` works with every model behind an OpenAI-compatible chat API, which many providers and local servers offer. Install it

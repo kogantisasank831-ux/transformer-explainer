@@ -92,7 +92,7 @@ def optimize(objective: Callable[..., Any], lower: Sequence[float], upper: Seque
              improvement: float | None = DEFAULT_IMPROVEMENT, budget: int = DEFAULT_BUDGET, target: float | None = None,
              family: str = "", description: str = "", advisor: str | Ask | Advisor = "claude",
              model: str | None = None, base_url: str | None = None, day: str | date | None = None,
-             previous: Previous | Sequence[Previous] | None = None, history: str | Path | None = DEFAULT_HISTORY, seed: int | None = None,
+             previous: Previous | Sequence[Previous] | None = None, current: Any = None, history: str | Path | None = DEFAULT_HISTORY, seed: int | None = None,
              reviews: int = 4, vectorized: bool = False,
              workers: int = 1, pass_day: bool = False,
              on_decision: Callable[[Decision], None] | None = None) -> RunResult:
@@ -108,6 +108,8 @@ def optimize(objective: Callable[..., Any], lower: Sequence[float], upper: Seque
     `day` is the day the simulation stands for (default: today). `previous` says which earlier populations to
     use, and then only those are used: "same-day", a day such as "2026-12-23", the number of a stored run, a
     `Population`, or a list of these. Without it, all stored runs of the problem count, this day's first.
+    `current` is what the plant runs with now: one setting per variable, or a list of such points. They always
+    enter generation 0, before points of previous runs, and the result says what they are worth in the simulation.
     `advisor` decides the hyperparameters: "claude"; "llm" with a `model` and, for anything but OpenAI, the
     `base_url` of an OpenAI-compatible API; "rules"; "plain"; or a function from system prompt and message to text.
     `history=None` runs without memory. `vectorized=True` passes the whole population, one row each.
@@ -115,7 +117,7 @@ def optimize(objective: Callable[..., Any], lower: Sequence[float], upper: Seque
     with the keyword argument `day`. An objective raises `SimulationFailed` for a candidate it cannot compute.
     """
     problem = Problem(name, np.asarray(lower, float), np.asarray(upper, float), family, description,
-                      str(day or date.today()), maximize)
+                      str(day or date.today()), maximize, np.empty(0) if current is None else np.asarray(current, float))
     store = SqliteHistory(history) if history is not None else None
     if vectorized and workers != 1:
         raise InvalidProblem("a vectorized objective gets the whole population at once, so it cannot use workers")
@@ -140,6 +142,7 @@ def optimize(objective: Callable[..., Any], lower: Sequence[float], upper: Seque
     if not maximize:
         return result
     return replace(result, fitness=-result.fitness, initial_fitness=-result.initial_fitness,
+                   current_fitness=None if result.current_fitness is None else -result.current_fitness,
                    population_values=-result.population_values, trace=[(n, -best) for n, best in result.trace])
 
 

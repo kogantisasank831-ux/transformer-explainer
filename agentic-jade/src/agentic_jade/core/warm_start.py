@@ -1,4 +1,4 @@
-"""Build the initial population from the best points of previous runs (BR-WARM-001..004)."""
+"""Build generation 0 from the plant's current settings and the best points of previous runs (BR-WARM-001..006)."""
 
 from __future__ import annotations
 
@@ -32,14 +32,14 @@ def relevant_runs(problem: Problem, runs: list[RunRecord]) -> list[RunRecord]:
     return same_day + sorted(other_days, key=newest, reverse=True) + sorted(family, key=newest, reverse=True)
 
 
-def pick_points(problem: Problem, runs: list[RunRecord], limit: int) -> Array:
-    """Distinct previous solutions that fit the current bounds, most promising first."""
+def pick_points(problem: Problem, runs: list[RunRecord], limit: int, taken: Array | None = None) -> Array:
+    """The points already taken, then distinct previous solutions that fit the bounds, most promising first."""
     ranked = sorted((q for r in runs if is_comparable(problem, r) for q in r.population), key=lambda q: q.fitness)
     others = [r for r in runs if not is_comparable(problem, r)]
     candidates = chain(ranked, _in_turns([r for r in others if r.problem == problem.name]),
                        _in_turns([r for r in others if r.problem != problem.name]))
 
-    chosen = np.empty((0, problem.dim))
+    chosen = np.empty((0, problem.dim)) if taken is None else taken
     scale = problem.upper - problem.lower
     for point in candidates:
         if len(chosen) >= limit:
@@ -58,17 +58,18 @@ def _in_turns(runs: list[RunRecord]) -> Iterator[Point]:
 
 
 def initial_population(problem: Problem, runs: list[RunRecord], pop_size: int, seed_fraction: float,
-                       rng: np.random.Generator) -> tuple[Array, int]:
-    """Return the population and how many of its points come from previous runs.
+                       rng: np.random.Generator) -> tuple[Array, int, bool]:
+    """Return the population, how many of its points are seeded, and whether previous runs supplied any.
 
-    The seeded part holds previous solutions and, when there are too few distinct ones, points placed
-    around them. The rest is uniform random, so the search can still leave an outdated region.
+    The seeded part holds the plant's current settings, always first, then previous solutions and, when these are
+    too few, points placed around both. At most half of the population holds current settings. The rest is uniform random, so the search can still leave an outdated region.
     """
     population = rng.uniform(problem.lower, problem.upper, (pop_size, problem.dim))
-    slots = int(pop_size * seed_fraction)
-    previous = pick_points(problem, relevant_runs(problem, runs), slots)
+    current = problem.current[: pop_size // 2]
+    slots = max(int(pop_size * seed_fraction), len(current))
+    previous = pick_points(problem, relevant_runs(problem, runs), slots, current)
     if not len(previous):
-        return population, 0
+        return population, 0, False
     population[: len(previous)] = previous
     extra = slots - len(previous)
     if extra > 0:
@@ -77,7 +78,7 @@ def initial_population(problem: Problem, runs: list[RunRecord], pop_size: int, s
         spread = np.exp(rng.uniform(np.log(JITTER[0]), np.log(JITTER[1]), (extra, 1)))
         noise = rng.normal(0.0, spread, centers.shape) * (problem.upper - problem.lower)
         population[len(previous) : slots] = np.clip(centers + noise, problem.lower, problem.upper)
-    return population, slots
+    return population, slots, len(previous) > len(current)
 
 
 def points_of(x: Array, fitness: Array) -> list[Point]:
