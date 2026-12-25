@@ -126,12 +126,36 @@ def model_server(monkeypatch):
                     ],
                     "usage": {"prompt_tokens": 5, "completion_tokens": 1, "total_tokens": 6},
                 }
+            if request.get("stream"):
+                self.stream(request)
+                return
             encoded = json.dumps(body).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(encoded)))
             self.end_headers()
             self.wfile.write(encoded)
+
+        def stream(self, request: dict[str, Any]) -> None:
+            """An answer in pieces. A cut answer ends after the first, without an error or a finish reason."""
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            parts: list[tuple[dict[str, str], str | None]] = [
+                ({"role": "assistant", "content": "The warranty is 2 years"}, None),
+                ({"content": ", but it excludes water damage"}, None),
+                ({}, "stop"),
+            ]
+            for delta, finish in parts[:1] if mode.get("cut") else parts:
+                chunk = {
+                    "id": "test",
+                    "object": "chat.completion.chunk",
+                    "created": 1,
+                    "model": request["model"],
+                    "choices": [{"index": 0, "delta": delta, "finish_reason": finish}],
+                }
+                self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
+            self.wfile.write(b"data: [DONE]\n\n")
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -203,6 +227,25 @@ def test_real_litellm_auth_failure_does_not_fallback(model_server) -> None:
         gateway.call("primary", [{"role": "user", "content": "hello"}], Budget.from_config(cfg))
     assert model_server[0] == ["primary"]
     gateway.close()
+
+
+@pytest.mark.parametrize("cut", [False, True])
+def test_real_litellm_reports_a_streamed_answer_that_is_cut_off(model_server, cut: bool) -> None:
+    """LiteLLM 1.102.1 passed the first part on as a whole answer."""
+    model_server[1].update(primary_status=200, cut=cut)
+    gateway = LiteLLMGateway(gateway_config())
+    messages = [{"role": "user", "content": "How long is the warranty?"}]
+    try:
+        stream = gateway._router("primary").completion(model="primary", messages=messages, stream=True)
+        if cut:
+            with pytest.raises(gateway.sdk.APIConnectionError, match="finish_reason"):
+                list(stream)
+        else:
+            text = "".join(chunk.choices[0].delta.content or "" for chunk in stream)
+            assert text == "The warranty is 2 years, but it excludes water damage"
+        assert model_server[0] == ["primary"]  # no hidden second attempt
+    finally:
+        gateway.close()
 
 
 def test_qdrant_dates_and_hybrid_filter(tmp_path: Path, monkeypatch) -> None:

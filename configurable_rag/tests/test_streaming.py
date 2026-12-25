@@ -20,6 +20,7 @@ from configurable_rag.streaming import Progress, waits_for
 pytest.importorskip("litellm")
 pytest.importorskip("fastapi")
 
+CUT = object()  # the server ends the answer here, without an error
 BREAK = object()  # the server drops the connection here
 GOOD = ["Employees ", "get ", "20 days ", "[S1]."]
 KEY = {"Authorization": "Bearer secret"}
@@ -77,6 +78,10 @@ def model(monkeypatch: Any) -> Iterator[Model]:
             for number, piece in enumerate(pieces):
                 if number == 1 and state.gate is not None:
                     state.gate.wait(10)
+                if piece is CUT:
+                    write("data: [DONE]\n\n")
+                    write("")
+                    return
                 if piece is BREAK:
                     self.close_connection = True
                     return
@@ -218,13 +223,14 @@ def test_an_answer_shown_before_the_source_check_is_taken_back(model: Model, fol
     assert answer.status == "answered" and words(seen) == GOOD
 
 
-def test_a_broken_answer_starts_again_with_the_backup(model: Model, folder: Path) -> None:
-    model.replies = [["Emplo", BREAK], GOOD]
+@pytest.mark.parametrize("end", [BREAK, CUT], ids=["dropped", "cut"])
+def test_a_broken_answer_starts_again_with_the_backup(model: Model, folder: Path, end: object) -> None:
+    model.replies = [["Emplo", end], GOOD]
     cfg = settings(fallback={"enabled": True, "models": {"ai": ["backup"]}})
     answer, seen = follow(cfg, folder)
     assert words(seen) == ["Emplo", "DISCARD", *GOOD]
     assert answer.status == "answered" and answer.model == "backup" and answer.model_calls == 2
-    model.replies = [["Emplo", BREAK]]
+    model.replies = [["Emplo", end]]
     answer, seen = follow(settings(), folder)
     assert answer.status == "source_unavailable" and words(seen) == ["Emplo", "DISCARD"]
 

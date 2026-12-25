@@ -222,11 +222,23 @@ were not run; the owner accepted the last three as untested.
 
 ## Release 0.15.0, 25 December 2026
 
-666 unit tests pass on Linux without the Ragas test and those that need a server. The tests for searching and answering again
+669 unit tests pass on Linux without the Ragas test and those that need a server. The tests for searching and answering again
 use scripted replies in place of the AI, and numbers in place of a reranker: they show when a new try starts, what it is
 given and when it stops. They do not show how well a real model rewords a search or grades a passage, nor that 0.5 is a
 good lowest score. No real cross-encoder was run. The setup page and the package agree on 400 random combinations
 with the new settings, and the new choices were clicked in Chromium.
+
+## Release 0.14.0, 25 December 2026
+
+637 unit tests pass on Linux with Python 3.12 and LiteLLM 1.114.2, and one was skipped because Tesseract is not
+installed. Ragas passed in an installation of its own.
+
+A local server ended a streamed answer without a finish reason, in the formats of OpenAI, Anthropic and Gemini. LiteLLM
+1.102.1 returned the first part as a whole answer; 1.114.2 raised an error for each. The part already shown is taken back, and the backup model answers if there is one. No
+real AI provider was used.
+
+Not covered: an answer that stops at the model's own `max_tokens`, or a whole (not streamed) answer without a finish
+reason. The package does not report either.
 
 ## Release 0.13.0, 25 December 2026
 
