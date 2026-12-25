@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Protocol
 
 import numpy as np
@@ -81,6 +81,8 @@ def optimize(problem: Problem, evaluate: BatchObjective, *, stop: StopRule, advi
     plan, limited = limit_start(advisor.plan_start(problem, stop, runs), problem.dim, budget)
     params = plan.params
     population, warm = initial_population(problem, runs, params.pop_size, plan.seed_fraction, rng)
+    if not warm:  # BR-STOP-004: random points are easy to beat, so a first run is not cut short
+        stop = replace(stop, improvement=None)
     record(Decision("start", 0, advisor.source, plan.reason, {
         "pop_size": params.pop_size, "p": params.p, "c": params.c, "mu_cr": params.mu_cr, "mu_f": params.mu_f,
         "use_archive": params.use_archive, "seed_fraction": plan.seed_fraction, "seeded_points": warm,

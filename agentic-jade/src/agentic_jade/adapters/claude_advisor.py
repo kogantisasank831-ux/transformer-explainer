@@ -45,7 +45,7 @@ better; for an objective to maximize they are its negative.
 
 The run ends at the first of these: "budget" evaluations; the best value beats the best of the initial population \
 by the share "improvement" (0.05 is 5% of that first value's size); "target" is reached. null means the rule is \
-off. So spend evaluations well: when an improvement rule is set, reaching it in few evaluations is the goal.
+off. The improvement rule only applies when the initial population contains points of previous runs. So spend evaluations well: when an improvement rule is set, reaching it in few evaluations is the goal.
 
 What the settings do:
 - pop_size: larger explores more but leaves fewer generations. The JADE paper uses 30 for up to 10 variables, \

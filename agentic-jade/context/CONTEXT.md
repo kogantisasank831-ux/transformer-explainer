@@ -11,4 +11,4 @@
   - Q-004: how long may one single simulation take before it is given up? The rule for ending a run is settled (BR-STOP). Defaults were tuned on test functions only.
   - Q-002: is Claude the right LLM, and which model at which cost?
   - Q-003: may the previous population fill the whole initial population instead of at most half?
-  - Q-005: should the 5% rule also end a run that has no previous population? It does now.
+  - Q-005 (answered 2026-12-25): a run without a previous population ignores the 5% rule (BR-STOP-004).

@@ -121,7 +121,7 @@ def test_target_stops_early():
 @pytest.mark.parametrize("offset", [100.0, -10_000.0])
 def test_stops_at_the_wanted_improvement(offset):
     result = optimize(problem(), lambda x: sphere(x) + offset, stop=StopRule(5000, improvement=0.05),
-                      advisor=PlainAdvisor(), seed=0)
+                      previous=[run_record([([5, 5, 5], 75)])], advisor=RuleAdvisor(), seed=0)
     if offset > 0:
         assert result.stop_reason == "improvement" and result.evals < 5000
         assert result.fitness <= 0.95 * result.initial_fitness < result.trace[-2][1]
@@ -131,7 +131,7 @@ def test_stops_at_the_wanted_improvement(offset):
 
 def test_improvement_of_a_negative_value():
     result = optimize(problem(), lambda x: 50 * sphere(x) - 10_000, stop=StopRule(5000, improvement=0.01),
-                      advisor=PlainAdvisor(), seed=0)
+                      previous=[run_record([([5, 5, 5], 75)])], advisor=RuleAdvisor(), seed=0)
     assert result.initial_fitness < 0 and result.stop_reason == "improvement"
     assert result.fitness <= 1.01 * result.initial_fitness
 
@@ -143,8 +143,20 @@ def test_improvement_counts_from_the_first_value_when_the_initial_population_fai
         calls.append(1)
         return np.full(len(x), np.inf) if len(calls) == 1 else sphere(x) + 100
 
-    result = optimize(problem(), fails_first, stop=StopRule(5000, improvement=0.05), advisor=PlainAdvisor(), seed=0)
+    result = optimize(problem(), fails_first, stop=StopRule(5000, improvement=0.05),
+                      previous=[run_record([([5, 5, 5], 75)])], advisor=RuleAdvisor(), seed=0)
     assert np.isfinite(result.initial_fitness) and result.stop_reason == "improvement"
+
+
+def test_first_run_ignores_the_improvement_rule():
+    def cost(x):
+        return sphere(x) + 100
+
+    unrelated = [run_record([([5, 5, 5], 75)], name="other")]
+    for previous in ([], unrelated):
+        result = optimize(problem(), cost, stop=StopRule(1000, improvement=0.05), advisor=RuleAdvisor(),
+                          previous=previous, seed=0)
+        assert result.stop_reason == "budget" and result.evals == 1000
 
 
 def test_improvement_must_be_positive():

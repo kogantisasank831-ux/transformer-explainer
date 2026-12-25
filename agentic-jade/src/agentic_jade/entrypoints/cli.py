@@ -145,7 +145,8 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--budget", type=int, default=DEFAULT_BUDGET,
                      help="stop after this many simulations (default: %(default)s)")
     run.add_argument("--improvement", type=float, default=100 * DEFAULT_IMPROVEMENT, metavar="PERCENT",
-                     help="stop once this much better than the initial population (default: %(default)s, 0: never)")
+                     help="stop once this much better than an initial population with previous points "
+                          "(default: %(default)s, 0: never)")
     run.add_argument("--maximize", action="store_true", help="look for the largest value, not the smallest")
     run.add_argument("--name", help="problem name for the history (default: the objective)")
     run.add_argument("--family", default="", help="group of related problems that may learn from each other")

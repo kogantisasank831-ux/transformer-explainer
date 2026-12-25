@@ -35,7 +35,7 @@ for decision in result.decisions:
 Or from the command line, with a test function or your own `module:function`:
 
 ```
-agentic-jade run rastrigin --improvement 0 --budget 6000
+agentic-jade run rastrigin --budget 6000
 agentic-jade run my_module:cost --lower -10 --upper 10 --dim 2
 agentic-jade history
 agentic-jade bench --advisor rules
@@ -53,8 +53,8 @@ agentic-jade bench --advisor rules
 - **Names:** use a new `name` when the objective changes. Give variants, such as the same model on new data, a common
   `family` and they learn from each other.
 - **When it stops:** at 5% better than the best of the initial population or after 5000 simulations, whichever comes first.
-  Change it with `improvement=0.1` or `None` and `budget=2000` (`--improvement 10` or `0`, `--budget 2000`). A first run starts
-  from random points, where 5% is reached quickly, so `improvement=None` is often better there.
+  A first run, without points of previous runs, ignores the 5%, because random points are easy to beat. Change the numbers with
+  `improvement=0.1` or `None` and `budget=2000` (`--improvement 10` or `0`, `--budget 2000`).
 - **To maximize,** pass `maximize=True` (`--maximize`).
 - **What Claude sees:** the problem's name and description, its size, range widths, and numbers about runs. Never your code
   or any candidate solution.
@@ -76,7 +76,7 @@ stream, 12 settings and conditions that change by day.
 
 ```
 cd examples
-agentic-jade run plant:cost --pass-day --workers 4 --improvement 0 --day 2026-12-23
+agentic-jade run plant:cost --pass-day --workers 4 --day 2026-12-23
 agentic-jade run plant:cost --pass-day --workers 4 --day 2026-12-24 --previous 2026-12-23
 ```
 

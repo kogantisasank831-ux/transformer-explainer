@@ -67,7 +67,8 @@ class StopRule:
     budget: int
     """Simulations allowed."""
     improvement: float | None = None
-    """Share by which the best value must beat the best of the initial population: 0.05 is 5%."""
+    """Share by which the best value must beat the best of the initial population: 0.05 is 5%.
+    Only applies when that population contains points of previous runs."""
     target: float | None = None
 
 

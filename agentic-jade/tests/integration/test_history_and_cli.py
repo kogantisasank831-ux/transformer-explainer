@@ -131,11 +131,12 @@ def test_schema_file_matches_the_code():
     assert contract.read_text().endswith(SCHEMA)
 
 
-def test_defaults_are_five_percent_or_5000_simulations():
-    def run(objective):
-        return agentic_jade.optimize(objective, [-5] * 3, [5] * 3, name="s", advisor="plain", history=None, seed=1)
+def test_defaults_are_five_percent_or_5000_simulations(tmp_path):
+    def run(objective, name):
+        return agentic_jade.optimize(objective, [-5] * 3, [5] * 3, name=name, advisor="rules", seed=1,
+                                     history=tmp_path / "h.db", previous=agentic_jade.Population([[4, 4, 4]]))
 
-    easy, hopeless = run(lambda x: 10 + float((x**2).sum())), run(lambda x: 1.0)
+    easy, hopeless = run(lambda x: 10 + float((x**2).sum()), "easy"), run(lambda x: 1.0, "hopeless")
     assert easy.stop_reason == "improvement" and easy.fitness <= 0.95 * easy.initial_fitness
     assert hopeless.stop_reason == "budget" and hopeless.evals == 5000
 
@@ -173,8 +174,9 @@ def test_failed_simulations_are_worst_when_maximizing():
 
 
 def test_cli_says_why_it_stopped(tmp_path, capsys):
-    command = ["run", "sphere", "--advisor", "rules", "--seed", "1", "--no-history"]
+    command = ["run", "sphere", "--advisor", "rules", "--seed", "1", "--budget", "300", "--history",
+               str(tmp_path / "h.db")]
+    assert main(command) == 0
+    assert "Stopped after 300 simulations because all simulations are used" in capsys.readouterr().out
     assert main(command) == 0
     assert "because it improved by 5%" in capsys.readouterr().out
-    assert main([*command, "--maximize", "--improvement", "0", "--budget", "100"]) == 0
-    assert "Stopped after 100 simulations because all simulations are used" in capsys.readouterr().out

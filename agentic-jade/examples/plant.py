@@ -7,7 +7,7 @@ until the recycle stream stops changing, which takes most of the time.
 
 The constants are plausible but invented; this is a test problem, not a model of a real plant.
 
-    agentic-jade run plant:cost --pass-day --workers 4 --improvement 0
+    agentic-jade run plant:cost --pass-day --workers 4
 """
 
 from __future__ import annotations

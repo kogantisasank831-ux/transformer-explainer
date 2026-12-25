@@ -83,6 +83,7 @@ def optimize(objective: Callable[..., Any], lower: Sequence[float], upper: Seque
     """Minimize `objective` within the bounds, or maximize it with `maximize=True`.
 
     The run stops once the best value beats the best of the initial population by `improvement` (0.05 is 5%),
+    if that population contains points of previous runs; a first run goes on. It also stops
     once `budget` simulations are used, or once `target` is reached, whichever comes first. `None` switches
     off `improvement` or `target`.
 

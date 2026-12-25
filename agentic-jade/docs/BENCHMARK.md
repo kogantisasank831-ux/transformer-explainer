@@ -80,8 +80,21 @@ What this shows:
 
 ## The stop rule on the plant
 
-`python examples/plant_daily.py 8`: every run stops at 5% better than its initial population or at 5000 simulations, and starts from
-the day before. Medians of 8 series that begin on different dates, fixed rules.
+A run stops at 5% better than its initial population or at 5000 simulations, and starts from the day before. A first run has no day
+before and uses all 5000 (BR-STOP-004). Four series that begin on different dates, fixed rules:
+
+| Series | Day 1, all 5000 | Day 2, initial population | Day 2, end | Day 2, simulations |
+|---|---|---|---|---|
+| 1 | 653 | 571 | 579 | 5000 |
+| 2 | 2641 | 2688 | 2830 | 814 |
+| 3 | 1591 | 1595 | 1634 | 5000 |
+| 4 | 2876 | 2815 | 2891 | 5000 |
+
+Day 2 often used all 5000 as well, because little was left to gain near the solution of day 1. Series 1 got stuck at a poor solution, and
+starting from it did not help on day 2 either. `python examples/plant_daily.py` repeats this with 8 series and more days, and can take an
+hour.
+
+This is why a first run ignores the 5%. Before that decision it stopped there too (medians of 8 series):
 
 | Day | Profit in the initial population | Profit at the end | Simulations | Runs that used all 5000 |
 |---|---|---|---|---|
@@ -94,8 +107,6 @@ the day before. Medians of 8 series that begin on different dates, fixed rules.
 | 7 | 1206 | 1288 | 185 | 0/8 |
 | 8 | 1306 | 1450 | 388 | 0/8 |
 
-The first run stops while it still makes a loss, because random settings are easy to beat by 5%. The profit then builds up over days.
-When the first day used all 5000 simulations instead (4 series), it ended at a median profit of 2116. The next day, with the 5% rule,
-then used all 5000 simulations in 3 of 4 series, because little was left to gain; the median was 2232.
+The first run stopped while it still made a loss, because random settings are easy to beat by 5%. The profit then built up over days.
 
 Not measured: Claude as the advisor, and any real simulator.
