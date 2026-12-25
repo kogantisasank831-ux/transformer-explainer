@@ -24,21 +24,30 @@ graph TD;
 	review -.-> __end__;
 	review -.-> search;
 	review -.-> write;
+	route -.-> __end__;
+	route -.-> compose;
+	route -.-> fetch;
+	route -.-> gather;
+	route -.-> plan;
+	route -.-> search;
+	route -.-> write;
 	search --> gather;
-	understand --> plan;
-	write --> check;
+	understand --> route;
+	write -.-> check;
+	write -.-> plan;
 ```
 
 | Step | What it does | Runs when |
 |---|---|---|
 | `understand` | Checks the question; in a chat, rewrites a follow-up so that it stands alone | always |
-| `plan` | Chooses document searches and approved live queries | always; uses a model only with `planning` or `auto_route` |
+| `route` | Picks one of your routes, and its queries; see [ROUTING.md](ROUTING.md) | `question_routing` is on |
+| `plan` | Chooses document searches and approved live queries | no route was picked, or it has `plan`; uses a model only with `planning` or `auto_route` |
 | `compose` | Writes SQL for the listed tables, checks it, and corrects it once if refused | `sql_mode` is `ai` or `both` and SQL is needed |
 | `fetch` | Runs the live queries | live data is needed |
 | `search` | Searches the documents, always with the scope filter | documents are needed |
-| `gather` | Reads the context files, fits the evidence into the context, and compresses it if that is on | always |
+| `gather` | Reads the context files, fits the evidence into the context, and compresses it if that is on | evidence is needed |
 | `review` | Checks that the evidence covers the question; can search again | `evidence_check` is on |
-| `write` | Writes the answer | there is evidence |
+| `write` | Writes the answer | there is evidence, or the route uses what the model knows |
 | `check` | Checks citations, format and quality; can send the answer back once or twice | always |
 
 Everything is in `src/configurable_rag/workflow.py`: one function per step, and `build()` for the order. To add a step,

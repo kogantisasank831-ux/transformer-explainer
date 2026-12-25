@@ -7,6 +7,7 @@ Each switch maps to one `enabled` value of the configuration; anything finer sta
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -107,6 +108,33 @@ FILES_BY_GROUP = {
 }
 QUERIES_FILE, OLD_QUERIES_FILE = f"{FOLDER}/queries.yaml", "queries.yaml"
 FIELDS_FILE = f"{FOLDER}/fields.yaml"
+ROUTES_FILE = f"{FOLDER}/routes.yaml"
+# Used when there is no routes file. examples/starter/config/routes.yaml has the same ones, to edit.
+DEFAULT_ROUTES: dict[str, Any] = {
+    "live_data": {
+        "description": "Only the current state, a number or a list from the business database is needed",
+        "examples": ["What is the status of RFQ-118?", "How many orders are open?"],
+        "use": ["sql"],
+    },
+    "documents": {
+        "description": "The answer is in our documents, such as a policy, contract, manual or specification",
+        "examples": ["What does our travel policy say about hotels?"],
+        "use": ["documents", "files"],
+    },
+    "general_knowledge": {
+        "description": "The meaning of a general term or concept, the same in every company",
+        "examples": ["What is a PO?", "What is the difference between an RFQ and an RFP?"],
+        "use": ["model"],
+        "note": "This answer comes from the AI model's general knowledge, not from your own sources.",
+    },
+    "complex": {
+        "description": "Needs several steps or sources: comparing, combining figures with documents, or checking "
+        "a product against requirements",
+        "examples": ["Which open RFQs ask for something that our standard contract does not cover?"],
+        "use": ["sql", "documents", "files"],
+        "plan": True,
+    },
+}
 STAGES = get_args(Place)
 
 SETTINGS: tuple[Setting, ...] = (
@@ -522,10 +550,20 @@ SETTINGS: tuple[Setting, ...] = (
     switch(
         "RAG_PLANNING_ENABLED",
         QUALITY,
-        "Split difficult questions into parts",
+        "Plan before answering: split difficult questions into parts and choose where to look for each",
         "planning.enabled",
         needs=("RAG_AI_ENABLED",),
     ),
+    *model("RAG_PLANNING", QUALITY, "Model that plans. Empty: the AI model"),
+    switch(
+        "RAG_QUESTION_ROUTING_ENABLED",
+        QUALITY,
+        "Send each kind of question down its own route, such as only SQL, only documents, or what the AI model knows",
+        "question_routing.enabled",
+        needs=("RAG_AI_ENABLED",),
+    ),
+    Setting("RAG_ROUTES_FILE", QUALITY, "File with your routes", default=ROUTES_FILE),
+    *model("RAG_ROUTER", QUALITY, "Model that picks the route. Empty: the AI model"),
     switch(
         "RAG_EVIDENCE_CHECK_ENABLED",
         QUALITY,
@@ -827,6 +865,8 @@ MODELS = {
     "embedding": "RAG_EMBEDDING",
     "vision": "RAG_VISION",
     "sql": "RAG_SQL",
+    "planner": "RAG_PLANNING",
+    "router": "RAG_ROUTER",
 }
 
 
@@ -974,14 +1014,14 @@ def load_config_files(folder: Path) -> tuple[dict[str, str], dict[str, Any]]:
             elif text := _as_text(setting, value):
                 found[setting.name] = text
     # A misspelled file would otherwise switch its guardrails off without a word.
-    own = {QUERIES_FILE, FIELDS_FILE}
-    for setting_name in ("RAG_QUERIES_FILE", "RAG_FIELDS_FILE"):
+    own = {QUERIES_FILE, FIELDS_FILE, ROUTES_FILE}
+    for setting_name in ("RAG_QUERIES_FILE", "RAG_FIELDS_FILE", "RAG_ROUTES_FILE"):
         own.add(os.environ.get(setting_name) or found.get(setting_name) or QUERIES_FILE)
     for path in paths:
         if f"{FOLDER}/{path.name}" not in known | own:
             names = ", ".join(f"{name}.yaml" for name in FILES_BY_GROUP.values())
             problems.append(
-                f"Unknown file {FOLDER}/{path.name}. The names are {names}, queries.yaml and fields.yaml"
+                f"Unknown file {FOLDER}/{path.name}. The names are {names}, queries.yaml, routes.yaml and fields.yaml"
             )
     if problems:
         raise ConfigurationError("; ".join(problems))
@@ -1091,7 +1131,9 @@ def apply(
             problems.append("RAG_ACCESS_RECORD_PATTERN needs RAG_ACCESS_RECORD_FIELD to be filled in")
     if "RAG_FIELDS_FILE" in given:
         data["metadata"] = read(given["RAG_FIELDS_FILE"])
-    _business_data(data, values, given, read, starter, problems)
+    before = set(get(data, "live_data.tools") or {})
+    everything = _business_data(data, values, given, read, starter, problems) | before
+    _routes(data, given, read, starter, everything - set(get(data, "live_data.tools") or {}), problems)
     for name, path in (("RAG_BLOCK_PATTERN", "blocked"), ("RAG_REDACT_PATTERN", "redact")):
         if name in given:
             put(data, f"guardrails.{path}_patterns", [given[name]])
@@ -1252,8 +1294,9 @@ def _models(data: dict[str, Any], values: dict[str, Any], given: dict[str, Any])
                 put(data, path, chosen)
 
     use("generation.model", "ai", replace="ai" in models)
+    use("planning.model", "planner", "ai", replace="planner" in models)
+    use("question_routing.model", "router", "ai", replace="router" in models)
     for path in (
-        "planning.model",
         "sessions.rewrite_model",
         "sessions.summarisation.model",
         "retrieval.recovery.model",
@@ -1277,7 +1320,7 @@ def _models(data: dict[str, Any], values: dict[str, Any], given: dict[str, Any])
     if "backup" in models and get(data, "fallback.enabled"):
         main = get(data, "generation.model")
         lists = data["fallback"].setdefault("models", {})
-        for alias in {main, "check" if "check" in models else main} - {None}:
+        for alias in {main, *(name for name in ("check", "planner", "router") if name in models)} - {None}:
             lists[alias] = ["backup"]
     if get(data, "embeddings.enabled"):
         if values.get("RAG_EMBEDDING_PROVIDER") == "local":
@@ -1312,10 +1355,11 @@ def _business_data(
     read: Callable[[str], dict[str, Any]],
     starter: bool,
     problems: list[str],
-) -> None:
+) -> set[str]:
+    """Returns the names of all queries in the file, also of those for a database that is off."""
     chosen = {name: values.get(f"{prefix}_ENABLED") for name, (prefix, _) in SOURCES.items()}
     if not any(value is not None for value in chosen.values()):
-        return
+        return set()
     live = data.setdefault("live_data", {})
     sources = live.setdefault("sources", {})
     if any(chosen.values()) and (starter or "RAG_QUERIES_FILE" in given or not live.get("tools")):
@@ -1328,7 +1372,7 @@ def _business_data(
             problems.append(
                 f"Business data needs the file {name} with your queries or tables (RAG_QUERIES_FILE)"
             )
-            return
+            return set()
         tables = extra.pop("tables", None)
         if tables:
             put(data, "live_data.written.tables", tables)
@@ -1344,6 +1388,7 @@ def _business_data(
         elif enabled is False:
             sources.pop(name, None)
     # A query for a database that is switched off is simply not offered.
+    every = set(live.get("tools") or {})
     off = {name for name in SOURCES if name not in sources}
     tools = {key: tool for key, tool in (live.get("tools") or {}).items() if get(tool, "source") not in off}
     live["tools"] = tools
@@ -1371,9 +1416,12 @@ def _business_data(
             problems.append(f"RAG_SQL_MODE={mode} needs readable tables under `tables:` in the queries file")
         if not get(data, "generation.enabled"):
             problems.append(f"RAG_SQL_MODE={mode} needs RAG_AI_ENABLED to be on")
-        if given.get("RAG_AI_CHOOSES_QUERIES") is False and not get(data, "planning.enabled"):
+        if given.get("RAG_AI_CHOOSES_QUERIES") is False and not (
+            get(data, "planning.enabled") or get(data, "question_routing.enabled")
+        ):
             problems.append(
-                f"RAG_SQL_MODE={mode} needs RAG_AI_CHOOSES_QUERIES or RAG_PLANNING_ENABLED to be on"
+                f"RAG_SQL_MODE={mode} needs RAG_AI_CHOOSES_QUERIES, RAG_PLANNING_ENABLED or "
+                "RAG_QUESTION_ROUTING_ENABLED to be on"
             )
     for name in ("RAG_DATA_SUMMARY_ENABLED", "RAG_DATABASE_IMPORT_ENABLED"):
         if given.get(name) and not live["enabled"]:
@@ -1398,6 +1446,53 @@ def _business_data(
         writer = "sql" if "sql" in (data.get("models") or {}) else None
         if writer or not get(live, "written.model"):
             put(live, "written.model", writer or get(data, "generation.model"))
+    return every
+
+
+def _routes(
+    data: dict[str, Any],
+    given: dict[str, Any],
+    read: Callable[[str], dict[str, Any]],
+    starter: bool,
+    off: set[str],
+    problems: list[str],
+) -> None:
+    """Read the routes, without the sources and queries that are switched off."""
+    routing = data.get("question_routing") or {}
+    if not routing.get("enabled") or (routing.get("routes") and "RAG_ROUTES_FILE" not in given):
+        return
+    try:
+        found = read(given.get("RAG_ROUTES_FILE", ROUTES_FILE))
+    except ConfigurationError as exc:
+        if "RAG_ROUTES_FILE" in given or not isinstance(exc.__cause__, FileNotFoundError):
+            raise
+        found = {"routes": copy.deepcopy(DEFAULT_ROUTES)}
+    routing.update(found)
+    routes = routing.get("routes")
+    if not isinstance(routes, dict) or not all(isinstance(route, dict) for route in routes.values()):
+        return  # the configuration says what is wrong
+    sources = {"sql": "live_data", "documents": "retrieval", "files": "context_files"}
+    unused = {name for name, section in sources.items() if not get(data, f"{section}.enabled")}
+    kept = {}
+    for name, route in routes.items():
+        if route.get("plan") is True and not get(data, "planning.enabled"):
+            continue
+        if isinstance(route.get("use"), list) and unused & {str(source) for source in route["use"]}:
+            route["use"] = [source for source in route["use"] if source not in unused]
+            if not route["use"]:
+                continue
+            if "sql" not in route["use"]:
+                route.pop("queries", None)
+        if isinstance(route.get("queries"), list) and off & {str(query) for query in route["queries"]}:
+            route["queries"] = [query for query in route["queries"] if query not in off]
+            if not route["queries"]:
+                continue
+        kept[name] = route
+    routing["routes"] = kept
+    if not kept:
+        problems.append(
+            "RAG_QUESTION_ROUTING_ENABLED needs a route in RAG_ROUTES_FILE that uses a part that is on"
+        )
 
 
 # Showing the list

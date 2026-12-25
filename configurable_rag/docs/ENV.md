@@ -11,7 +11,8 @@ Passwords and keys are in `.env`. Everything else is in the folder `config`, one
 | `config/ingestion.yaml` | How documents are read and split; see [INGESTION.md](INGESTION.md) |
 | `config/fields.yaml` | Your own document fields and access rules |
 | `config/model.yaml` | The AI model, its backup and its limits |
-| `config/quality.yaml` | Answer checks, planning, JSON answers |
+| `config/quality.yaml` | Answer checks, question routing, planning, JSON answers |
+| `config/routes.yaml` | Your question routes, see [ROUTING.md](ROUTING.md) |
 | `config/guardrails.yaml` | Which guardrails run, when, and with which prompts; see [GUARDRAILS.md](GUARDRAILS.md) |
 | `config/chat.yaml` | Follow-up questions |
 | `config/service.yaml` | HTTP API, metrics, feedback |

@@ -170,7 +170,7 @@ function problems(v) {
     if (!stages.length) add("RAG_GUARDRAIL_STAGES", "needs at least one choice. To use none, switch guardrails off");
     else if (on("RAG_TOPIC_CHECK_ENABLED", v) && !stages.includes("question")) add("RAG_TOPIC_CHECK_ENABLED", "looks at the question, which is switched off above");
   }
-  if (active(BY.RAG_SQL_MODE, v) && v.RAG_SQL_MODE !== "approved" && v.RAG_AI_CHOOSES_QUERIES === false && !on("RAG_PLANNING_ENABLED", v)) add("RAG_AI_CHOOSES_QUERIES", "must not be off when the AI writes SQL");
+  if (active(BY.RAG_SQL_MODE, v) && v.RAG_SQL_MODE !== "approved" && v.RAG_AI_CHOOSES_QUERIES === false && !on("RAG_PLANNING_ENABLED", v) && !on("RAG_QUESTION_ROUTING_ENABLED", v)) add("RAG_AI_CHOOSES_QUERIES", "must not be off when the AI writes SQL");
   if (has("RAG_FILE_TYPES", t => !t)) add("RAG_FILE_TYPES", "needs at least one choice");
   if (has("RAG_SPLIT_METHOD", t => t === "semantic") && !on("RAG_EMBEDDING_ENABLED", v)) add("RAG_SPLIT_METHOD", "needs search by meaning");
   if (has("RAG_SPLIT_OVERLAP", t => t && t !== shown(BY.RAG_SPLIT_OVERLAP) && Number(t) >= Number(v.RAG_SPLIT_SIZE || BY.RAG_SPLIT_SIZE.default))) add("RAG_SPLIT_OVERLAP", "must be smaller than the longest passage");
@@ -347,8 +347,12 @@ const TITLES = {
   RAG_SPLIT_SEPARATOR: "Your own mark", RAG_SPLIT_TOKENIZER: "Tokenizer on Hugging Face",
   RAG_DOWNLOAD_HOSTS: "Servers that files may be downloaded from", RAG_API_DOCUMENTS_FOLDER: "Folder on the server for calls with a path",
   RAG_CHECK_MODEL: "Model for the checks. Empty: the AI model",
+  RAG_PLANNING_ENABLED: "Plan before answering difficult questions", RAG_PLANNING_MODEL: "Model that plans. Empty: the AI model",
+  RAG_QUESTION_ROUTING_ENABLED: "Send each kind of question down its own route", RAG_ROUTER_MODEL: "Model that picks the route. Empty: the AI model",
 };
 const NOTES = {
+  RAG_PLANNING_ENABLED: "The AI splits the question into parts and chooses where to look for each. One more model call.",
+  RAG_QUESTION_ROUTING_ENABLED: "For example, the status of an RFQ goes straight to SQL, and “What is a PO?” is answered from what the AI model knows. Change or add routes in config/routes.yaml. With planning on, only the routes that say so are planned.",
   RAG_SQL_MODE: "AI-written SQL can only read, and only the tables and columns that you list in config/queries.yaml. Every query is checked before it runs.",
   RAG_SQL_RULES: "For example: Revenue leaves out cancelled orders. A financial year starts on 1 April.",
   RAG_GUARDRAIL_STAGES: "Choose one, two or all three. At a moment you leave out, no guardrail runs and nothing is hidden. After retrieval also covers documents that are added, business data and context files.",

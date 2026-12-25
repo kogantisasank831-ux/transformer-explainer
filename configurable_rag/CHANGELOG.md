@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.11.0 (2026-12-25)
+
+Each kind of question can go its own way, and the planner has a model of its own.
+
+### Upgrade
+
+- Questions stopped under 0.10.0 cannot be resumed after the upgrade; ask them again.
+- With planning on, the parts of the plan now also go to the model that writes the answer.
+
+### Added
+
+- `RAG_QUESTION_ROUTING_ENABLED`: a router sends each question to SQL, to the documents, to what the AI model knows, or to a
+  route of your own in `config/routes.yaml`. See [docs/ROUTING.md](docs/ROUTING.md).
+- `RAG_ROUTER_MODEL` and `RAG_PLANNING_MODEL`: another model for the router and for the planner.
+- `route` and `basis` in every answer. `basis` tells an answer from your sources from one that the model knew by itself.
+- `rag route` and `Rag.try_route` show which route a question takes.
+
 ## 0.10.0 (2026-12-25)
 
 Documents that only some people may see, and your own limit for sending a PDF page to OCR.

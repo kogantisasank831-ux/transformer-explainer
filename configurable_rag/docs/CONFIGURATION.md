@@ -16,6 +16,7 @@ bulk/database ingestion, structured output and offline evaluation.
 |---|---|
 | `tracking` | Always on: PostgreSQL address variable, table prefix, retention, text storage, resuming; see [TRACKING.md](TRACKING.md) and [WORKFLOW.md](WORKFLOW.md) |
 | `planning` | Optional question decomposition and approved evidence collection; requires generation; replaces auto_route |
+| `question_routing` | Optional: one route for each kind of question, with its own sources; see [ROUTING.md](ROUTING.md) |
 | `evidence_check` | Optional pre-answer requirement coverage/conflict checking |
 | `followup_retrieval` | Optional bounded document searches for evidence gaps; requires evidence_check and retrieval |
 | `storage` | `backend`, connection environment variable, namespace; required for ingestion/retrieval |

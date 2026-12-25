@@ -18,8 +18,28 @@ escalation_model:
 # Address, only for a self-hosted or compatible server: Stronger model.
 escalation_url:
 
-# Split difficult questions into parts. Needs ai_enabled.
+# Plan before answering: split difficult questions into parts and choose where to look for each. Needs
+# ai_enabled.
 planning_enabled: false
+
+# Model that plans. Empty: the AI model, for example openai/your-model.
+planning_model:
+
+# Address, only for a self-hosted or compatible server: Model that plans.
+planning_url:
+
+# Send each kind of question down its own route, such as only SQL, only documents, or what the AI model knows.
+# Needs ai_enabled.
+question_routing_enabled: false
+
+# File with your routes.
+routes_file: config/routes.yaml
+
+# Model that picks the route. Empty: the AI model, for example openai/your-model.
+router_model:
+
+# Address, only for a self-hosted or compatible server: Model that picks the route.
+router_url:
 
 # Check that the results cover the question before answering. Needs ai_enabled.
 evidence_check_enabled: false

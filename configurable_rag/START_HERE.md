@@ -49,6 +49,8 @@ You need Python 3.12 or 3.13. Docker is needed only if the databases should run 
 | Change it on the page | Open `setup.html`, load `.env` and the files in `config` with "Change existing settings", download again and rerun `start.py` |
 | Choose who writes the SQL: you, the AI or both | `sql_mode` in `config/sql.yaml`; see [docs/SQL.md](docs/SQL.md) |
 | Choose when guardrails run | `guardrail_stages` in `config/guardrails.yaml`; see [docs/GUARDRAILS.md](docs/GUARDRAILS.md) |
+| Send each kind of question its own way: SQL, documents or what the AI knows | `question_routing_enabled` in `config/quality.yaml`, routes in `config/routes.yaml`; see [docs/ROUTING.md](docs/ROUTING.md) |
+| Plan before answering, and choose the model for it | `planning_enabled` and `planning_model` in `config/quality.yaml` |
 | Choose between SQL, a few files and document search | See [docs/SOURCES.md](docs/SOURCES.md) |
 | Let only some people see a document | `access_enabled` in `config/search.yaml`; see [docs/ACCESS.md](docs/ACCESS.md) |
 | Filter by your own fields | Edit `config/fields.yaml` and set `fields_file: config/fields.yaml` in `config/ingestion.yaml` |

@@ -645,6 +645,36 @@ class Planning(Feature):
         return self
 
 
+RouteName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,39}$")]
+
+
+class QuestionRoute(Strict):
+    """One way to answer: which sources a question of this kind may use."""
+
+    description: str = Field(min_length=1, max_length=2000)  # what the AI reads to choose
+    examples: list[str] = Field(default_factory=list, max_length=20)
+    # model: the AI's own knowledge, without any source. It cannot be combined.
+    use: list[Literal["sql", "documents", "files", "model"]] = Field(min_length=1)
+    queries: list[str] | None = Field(None, min_length=1)  # only these approved queries, or write_sql
+    plan: bool = False  # let the planner prepare the steps
+    note: str | None = Field(None, max_length=1000)  # shown under every answer of this route
+
+    @model_validator(mode="after")
+    def check(self) -> QuestionRoute:
+        if "model" in self.use and (len(self.use) > 1 or self.plan):
+            raise ValueError("a route that uses model has no sources and no plan")
+        if self.queries and "sql" not in self.use:
+            raise ValueError("a route with queries must use sql")
+        return self
+
+
+class QuestionRouting(Feature):
+    """Send each question down one of your routes. A question that fits none can use every source."""
+
+    model: str | None = None
+    routes: dict[RouteName, QuestionRoute] = Field(default_factory=dict)
+
+
 class EvidenceCheck(Feature):
     model: str | None = None
 
@@ -706,6 +736,7 @@ class Config(Strict):
     feedback: Feedback = Field(default_factory=Feedback)
     freshness: Freshness = Field(default_factory=Freshness)
     planning: Planning = Field(default_factory=Planning)
+    question_routing: QuestionRouting = Field(default_factory=QuestionRouting)
     evidence_check: EvidenceCheck = Field(default_factory=EvidenceCheck)
     followup_retrieval: FollowupRetrieval = Field(default_factory=FollowupRetrieval)
     models: dict[str, Model] = Field(default_factory=dict)
@@ -857,6 +888,29 @@ class Config(Strict):
             require(self.generation.enabled, "planning requires generation")
             require(not self.live_data.auto_route, "planning replaces live_data.auto_route; enable only one")
             model(self.planning.model)
+        if self.question_routing.enabled:
+            require(self.generation.enabled, "question_routing requires generation")
+            require(bool(self.question_routing.routes), "question_routing requires routes")
+            model(self.question_routing.model)
+            live = self.live_data
+            offered = {
+                *(live.tools if live.mode != "ai" else ()),
+                *([WRITE_SQL] if live.mode != "approved" else ()),
+            }
+            sources = {
+                "sql": live.enabled,
+                "documents": self.retrieval.enabled,
+                "files": self.context_files.enabled,
+                "model": True,
+            }
+            for name, route in self.question_routing.routes.items():
+                for source in route.use:
+                    require(sources[source], f"route {name} uses {source}, which is switched off")
+                require(
+                    self.planning.enabled or not route.plan, f"route {name} has plan, which needs planning"
+                )
+                if unknown := set(route.queries or ()) - offered:
+                    raise ValueError(f"route {name} names unknown queries: {', '.join(sorted(unknown))}")
         if self.evidence_check.enabled:
             require(self.generation.enabled, "evidence_check requires generation")
             model(self.evidence_check.model)
@@ -893,8 +947,12 @@ class Config(Strict):
             if live.mode != "approved":
                 require(any(live.written.tables.values()), "AI-written SQL requires live_data.written.tables")
                 require(set(live.written.tables) <= set(live.sources), "tables reference an undefined source")
+                routed = self.question_routing.enabled and any(
+                    "sql" in route.use for route in self.question_routing.routes.values()
+                )
                 require(
-                    live.auto_route or self.planning.enabled, "AI-written SQL requires auto_route or planning"
+                    live.auto_route or self.planning.enabled or routed,
+                    "AI-written SQL requires auto_route or planning, or a question route that uses sql",
                 )
                 model(live.written.model)
             for tool in self.live_data.tools.values():
@@ -1038,6 +1096,8 @@ class Config(Strict):
                     active.append(self.sessions.rewrite_model)
                 if self.planning.enabled:
                     active.append(self.planning.model)
+                if self.question_routing.enabled:
+                    active.append(self.question_routing.model)
                 if self.evidence_check.enabled:
                     active.append(self.evidence_check.model)
                 if self.generation.enabled:

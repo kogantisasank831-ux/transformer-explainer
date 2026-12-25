@@ -80,6 +80,7 @@ Original compressed evidence is returned separately for inspection. Live validat
 | Escalation | Low quality triggers the configured model, followed by another quality check |
 | Live data | Your own read-only SQL queries, [SQL that the AI writes](docs/SQL.md) for listed tables, or both; PostgreSQL, MySQL/MariaDB |
 | Routing | Explicit tool calls, or separately enabled model selection of approved tools |
+| Question routes | Optional: SQL, documents, the model's own knowledge or your own routes; see [docs/ROUTING.md](docs/ROUTING.md) |
 | Guardrails | On the question, after retrieval, on the answer, or none: pattern rules, personal data, topic, injection and content checks, your own rules with [your own prompts](docs/GUARDRAILS.md), optional LiteLLM Proxy |
 | Intelligent decisions | Question decomposition, approved source/tool selection, clarification, evidence coverage/conflict checks and bounded targeted retrieval |
 | Additional options | Parent expansion, JSONL manifests, snapshot/incremental DB ingestion, JSON-schema output, built-in/Ragas evaluation |

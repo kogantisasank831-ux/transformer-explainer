@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 
 @dataclass(frozen=True)
@@ -71,6 +71,8 @@ class Answer:
     structured_output: dict[str, Any] | None = None
     request_id: str | None = None
     original_sources: tuple[dict[str, Any], ...] = ()
+    route: str | None = None  # the question route that was used
+    basis: Literal["sources", "model_knowledge"] | None = None  # what an answer rests on
 
 
 class Store(Protocol):

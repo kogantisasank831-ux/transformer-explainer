@@ -1852,6 +1852,114 @@
       "title": "Planning",
       "type": "object"
     },
+    "QuestionRoute": {
+      "additionalProperties": false,
+      "description": "One way to answer: which sources a question of this kind may use.",
+      "properties": {
+        "description": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "examples": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Examples",
+          "type": "array"
+        },
+        "use": {
+          "items": {
+            "enum": [
+              "sql",
+              "documents",
+              "files",
+              "model"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Use",
+          "type": "array"
+        },
+        "queries": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Queries"
+        },
+        "plan": {
+          "default": false,
+          "title": "Plan",
+          "type": "boolean"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "description",
+        "use"
+      ],
+      "title": "QuestionRoute",
+      "type": "object"
+    },
+    "QuestionRouting": {
+      "additionalProperties": false,
+      "description": "Send each question down one of your routes. A question that fits none can use every source.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "routes": {
+          "patternProperties": {
+            "^[a-z][a-z0-9_]{0,39}$": {
+              "$ref": "#/$defs/QuestionRoute"
+            }
+          },
+          "title": "Routes",
+          "type": "object"
+        }
+      },
+      "title": "QuestionRouting",
+      "type": "object"
+    },
     "ReadableTable": {
       "additionalProperties": false,
       "description": "A table that AI-written SQL may read. Nothing outside these columns can be reached.",
@@ -2722,6 +2830,9 @@
     },
     "planning": {
       "$ref": "#/$defs/Planning"
+    },
+    "question_routing": {
+      "$ref": "#/$defs/QuestionRouting"
     },
     "evidence_check": {
       "$ref": "#/$defs/EvidenceCheck"

@@ -19,7 +19,7 @@ an AI model, write the queries yourself and call them directly: `rag tool stock 
 
 ## Context files
 
-The AI reads these files whole with every question, so nothing is split, saved or searched.
+The AI reads these files whole with every question (with [question routes](ROUTING.md), only on routes that use `files`), so nothing is split, saved or searched.
 
 ```yaml
 # config/context.yaml

@@ -58,6 +58,9 @@ The same YAML works through `Rag.ask()` and the optional FastAPI `/ask` endpoint
 
 ## Planner decisions
 
+The planner can have its own model (`RAG_PLANNING_MODEL`), and question routes can limit it to difficult questions; see
+[ROUTING.md](ROUTING.md). The model that writes the answer gets the requirements as a list of parts to answer.
+
 The planner returns structured JSON containing:
 
 - requirements that cover the user's question;

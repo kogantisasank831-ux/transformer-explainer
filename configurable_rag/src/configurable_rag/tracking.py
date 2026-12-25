@@ -71,7 +71,18 @@ COUNTERS = (
 )
 TEXT_FIELDS = ("question", "resolved_question", "answer", "detail")
 # Trace values that cannot contain user text. Numbers and booleans are always kept.
-SAFE_TRACE = ("event", "alias", "actual_model", "operation", "error_type", "name", "status", "kind", "usage")
+SAFE_TRACE = (
+    "event",
+    "route",
+    "alias",
+    "actual_model",
+    "operation",
+    "error_type",
+    "name",
+    "status",
+    "kind",
+    "usage",
+)
 EMPTY_SESSION: dict[str, Any] = {"summary": "", "turns": []}
 PURGE_SECONDS, PURGE_BATCH = 3600, 5000
 
