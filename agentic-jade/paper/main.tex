@@ -11,11 +11,15 @@
 \definecolor{reuserow}{RGB}{31,95,191}
 \setlength{\abovecaptionskip}{6pt}
 \setlength{\belowcaptionskip}{6pt}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.85}
 \usepackage{xurl}
 \usepackage[hidelinks]{hyperref}
 \providecommand{\tightlist}{\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}}
 
-\title{Agentic JADE: Differential Evolution with an Advisor and a Memory for Recurring Simulation Problems}
+\title{Reusing Earlier Populations in JADE for Simulation Problems That Recur Daily}
 \author{[Author name]\\ {\small [Affiliation, email]}}
 \date{December 2026}
 
@@ -23,9 +27,9 @@
 \maketitle
 
 \begin{abstract}
-Many simulation problems are optimized again and again under slightly different conditions, such as a chemical plant that is tuned every day. We describe Agentic JADE, an open-source optimizer for this setting. It keeps the adaptive differential evolution algorithm JADE as the search and adds two parts. An advisor, which can be a large language model or a set of fixed rules, chooses the hyperparameters before and during a run. A memory of earlier runs supplies up to half of the initial population.
+Many simulation problems are optimized again and again under slightly different conditions, such as a chemical plant that is tuned every day. We extend the adaptive differential evolution algorithm JADE for this setting. A memory of earlier runs supplies up to half of the initial population, and a small set of fixed rules adapts the hyperparameters to the simulation budget.
 
-We measure the memory and the fixed-rule advisor. On a simulated plant with 12 settings over 24 days, starting from the previous day's population raised the median profit of an 800-simulation run from 1,375 to 1,653 per hour. A fresh run of 1,600 simulations did about as well, so reuse pays only when the earlier run was needed anyway. Rule-based hyperparameters gained more over the published defaults than reuse did at equal total cost. The language model advisor is implemented but has not been evaluated. We release the benchmark that tests it against the rules.
+On a simulated plant with 12 settings over 24 days, starting from the previous day's population raised the median profit of an 800-simulation run from 1,375 to 1,653 per hour. A fresh run of 1,600 simulations did about as well, so reuse pays only when the earlier run was needed anyway. At 1,600 simulations, the fixed rules improved on the published hyperparameters by a median of 474 per hour, mainly through a smaller population. The code, the plant and the raw results are public.
 \end{abstract}
 
 \section{The problem}
@@ -42,7 +46,7 @@ Two things make this harder in daily use:
   \textbf{The optimizer has settings of its own.} Population size, greediness and adaptation speed decide how well a limited number of simulations is spent. Choosing them takes experience that a process engineer may not have.
 \end{itemize}
 
-Agentic JADE addresses the first with stored populations and the second with an advisor.
+This paper addresses the first with stored populations and the second with fixed rules, and measures what each contributes.
 
 \section{Related work}
 
@@ -54,27 +58,27 @@ Each part of the design builds on published ideas. This is a selection, not a fu
 
 \textbf{Reusing earlier solutions.} \href{https://www.cse.unr.edu/~sushil/class/gas/papers/cigar.pdf}{Case-injected genetic algorithms} store good solutions and inject them into later searches on similar problems \cite{r6}. \href{https://arxiv.org/pdf/1412.0307}{Friedrich and Wagner} found that seeding the initial population often helps, by an amount that depends on the problem and the algorithm \cite{r7}. \href{https://arxiv.org/pdf/2211.02879}{Li et al.} combine a warm start with a learned model for expensive problems that change over time \cite{r8}.
 
-The design here differs in emphasis from the language model tuners above. The model is asked only a few times per run, JADE keeps adapting CR and F itself, and the advisor also sees how earlier runs went.
+This paper uses fixed rules instead of a language model. Its focus is what a reused population is worth when the simulations that produced it are counted as well.
 
 \section{Method}
 
-A run has three parts: JADE does the search, an advisor chooses its hyperparameters, and stored populations supply part of the starting points.
+A run has three parts: JADE does the search, fixed rules choose its hyperparameters, and stored populations supply part of the starting points.
 
 Figure~\ref{fig:flow} shows one run.
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
 \centering
 \begin{tikzpicture}[node distance=5mm, font=\small, >=Latex,
   box/.style={draw=black!50, rounded corners=2pt, align=center, minimum width=52mm, minimum height=9mm},
   adv/.style={box, draw=blue!60!black, thick, fill=blue!7}]
 \node[box] (start) {\textbf{Start a run}\\simulation, limits, day};
 \node[box, below=of start] (hist) {\textbf{Look up previous runs}\\same day, another day or a file};
-\node[adv, below=of hist] (plan) {\textbf{Advisor plans the run}\\hyperparameters, share to reuse};
+\node[adv, below=of hist] (plan) {\textbf{Rules plan the run}\\hyperparameters, share to reuse};
 \node[box, below=of plan] (pop) {\textbf{Build initial population}\\previous points + random points};
 \node[box, below=of pop] (jade) {\textbf{JADE searches}\\mix, simulate, keep the better};
 \node[draw=black!50, diamond, aspect=2, inner sep=1pt, below=of jade] (stop) {\textbf{Stop?}};
 \node[box, below=14mm of stop] (save) {\textbf{Return the best settings}\\and save the whole population};
-\node[adv, minimum width=34mm, right=22mm of stop] (rev) {\textbf{Advisor reviews}\\up to 4 times:\\adjust or restart};
+\node[adv, minimum width=34mm, right=22mm of stop] (rev) {\textbf{Rules review}\\up to 4 times:\\restart if stuck};
 \draw[->] (start) -- (hist); \draw[->] (hist) -- (plan); \draw[->] (plan) -- (pop); \draw[->] (pop) -- (jade);
 \draw[->] (jade) -- (stop);
 \draw[->] (stop) -- node[right, pos=0.6] {yes: 5\% better, or 5,000 simulations} (save);
@@ -82,7 +86,7 @@ Figure~\ref{fig:flow} shows one run.
 \draw[->] (rev) |- (jade);
 \draw[->] (save.west) -- ++(-12mm,0) |- node[pos=0.25, left] {next run} (hist.west);
 \end{tikzpicture}
-\caption{One run, and how it feeds the next. In the shaded steps the advisor decides, which is Claude or a set of fixed rules.}
+\caption{One run, and how it feeds the next. The fixed rules decide in the shaded steps.}
 \label{fig:flow}
 \end{figure}
 
@@ -98,40 +102,28 @@ Here $x_{\text{pbest}}$ is drawn from the best share $p$ of the population, $x_{
 
 A candidate that the simulator cannot compute counts as the worst possible result, so the search goes on.
 
-\subsection{The advisor}
+\subsection{The rules}
 
-The advisor decides before the run and, by default, at up to four reviews during it. Every choice is held within fixed ranges, whoever makes it.
+The rules keep the published JADE settings except for the population size, which follows the simulation budget. A short budget is better spent on more generations than on a large population.
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering\small
-\caption{Settings the advisor chooses, with the published defaults and the ranges that every choice is held within.}
+\caption{Hyperparameters in the JADE paper and under the fixed rules.}
 \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3cm}>{\raggedright\arraybackslash}p{3.1cm}@{}}
 \toprule
-\textbf{Setting} & \textbf{What it does} & \textbf{JADE paper} & \textbf{Allowed here} \\
+\textbf{Setting} & \textbf{What it does} & \textbf{JADE paper} & \textbf{Rules here} \\
 \midrule
-Population size & Exploration against number of generations & 30 to 400, by number of variables & 10 to 500, with room for 20 generations \\
-p & Share of best members that guide mutation & 0.05 & 0.02 to 0.5 \\
-c & Speed at which CR and F adapt & 0.1 & 0.01 to 0.5 \\
-Starting CR & Share of settings taken from the new point & 0.5 & 0 to 1 \\
-Starting F & Size of the mutation step & 0.5 & 0.1 to 1 \\
-Reused share & Part of the initial population built from earlier runs & not used & 0 to 0.5 \\
+Population size & Exploration against number of generations & 30 to 400, by number of variables & The paper’s size, but at most 1\% of the budget and at least 10 \\
+p & Share of best members that guide mutation & 0.05 & 0.05 \\
+c & Speed at which CR and F adapt & 0.1 & 0.1 \\
+Starting CR & Share of settings taken from the new point & 0.5 & 0.5 \\
+Starting F & Size of the mutation step & 0.5 & 0.5 \\
+Reused share & Part of the initial population built from earlier runs & not used & 0.5 when earlier runs exist \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-It can also switch the archive on or off. At a review it can change $p$, $c$, CR or F, or replace up to half of the population, worst members first, with random points.
-
-Two advisors exist:
-
-\begin{itemize}
-\tightlist
-\item
-  \textbf{Claude,} a large language model, receives a description of the problem and numbers about earlier runs and the current one. These include the best value over time, the spread of the population and the number of failed simulations. It never sees the simulator's code or any candidate solution. It returns its choices in a fixed format with a short reason, which is stored.
-\item
-  \textbf{Fixed rules} use the paper's values with a population of at most 1\% of the simulation budget, but at least 10. They reuse half of the population when history exists, and restart half when the search has collapsed. They also take over when Claude cannot be reached.
-\end{itemize}
-
-\textbf{All results in this paper come from the fixed rules.} Claude has been built in, but not yet measured.
+The rules also review the search up to four times during a run. If it has stopped improving and the population has collapsed to nearly one point, they replace the worst half with random points and reset CR and F to 0.5.
 
 \subsection{Reusing previous populations}
 
@@ -145,7 +137,7 @@ One simulation counts as one iteration. A run that reuses a population stops onc
 
 \section{Experiments}
 
-Three questions are tested, all with the fixed rules as the advisor:
+Three questions are tested:
 
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
@@ -162,7 +154,7 @@ Three questions are tested, all with the fixed rules as the advisor:
 
 With 30 variables and a population of 100, the mean error over 15 runs matches the paper on three functions.
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering\small
 \caption{Mean error on test functions with 30 variables. Mean of 15 runs here and 50 in \cite{r2}.}
 \begin{tabularx}{\textwidth}{@{}Xrrrr@{}}
@@ -184,7 +176,7 @@ The paper averages 50 runs. Its larger errors on Griewank and Rosenbrock are con
 
 Each run has 10 variables and 10,000 evaluations, repeated 25 times. Runs with history first saw three earlier runs of plain JADE, whose 30,000 evaluations are not counted here. A near optimum moved by 1\% of the range per variable, and a far one by 40\%.
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering\small
 \caption{Runs that ended better than plain JADE when earlier runs had the same, a near or a far optimum.}
 \begin{tabularx}{\textwidth}{@{}Xrrrr@{}}
@@ -210,7 +202,7 @@ Each method ran on the same 24 days with 800 or 1,600 simulations, and the 5\% s
 
 Figure~\ref{fig:plant} shows the profits.
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
 \centering
 \begin{tikzpicture}
 \begin{axis}[width=0.72\textwidth, height=70mm, xmin=0, xmax=2700, xtick={0,500,1000,1500,2000,2500}, ymin=0.4, ymax=7.8,
@@ -235,10 +227,10 @@ Figure~\ref{fig:plant} shows the profits.
 
 Differences were compared day by day. The interval is a 95\% bootstrap interval of the median difference, and $p$ comes from a two-sided Wilcoxon signed-rank test, without correction for several comparisons.
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering\small
-\caption{Paired comparisons on the simulated plant over 24 days, with the fixed rules as the advisor.}
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{6.2cm}*{4}{>{\raggedleft\arraybackslash}X}@{}}
+\caption{Paired comparisons on the simulated plant over 24 days. Runs that reuse a population also use the fixed rules.}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{7cm}*{4}{>{\raggedleft\arraybackslash}X}@{}}
 \toprule
 \textbf{Comparison} & \textbf{Median difference in profit} & \textbf{95\% interval} & \textbf{Better on} & \textbf{p} \\
 \midrule
@@ -259,7 +251,7 @@ Three findings follow:
 \item
   \textbf{It does not save simulations in total.} When the earlier run's 800 simulations are counted, a fresh run of 1,600 does about as well. Reuse pays when the earlier run was needed anyway, as in daily operation.
 \item
-  \textbf{The hyperparameters matter at least as much.} At 1,600 simulations, the rules' settings gained 474 over the paper's. The main difference is the smaller population. This is the kind of choice an advisor can make.
+  \textbf{The hyperparameters matter at least as much.} At 1,600 simulations, the rules' settings gained 474 over the paper's. The main difference is the smaller population. Results with reused populations should therefore be compared with a fresh run that has the same settings.
 \end{itemize}
 
 Only the first comparison and the last are clear differences. No method had converged, and results varied widely between days.
@@ -268,8 +260,6 @@ Only the first comparison and the last are clear differences. No method had conv
 
 \begin{itemize}
 \tightlist
-\item
-  \textbf{The language model advisor is untested.} No result here says whether Claude chooses better than the fixed rules. This is the most important open question.
 \item
   \textbf{The plant is invented.} Its constants are plausible, but it models no real site, and one simulation takes well under a second. No commercial simulator has been connected.
 \item
@@ -282,9 +272,9 @@ Only the first comparison and the last are clear differences. No method had conv
 
 \section{Conclusion and next steps}
 
-A memory of earlier populations improves a short run on a problem that recurs with small changes. Counted by total simulations, it matched a longer fresh run but did not beat it. Hyperparameters suited to the budget mattered at least as much, which is the reason to study a capable advisor.
+A memory of earlier populations improves a short run on a problem that recurs with small changes. Counted by total simulations, it matched a longer fresh run but did not beat it. Hyperparameters suited to the budget mattered at least as much.
 
-The next experiment compares Claude with the fixed rules on the same 24 days and seeds, in three cases: a fresh run of 800, a fresh run of 1,600 and a run that starts from the day before. After that come a real simulator, several days of accumulated memory, and other optimizers.
+The next steps are a real simulator, memory that builds up over many days, and other optimizers. A further step is to let a language model choose the hyperparameters from the record of earlier runs. The public code already has an interface for this, but it has not been evaluated and no result here depends on it.
 
 \section{Code and data}
 
