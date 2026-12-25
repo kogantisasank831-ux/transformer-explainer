@@ -78,7 +78,8 @@ def folder(path: Path, **values: str) -> Path:
     (path / "stock.sql").write_text("SELECT id, name FROM items WHERE name = :item")
     (path / "fields.yaml").write_text("fields: {updated_at: {type: string}}")
     (path / "schema.json").write_text('{"type": "object"}')
-    (path / ".env").write_text("".join(f"{name}={quoted(value)}\n" for name, value in values.items()))
+    lines = [f"{name}={quoted(value)}\n" for name, value in values.items()]
+    (path / ".env").write_text("".join(lines), encoding="utf-8")
     return path
 
 
@@ -272,7 +273,9 @@ def test_check_reports_each_part_without_secrets(tmp_path: Path) -> None:
         ("Business data (mariadb)", False),
         ("AI model (ai)", False),
     ]
-    assert "refused" in rows[0]["message"] and "cannot be reached" in rows[3]["message"]
+    # Windows keeps trying a closed port until the time is up.
+    assert re.search("refused|timeout expired", rows[0]["message"])
+    assert "cannot be reached" in rows[3]["message"]
     assert "hunter22" not in json.dumps(rows)
 
 
@@ -417,7 +420,7 @@ def test_an_older_env_can_be_split_up(tmp_path: Path) -> None:
     )
     before = load_config(path)
     write_config(path / "config", path)
-    lines = (path / ".env").read_text().splitlines()
+    lines = (path / ".env").read_text(encoding="utf-8").splitlines()
     (path / ".env").write_text("\n".join(line for line in lines if line.startswith("RAG_POSTGRES_URL")))
     assert load_config(path) == before and before.guardrails.topic.prompt == prompt
 

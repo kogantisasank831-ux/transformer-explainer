@@ -40,8 +40,9 @@ def save(base: Path, texts: dict[str, str]) -> Path:
 def node(tmp_path: Path, code: str, value: Any) -> Any:
     logic = re.search(r'<script id="logic">(.*?)</script>', render_page(), re.DOTALL)
     script = tmp_path / "logic.js"
-    script.write_text(f"{logic[1]}\nconst input = {json.dumps(value)};\nconsole.log(JSON.stringify({code}));")
-    done = subprocess.run(["node", str(script)], capture_output=True, text=True, check=True)
+    text = f"{logic[1]}\nconst input = {json.dumps(value)};\nconsole.log(JSON.stringify({code}));"
+    script.write_text(text, encoding="utf-8")
+    done = subprocess.run(["node", str(script)], capture_output=True, encoding="utf-8", check=True)
     return json.loads(done.stdout)
 
 
@@ -328,7 +329,7 @@ def test_the_download_finds_its_place(unpacked: bool, tmp_path: Path) -> None:
     (tmp_path / ".env").write_text("RAG_TABLE_PREFIX=x\nLOCAL_POSTGRES_PASSWORD=first\n")
     module.find_settings()
     module.find_env()
-    env = (tmp_path / ".env").read_text()
+    env = (tmp_path / ".env").read_text(encoding="utf-8")
     assert "rag:first@localhost" in env and "LOCAL_POSTGRES_PASSWORD=first" in env
     assert (tmp_path / "config/queries.yaml").read_text() == "mine"
     assert (tmp_path / "config.old/sql.yaml").read_text() == "old" and (
