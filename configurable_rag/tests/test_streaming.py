@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Iterator
@@ -33,6 +34,7 @@ class Model:
         self.replies: list[list[Any]] = []
         self.requests: list[dict[str, Any]] = []
         self.gate: threading.Event | None = None  # waits before the second piece
+        self.pause = 0.0  # seconds before the second piece
 
 
 @pytest.fixture
@@ -78,6 +80,8 @@ def model(monkeypatch: Any) -> Iterator[Model]:
             for number, piece in enumerate(pieces):
                 if number == 1 and state.gate is not None:
                     state.gate.wait(10)
+                if number == 1:
+                    time.sleep(state.pause)
                 if piece is CUT:
                     write("data: [DONE]\n\n")
                     write("")
@@ -236,8 +240,7 @@ def test_a_broken_answer_starts_again_with_the_backup(model: Model, folder: Path
 
 
 def test_a_slow_answer_stops_at_the_limit(model: Model, folder: Path) -> None:
-    model.replies, model.gate = [GOOD], threading.Event()
-    threading.Timer(0.6, model.gate.set).start()
+    model.replies, model.pause = [GOOD], 0.6  # from the first word: preparing the question can be slow too
     answer, seen = follow(settings(limits={"model_timeout_seconds": 0.3}), folder)
     assert answer.status == "source_unavailable" and "DISCARD" in words(seen)
 
