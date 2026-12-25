@@ -28,6 +28,12 @@ planning_model:
 # Address, only for a self-hosted or compatible server: Model that plans.
 planning_url:
 
+# Look up step by step: the planner reads each result before it plans the next lookup. Needs planning_enabled.
+planning_steps_enabled: false
+
+# Most steps for one question. Each step after the first is one more call to the planner.
+planning_max_steps: 3
+
 # Send each kind of question down its own route, such as only SQL, only documents, or what the AI model knows.
 # Needs ai_enabled.
 question_routing_enabled: false

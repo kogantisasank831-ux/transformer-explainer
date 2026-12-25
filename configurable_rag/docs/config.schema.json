@@ -1843,6 +1843,9 @@
           "title": "Max Queries",
           "type": "integer"
         },
+        "step_by_step": {
+          "$ref": "#/$defs/StepByStep"
+        },
         "timezone": {
           "default": "UTC",
           "title": "Timezone",
@@ -2491,6 +2494,26 @@
         }
       },
       "title": "Sessions",
+      "type": "object"
+    },
+    "StepByStep": {
+      "additionalProperties": false,
+      "description": "The planner reads what a step found before it plans the next one.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "max_steps": {
+          "default": 3,
+          "maximum": 6,
+          "minimum": 2,
+          "title": "Max Steps",
+          "type": "integer"
+        }
+      },
+      "title": "StepByStep",
       "type": "object"
     },
     "Storage": {

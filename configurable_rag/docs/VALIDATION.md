@@ -220,6 +220,15 @@ Neither installation had a search database or a search table. Both used a stand-
 reads the files was not tested. Other search databases, OCR, Docling, the local vision model and splitting by tokens
 were not run; the owner accepted the last three as untested.
 
+## Release 0.12.0, 25 December 2026
+
+611 unit tests pass on Linux, one of them (Ragas) in an installation of its own. The tracking tests pass on PostgreSQL 16.
+Tests that need another search or SQL server were not run again; the code for them did not change.
+
+From the ZIP, with a small HTTP server standing in for the AI: "What warranty applies to the product in RFQ-7?" first read the
+product X200 from PostgreSQL and then searched the documents for "X200 warranty". The answer had both results.
+How well a real model links lookups was not tested.
+
 ## Release 0.11.0, 25 December 2026
 
 596 unit tests pass on Linux, one of them (Ragas) in an installation of its own. The tracking and AI-written SQL tests pass on

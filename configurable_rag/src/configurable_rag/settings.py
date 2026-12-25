@@ -556,6 +556,21 @@ SETTINGS: tuple[Setting, ...] = (
     ),
     *model("RAG_PLANNING", QUALITY, "Model that plans. Empty: the AI model"),
     switch(
+        "RAG_PLANNING_STEPS_ENABLED",
+        QUALITY,
+        "Look up step by step: the planner reads each result before it plans the next lookup",
+        "planning.step_by_step.enabled",
+        needs=("RAG_PLANNING_ENABLED",),
+    ),
+    Setting(
+        "RAG_PLANNING_MAX_STEPS",
+        QUALITY,
+        "Most steps for one question. Each step after the first is one more call to the planner",
+        "integer",
+        3,
+        "planning.step_by_step.max_steps",
+    ),
+    switch(
         "RAG_QUESTION_ROUTING_ENABLED",
         QUALITY,
         "Send each kind of question down its own route, such as only SQL, only documents, or what the AI model knows",

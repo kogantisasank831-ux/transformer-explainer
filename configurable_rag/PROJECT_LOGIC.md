@@ -6,7 +6,7 @@ behavior and limits are in [README.md](README.md). This is not a release candida
 
 The owner approved building the plug-and-play plan on 2026-12-24, starting with phase 1, PostgreSQL tracking
 (RAG-007 to RAG-012) and continuing with phase 2, settings from `.env` (RAG-013 to RAG-015), and phase 3, the
-LangGraph workflow (RAG-016 to RAG-020), phase 4, the setup page and download (RAG-021 to RAG-024), phase 5, MariaDB document search (RAG-025 to RAG-027), guardrails (RAG-028 to RAG-030) and document ingestion (RAG-031 to RAG-033) and optional ingestion (RAG-034 to RAG-036) and SQL modes, config files and guardrail stages (RAG-037 to RAG-043), all asked for on the same day. Access lists and the token limit for OCR (RAG-044 to RAG-048) were asked for on 2026-12-25, as were question routes and the planner's own model (RAG-049 to RAG-053). `G1` to `G3` pass for those phases only. Plan:
+LangGraph workflow (RAG-016 to RAG-020), phase 4, the setup page and download (RAG-021 to RAG-024), phase 5, MariaDB document search (RAG-025 to RAG-027), guardrails (RAG-028 to RAG-030) and document ingestion (RAG-031 to RAG-033) and optional ingestion (RAG-034 to RAG-036) and SQL modes, config files and guardrail stages (RAG-037 to RAG-043), all asked for on the same day. Access lists and the token limit for OCR (RAG-044 to RAG-048) were asked for on 2026-12-25, as were question routes and the planner's own model (RAG-049 to RAG-053) and step-by-step lookup (RAG-054 to RAG-055). `G1` to `G3` pass for those phases only. Plan:
 https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 
 | ID | Behavior | Implementation | Verification |
@@ -63,6 +63,8 @@ https://claude.ai/artifact/Rc4GpFn4pT2CCEMbbD8q32
 | RAG-051 | No route skips the access check or the guardrails; planning and later searches stay inside the route | implemented | `tests/test_question_routing.py` |
 | RAG-052 | An answer from the model's own knowledge is marked by `basis` and a note, and cannot name sources; the model can hand the question back to the sources (proposed) | implemented | `tests/test_question_routing.py` |
 | RAG-053 | A question that fits no route, or an unusable choice, may use every source (proposed) | implemented | `tests/test_question_routing.py` |
+| RAG-054 | Optional, off by default: the planner reads the result of one lookup before it plans the next, up to a limit set by the user (owner, 2026-12-25; the default of 3 steps is proposed) | implemented | `tests/test_planner_steps.py`; plans of a real model not verified |
+| RAG-055 | Every step has the same access checks, guardrails and route as the first; a lookup for a record the person may not see is left out | implemented | `tests/test_planner_steps.py` |
 | RAG-006 | Answer quality with a real model | implemented | not verified: only stand-in models were used |
 
 Change impact: workflow steps or state fields need a new `__version__`, so that older saved requests are refused; tracking table changes need a new entry in `MIGRATIONS` in `tracking.py`; SQLite search table layout changes need a migration in `adapters/sqlite.py`; a new SQL construct for the AI needs an entry in the allow-list of `written_sql.py` and a hostile test; metadata or embedding settings
