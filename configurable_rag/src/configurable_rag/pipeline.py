@@ -577,8 +577,9 @@ class Rag:
             self._check_records(question, scope or {}, budget, filters)
             self._semantic_check(question, "question", budget)
         cfg = self.config.retrieval
-        query = question
+        query, tried = question, [question]
         hits: list[Hit] = []
+        kept: dict[str, Hit] = {}  # of all tries
         attempts = cfg.recovery.max_attempts if cfg.recovery.enabled else 0
         # Candidates need guarding only when a scorer reads them; otherwise guard what is returned.
         scoring = self.config.retrieval_scoring
@@ -622,7 +623,7 @@ class Rag:
                 if cfg.min_rerank_score is not None:
                     hits = [h for h in hits if h.rerank_score >= cfg.min_rerank_score]
             if self.config.retrieval_scoring.enabled:
-                from .scoring import score_hits
+                from .scoring import gives_logits, score_hits
 
                 hits = score_hits(
                     self.config.retrieval_scoring,
@@ -631,23 +632,47 @@ class Rag:
                     self.gateway,
                     budget,
                     self.retrieval_scorers,
+                    logits=gives_logits(self._reranker),
+                    embedder=self.embedder if self.config.embeddings.enabled else None,
                 )
-            if len(hits) >= cfg.recovery.min_hits or attempt == attempts:
+            for hit in hits:
+                kept.setdefault(hit.chunk.id, hit)
+            if len(kept) >= cfg.recovery.min_hits or attempt == attempts:
                 break
             result = self.gateway.call(
                 cfg.recovery.model,
                 [
                     {
                         "role": "system",
-                        "content": "Rewrite this question as a search query. Preserve its intent. "
-                        "Return only the query. Do not invent facts or change access restrictions.",
+                        "content": "The searches in tried found nothing good enough for this question. Write another "
+                        "search query for it, in clearly different words: synonyms, the usual technical or official "
+                        "terms, or a broader term. Preserve the intent, and keep names and numbers. Return "
+                        "only the query. Do not invent facts or change access restrictions.",
                     },
-                    {"role": "user", "content": question},
+                    {"role": "user", "content": prompt_json({"question": question, "tried": tried})},
                 ],
                 budget,
             )
-            query = self._question(result.text)
-            budget.trace.append({"event": "retrieval_recovery", "attempt": attempt + 1})
+            event = {"event": "retrieval_recovery", "attempt": attempt + 1, "kept": len(kept)}
+            budget.trace.append(event)
+            try:
+                query = self._question(result.text)
+            except ConfigurationError:
+                event["reason"] = "unusable_query"
+                break
+            if " ".join(query.casefold().split()) in {" ".join(text.casefold().split()) for text in tried}:
+                event["reason"] = "repeated_query"  # it would find the same again
+                break
+            tried.append(query)
+        hits = list(kept.values())
+        if len(tried) > 1 and hits:
+            if self.config.freshness.enabled:
+                hits = select_fresh(hits, self.config.freshness)
+            # Backend scores of different searches cannot be compared; these two are about the question itself.
+            if scoring.enabled and scoring.method in ("reranker", "similarity", "llm_relevance", "custom"):
+                hits.sort(key=lambda h: h.confidence_score, reverse=True)
+            elif self.config.reranking.enabled:
+                hits.sort(key=lambda h: h.rerank_score, reverse=True)
         hits = hits[: cfg.top_k]
         if self.config.parent_expansion.enabled:
             hits = self._expand(hits, policy, budget)

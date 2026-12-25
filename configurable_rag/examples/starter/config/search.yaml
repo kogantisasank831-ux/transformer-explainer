@@ -54,11 +54,24 @@ reranking_enabled: false
 # Cross-encoder model name.
 reranking_model:
 
-# Rephrase the question when nothing is found. Needs search_enabled, ai_enabled.
+# Search again in other words when nothing is found, or nothing reaches the lowest score. Needs
+# search_enabled, ai_enabled.
 query_rewrite_enabled: false
 
-# Let the AI score each result. Needs search_enabled, ai_enabled.
+# How often to search again, 1 to 3. Each time costs a model call, and one more if the AI scores results.
+query_rewrite_attempts: 1
+
+# Judge how well each result fits the question, and put the best first. Needs search_enabled.
 relevance_scoring_enabled: false
+
+# Who judges. reranker: the local model of reranking_model; ai: the AI model, with one more call for each
+# search; similarity: closeness in meaning, with your embedding model; keyword: the score of the keyword
+# search, such as BM25, which has no fixed scale (reranker, ai, similarity, keyword).
+relevance_method: ai
+
+# Lowest score of a usable result, 0 to 1; start with 0.5 and try it on your own questions. For keyword it is
+# a number on the scale of your search database. Empty: results are sorted, none is left out.
+relevance_min_score:
 
 # Give the AI the whole section around a result. Needs search_enabled.
 parent_expansion_enabled: false

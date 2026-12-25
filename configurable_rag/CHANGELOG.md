@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.15.0 (2026-12-25)
+
+Weak results are searched again, and answers that miss the question are written again. See [docs/RETRIES.md](docs/RETRIES.md).
+
+### Upgrade
+
+- Questions stopped under an earlier version cannot be resumed after the upgrade; ask them again.
+- If you use `retrieval_scoring` with `method: llm_relevance`, check your threshold: the AI now grades up to 20 passages in
+  one call, with another prompt.
+
+### Added
+
+- `RAG_RELEVANCE_METHOD`: who judges the results of a search: a reranker, the AI, similarity in meaning, or the keyword score.
+- `RAG_RELEVANCE_MIN_SCORE`: results below this score are left out.
+- `RAG_QUERY_REWRITE_ATTEMPTS`: search again up to 3 times. The default is 1.
+- `RAG_ANSWER_CHECK_METHOD`: `relevance` checks only that the answer fits the question, also for answers from the model's own knowledge.
+- `RAG_ESCALATION_ATTEMPTS`: write an answer again up to 3 times. The default is 1.
+
+### Changed
+
+- `RAG_RELEVANCE_SCORING_ENABLED` needs an AI model only when the AI judges.
+- `RAG_ESCALATION_ENABLED` no longer needs a second model; without one, the AI model writes the answer again. It now sees the
+  rejected answer.
+
+### Fixed
+
+- AI scoring took one model call for each candidate, 20 by default, so that one more search went over `RAG_MAX_MODEL_CALLS`.
+- A second rewrite did not know the first one and could repeat the same search. A repeated search now ends the tries.
+- Good results of an earlier try were lost when `min_hits` asked for more.
+- Unreadable scores from the AI raised an internal error instead of the status `source_unavailable`.
+
 ## 0.13.0 (2026-12-25)
 
 A chat page to try the package, and answers that appear while they are made. See [docs/STREAMING.md](docs/STREAMING.md).

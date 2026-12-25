@@ -26,7 +26,7 @@ bulk/database ingestion, structured output and offline evaluation.
 | `retrieval` | Keyword/vector/hybrid, candidate count, top_k, optional raw-score filters and query recovery |
 | `reranking` | Local CrossEncoder model; requires retrieval and local-models extra |
 | `generation` | Model alias, citations, prompt file, context character budget; requires an evidence source |
-| `confidence` | Evaluator alias, support/completeness thresholds; requires generation |
+| `confidence` | Method, evaluator alias, support/completeness/relevance thresholds; requires generation |
 | `escalation` | Model alias and attempt limit; requires confidence |
 | `fallback` | One-level alias-to-backup lists for availability failures; lists are not recursively expanded |
 | `retry` | Additional attempts per alias and bounded exponential backoff |
@@ -39,7 +39,7 @@ bulk/database ingestion, structured output and offline evaluation.
 | `access` | Lists of people who may see a document, record numbers and their pattern; see [ACCESS.md](ACCESS.md) |
 | `metadata` | Typed fields and permitted filter operators; mandatory filter and trusted scope fields |
 | `routing` | LiteLLM deployment selection, cooldowns, optional Redis counters |
-| `retrieval_scoring` | Raw/linear/sigmoid/LLM/custom relevance, threshold before query recovery |
+| `retrieval_scoring` | Reranker/similarity/LLM/raw/linear/sigmoid/custom relevance, threshold before query recovery; see [RETRIES.md](RETRIES.md) |
 | `parent_expansion` | Fetch same-version parent sections/documents under the same filters |
 | `bulk_ingestion` | JSONL manifests with metadata and stable document IDs |
 | `db_ingestion` | Snapshot/incremental indexing from approved live SQL tools |
@@ -86,7 +86,8 @@ model-call budget; raise it explicitly for a large ingestion batch. Plain text e
 Thresholds must be calibrated per backend/model; RRF values are especially small and are not percentages.
 Without a threshold, nonempty retrieval is only candidate availability, not proof of relevance.
 Recovery triggers when fewer than `recovery.min_hits` survive; it rewrites the query and searches again with identical
-mandatory/user filters. Recovery is off unless explicitly enabled. No stronger model can replace missing evidence.
+mandatory/user filters. Up to `recovery.max_attempts` (1–3) searches follow, each in other words; the results of all are kept.
+Recovery is off unless explicitly enabled; see [RETRIES.md](RETRIES.md). No stronger model can replace missing evidence.
 
 ## Quality and escalation
 
@@ -100,7 +101,7 @@ Claim text must be an exact substring of the answer; its supporting IDs must exi
 whether the evidence supports the claim. This method does not use the model's self-reported numeric confidence; the opt-in `llm_rubric` method does use numeric judge scores.
 With default `aggregation: all`, both configured thresholds must pass. Other methods and weighted aggregation are described in FEATURES.md. Missing/invalid evaluator JSON, empty claim lists or exhausted check budgets withhold
 an unchecked answer (`not_assessed`). Invalid/missing required citation IDs also reject an answer.
-A low checked score can trigger the escalation model once (or the configured maximum), then the answer is checked again.
+A low checked score can trigger the escalation model once (or up to `max_attempts`, 1–3), then the answer is checked again.
 Still below thresholds: abstain. Evaluation omissions/errors remain possible; use labelled questions to tune thresholds.
 
 ## Reliability and budgets

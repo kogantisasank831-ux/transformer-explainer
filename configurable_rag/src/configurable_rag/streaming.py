@@ -33,7 +33,8 @@ def waits_for(config: Config, *, knowledge: bool = False) -> list[str]:
     names_sources = config.generation.require_citations or knowledge
     checks = {
         "guardrails on the answer": looks_at_answers,
-        "answer check": config.confidence.enabled and not knowledge,
+        "answer check": config.confidence.enabled
+        and (not knowledge or config.confidence.method == "relevance"),
         "JSON format": config.structured_output.enabled,
         "source check": names_sources and not config.streaming.before_source_check,
     }

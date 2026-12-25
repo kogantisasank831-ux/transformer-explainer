@@ -342,6 +342,7 @@
           "default": "claim_support",
           "enum": [
             "claim_support",
+            "relevance",
             "llm_rubric",
             "citation_coverage",
             "custom"
@@ -408,6 +409,13 @@
           "maximum": 1,
           "minimum": 0,
           "title": "Min Completeness Score",
+          "type": "number"
+        },
+        "min_relevance_score": {
+          "default": 0.5,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Min Relevance Score",
           "type": "number"
         }
       },
@@ -757,7 +765,7 @@
         },
         "max_attempts": {
           "default": 1,
-          "maximum": 2,
+          "maximum": 3,
           "minimum": 1,
           "title": "Max Attempts",
           "type": "integer"
@@ -2051,7 +2059,7 @@
         },
         "max_attempts": {
           "default": 1,
-          "maximum": 2,
+          "maximum": 3,
           "minimum": 1,
           "title": "Max Attempts",
           "type": "integer"
@@ -2168,6 +2176,8 @@
             "raw",
             "linear",
             "sigmoid",
+            "reranker",
+            "similarity",
             "llm_relevance",
             "custom"
           ],

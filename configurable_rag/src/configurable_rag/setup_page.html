@@ -158,6 +158,13 @@ function problems(v) {
   if (has("RAG_TABLE_PREFIX", t => t && !/^[a-z][a-z0-9_]{0,39}$/.test(t))) add("RAG_TABLE_PREFIX", "needs small letters, digits and _ only");
   if (has("RAG_API_SCOPE", t => t && !list(t).every(p => /^[^=]*[^=\s][^=]*=.*\S/.test(p)))) add("RAG_API_SCOPE", "must look like name=value");
   if (has("RAG_SEARCH_METHOD", t => t === "vector" || t === "hybrid") && !on("RAG_EMBEDDING_ENABLED", v)) add("RAG_SEARCH_METHOD", "needs search by meaning");
+  if (active(BY.RAG_RELEVANCE_METHOD, v)) {
+    const judge = v.RAG_RELEVANCE_METHOD || "ai", lowest = Number(v.RAG_RELEVANCE_MIN_SCORE || 0);
+    const [needed, label] = {reranker: ["RAG_RERANKING_ENABLED", "sorting with a local model, above"], ai: ["RAG_AI_ENABLED", "an AI model"], similarity: ["RAG_EMBEDDING_ENABLED", "search by meaning"]}[judge] ?? [];
+    if (needed && !on(needed, v)) add("RAG_RELEVANCE_METHOD", `needs ${label}`);
+    if (judge === "keyword" && (v.RAG_SEARCH_METHOD || (on("RAG_EMBEDDING_ENABLED", v) ? "hybrid" : "keyword")) !== "keyword") add("RAG_RELEVANCE_METHOD", "needs keyword as the search method");
+    if (needed && !(lowest >= 0 && lowest <= 1)) add("RAG_RELEVANCE_MIN_SCORE", "must be a number from 0 to 1");
+  }
   const business = ["RAG_MARIADB_ENABLED", "RAG_MYSQL_ENABLED", "RAG_BUSINESS_POSTGRES_ENABLED"].some(n => on(n, v));
   if (!on("RAG_CONTEXT_FILES_ENABLED", v) && !on("RAG_SEARCH_ENABLED", v) && !business) found.push({name: "RAG_CONTEXT_FILES_ENABLED", whole: "Choose at least one source: business data, a few files or document search"});
   if (has("RAG_AI_CHOOSES_QUERIES", () => v.RAG_AI_CHOOSES_QUERIES === true) && on("RAG_PLANNING_ENABLED", v)) add("RAG_AI_CHOOSES_QUERIES", "must be off when questions are split into parts, which does both");
@@ -346,6 +353,9 @@ const TITLES = {
   RAG_SPLIT_METHOD: "How to split documents into passages", RAG_SPLIT_SIZE: "Longest passage", RAG_SPLIT_OVERLAP: "Overlap",
   RAG_SPLIT_SEPARATOR: "Your own mark", RAG_SPLIT_TOKENIZER: "Tokenizer on Hugging Face",
   RAG_DOWNLOAD_HOSTS: "Servers that files may be downloaded from", RAG_API_DOCUMENTS_FOLDER: "Folder on the server for calls with a path",
+  RAG_QUERY_REWRITE_ENABLED: "Search again in other words when nothing good enough is found", RAG_QUERY_REWRITE_ATTEMPTS: "How often to search again, 1 to 3",
+  RAG_RELEVANCE_SCORING_ENABLED: "Judge how well each result fits the question", RAG_RELEVANCE_METHOD: "Who judges", RAG_RELEVANCE_MIN_SCORE: "Lowest score of a usable result",
+  RAG_ANSWER_CHECK_METHOD: "What is checked", RAG_ESCALATION_ATTEMPTS: "How often to write it again, 1 to 3",
   RAG_CHECK_MODEL: "Model for the checks. Empty: the AI model",
   RAG_PLANNING_ENABLED: "Plan before answering difficult questions", RAG_PLANNING_MODEL: "Model that plans. Empty: the AI model",
   RAG_PLANNING_STEPS_ENABLED: "Look up step by step", RAG_PLANNING_MAX_STEPS: "Most steps for one question",
@@ -354,6 +364,12 @@ const TITLES = {
   RAG_STREAMING_ENABLED: "Show the answer while it is written", RAG_STREAMING_BEFORE_SOURCE_CHECK: "Do not wait for the source check",
 };
 const NOTES = {
+  RAG_QUERY_REWRITE_ENABLED: "To search again also when the results are weak, switch on the next choice and give a lowest score.",
+  RAG_QUERY_REWRITE_ATTEMPTS: "Each time costs one more AI call, and another one if the AI judges the results.",
+  RAG_RELEVANCE_METHOD: "The local model needs “Sort results again with a local model”, above. The keyword score, such as BM25, has no fixed scale, so one lowest score does not suit every question. See docs/RETRIES.md.",
+  RAG_RELEVANCE_MIN_SCORE: "0 to 1. Start with 0.5 and try it on your own questions. For the keyword score it is a number on the scale of your search database. Empty: no result is left out.",
+  RAG_ANSWER_CHECK_METHOD: "Statements and sources is stricter, and also checks that every part of the question is answered. The other is cheaper and does not check that the answer is true.",
+  RAG_ESCALATION_ATTEMPTS: "Each time costs two more AI calls. More settings can name a stronger model for it.",
   RAG_CHAT_PAGE_ENABLED: "Shows each answer with its sources and the way it was found. Only this computer can open it, and whoever starts it chooses the name it asks with.",
   RAG_STREAMING_ENABLED: "Shows each step at once, such as searching documents. The words appear one by one only when nothing has to check the finished answer: with guardrails on the answer, the answer check, JSON answers or required sources, it appears whole after the check.",
   RAG_STREAMING_BEFORE_SOURCE_CHECK: "The words then appear at once although sources are required. If the finished answer names none, it is taken back. Guardrails and the answer check still come first.",
@@ -404,6 +420,11 @@ const WORDS = {
   question: "The question", documents: "After retrieval", answer: "After the answer is written",
   approved: "Only my own queries", ai: "Only SQL the AI writes", both: "My queries first, the AI writes the rest",
   vlm: "Local vision model", llm: "AI model",
+};
+// Where a word means something else for one setting.
+const OWN_WORDS = {
+  RAG_RELEVANCE_METHOD: {reranker: "A local model (reranker)", ai: "The AI model", similarity: "Closeness in meaning", keyword: "The keyword score"},
+  RAG_ANSWER_CHECK_METHOD: {claim_support: "Statements and sources", relevance: "Only that it fits the question"},
 };
 const SERVERS = {RAG_POSTGRES_URL: "PostgreSQL", RAG_SEARCH_MARIADB_URL: "MariaDB", RAG_ELASTICSEARCH_URL: "Elasticsearch", RAG_QDRANT_URL: "Qdrant"};
 const BASES = {RAG_MARIADB_URL: "MariaDB", RAG_MYSQL_URL: "MySQL", RAG_BUSINESS_POSTGRES_URL: "PostgreSQL"};
@@ -529,7 +550,7 @@ function control(s) {
   } else if (id.endsWith("_MODEL") && id !== "RAG_RERANKING_MODEL") {
     row.append(make("span", {className: "name", textContent: title(s)}), models(s));
   } else if (s.kind === "choice") {
-    const options = s.choices.map(c => [c, WORDS[c] ?? c]);
+    const options = s.choices.map(c => [c, OWN_WORDS[id]?.[c] ?? WORDS[c] ?? c]);
     if (s.default === undefined) options.unshift(["", "Automatic"]);
     const box = choices(id, options, () => v[id], key => set(id, key));
     box.setAttribute("aria-label", title(s));

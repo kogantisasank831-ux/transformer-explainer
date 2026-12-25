@@ -86,6 +86,9 @@ def own_rule(number: int) -> tuple[Setting, ...]:
     )
 
 
+# Who judges the results of a search: the name in the settings and the scoring method.
+JUDGES = {"reranker": "reranker", "ai": "llm_relevance", "similarity": "similarity", "keyword": "raw"}
+
 REQUIRED, CONTEXT = "PostgreSQL (required)", "A few files, without search"
 SEARCH, FILES = "Document search", "Reading files"
 AI, QUALITY, SAFETY = "AI model", "Answer quality", "Guardrails"
@@ -298,16 +301,42 @@ SETTINGS: tuple[Setting, ...] = (
     switch(
         "RAG_QUERY_REWRITE_ENABLED",
         SEARCH,
-        "Rephrase the question when nothing is found",
+        "Search again in other words when nothing is found, or nothing reaches the lowest score",
         "retrieval.recovery.enabled",
         needs=("RAG_SEARCH_ENABLED", "RAG_AI_ENABLED"),
+    ),
+    Setting(
+        "RAG_QUERY_REWRITE_ATTEMPTS",
+        SEARCH,
+        "How often to search again, 1 to 3. Each time costs a model call, and one more if the AI scores results",
+        "integer",
+        1,
+        "retrieval.recovery.max_attempts",
     ),
     switch(
         "RAG_RELEVANCE_SCORING_ENABLED",
         SEARCH,
-        "Let the AI score each result",
+        "Judge how well each result fits the question, and put the best first",
         "retrieval_scoring.enabled",
-        needs=("RAG_SEARCH_ENABLED", "RAG_AI_ENABLED"),
+        needs=("RAG_SEARCH_ENABLED",),
+    ),
+    Setting(
+        "RAG_RELEVANCE_METHOD",
+        SEARCH,
+        "Who judges. reranker: the local model of reranking_model; ai: the AI model, with one more call for each "
+        "search; similarity: closeness in meaning, with your embedding model; keyword: the score of the keyword "
+        "search, such as BM25, which has no fixed scale",
+        "choice",
+        "ai",
+        choices=tuple(JUDGES),
+    ),
+    Setting(
+        "RAG_RELEVANCE_MIN_SCORE",
+        SEARCH,
+        "Lowest score of a usable result, 0 to 1; start with 0.5 and try it on your own questions. For keyword it is "
+        "a number on the scale of your search database. Empty: results are sorted, none is left out",
+        "number",
+        path="retrieval_scoring.threshold",
     ),
     switch(
         "RAG_PARENT_EXPANSION_ENABLED",
@@ -533,20 +562,37 @@ SETTINGS: tuple[Setting, ...] = (
     switch(
         "RAG_ANSWER_CHECK_ENABLED",
         QUALITY,
-        "Check each answer against its sources",
+        "Check each answer before it is shown",
         "confidence.enabled",
         needs=("RAG_AI_ENABLED",),
+    ),
+    Setting(
+        "RAG_ANSWER_CHECK_METHOD",
+        QUALITY,
+        "What is checked. claim_support: every statement against its sources, and that all parts of the question are "
+        "answered; relevance: only that the answer is about the question, which is cheaper",
+        "choice",
+        "claim_support",
+        "confidence.method",
+        ("claim_support", "relevance"),
     ),
     *model("RAG_CHECK", QUALITY, "Model for the checks. Empty: the AI model"),
     switch(
         "RAG_ESCALATION_ENABLED",
         QUALITY,
-        "Try a stronger model when the check fails",
+        "Write the answer again when the check fails",
         "escalation.enabled",
         needs=("RAG_ANSWER_CHECK_ENABLED",),
-        requires=("RAG_ESCALATION_MODEL",),
     ),
-    *model("RAG_ESCALATION", QUALITY, "Stronger model"),
+    Setting(
+        "RAG_ESCALATION_ATTEMPTS",
+        QUALITY,
+        "How often to write it again, 1 to 3. Each time costs two model calls",
+        "integer",
+        1,
+        "escalation.max_attempts",
+    ),
+    *model("RAG_ESCALATION", QUALITY, "Stronger model for writing it again. Empty: the AI model"),
     switch(
         "RAG_PLANNING_ENABLED",
         QUALITY,
@@ -1163,6 +1209,7 @@ def apply(
         if setting.path and setting.name in values:
             put(data, setting.path, values[setting.name])
     _search(data, values, given, starter, problems)
+    _judge(data, values, given, starter, problems)
     _models(data, values, given)
     if get(data, "access.enabled") and values.get("RAG_ACCESS_RECORD_PATTERN"):
         if not get(data, "access.record_field"):
@@ -1302,6 +1349,36 @@ def _search(
         put(data, "retrieval.candidate_count", min(1000, candidates))
 
 
+def _judge(
+    data: dict[str, Any], values: dict[str, Any], given: dict[str, Any], starter: bool, problems: list[str]
+) -> None:
+    """Who judges the results of a search, and what that needs."""
+    lowest = given.get("RAG_RELEVANCE_MIN_SCORE")
+    if not get(data, "retrieval_scoring.enabled"):
+        if lowest is not None:
+            problems.append("RAG_RELEVANCE_MIN_SCORE needs RAG_RELEVANCE_SCORING_ENABLED to be on")
+        return
+    if "RAG_RELEVANCE_METHOD" in given or not get(data, "retrieval_scoring.method"):
+        judge = values.get("RAG_RELEVANCE_METHOD") or "ai"
+        put(data, "retrieval_scoring.method", JUDGES[judge])
+        if judge == "keyword":
+            put(data, "retrieval_scoring.source", "retrieval")
+    method = get(data, "retrieval_scoring.method")
+    needs = {
+        "reranker": ("reranker", "reranking.enabled", "RAG_RERANKING_ENABLED"),
+        "llm_relevance": ("ai", "generation.enabled", "RAG_AI_ENABLED"),
+        "similarity": ("similarity", "embeddings.enabled", "RAG_EMBEDDING_ENABLED"),
+    }
+    if method in needs and (starter or "RAG_RELEVANCE_METHOD" in given):
+        judge, path, name = needs[method]
+        if not get(data, path):
+            problems.append(f"RAG_RELEVANCE_METHOD={judge} needs {name} to be on")
+    if given.get("RAG_RELEVANCE_METHOD") == "keyword" and get(data, "retrieval.strategy") != "keyword":
+        problems.append("RAG_RELEVANCE_METHOD=keyword needs RAG_SEARCH_METHOD to be keyword")
+    if lowest is not None and method in needs and not 0 <= lowest <= 1:
+        problems.append("RAG_RELEVANCE_MIN_SCORE must be between 0 and 1")
+
+
 def _models(data: dict[str, Any], values: dict[str, Any], given: dict[str, Any]) -> None:
     models = data.setdefault("models", {})
     for alias, prefix in MODELS.items():
@@ -1340,11 +1417,10 @@ def _models(data: dict[str, Any], values: dict[str, Any], given: dict[str, Any])
         "retrieval.recovery.model",
         "retrieved_text_summary.model",
         "tool_result_summary.model",
-        "retrieval_scoring.model",
     ):
         use(path, "ai")
-    if values.get("RAG_RELEVANCE_SCORING_ENABLED") and not get(data, "retrieval_scoring.method"):
-        put(data, "retrieval_scoring.method", "llm_relevance")
+    if get(data, "retrieval_scoring.method") == "llm_relevance":
+        use("retrieval_scoring.model", "ai")
     for path in (
         "confidence.evaluator_model",
         "evidence_check.model",

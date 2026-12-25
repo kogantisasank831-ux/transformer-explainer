@@ -77,7 +77,7 @@ Original compressed evidence is returned separately for inspection. Live validat
 | Metadata | Typed fields and lists, eq/in/ranges, nested AND/OR, mandatory filters, trusted tenant scope |
 | Model calls | LiteLLM multi-deployment routing, cooldowns and explicit bounded retry/fallback policy |
 | Confidence | Selectable retrieval scoring, answer assessment and weighted thresholds; custom scorer registry |
-| Escalation | Low quality triggers the configured model, followed by another quality check |
+| Retries | Optional: [search again](docs/RETRIES.md) when results score too low, and write again when the answer fails its check; up to three times each |
 | Live data | Your own read-only SQL queries, [SQL that the AI writes](docs/SQL.md) for listed tables, or both; PostgreSQL, MySQL/MariaDB |
 | Routing | Explicit tool calls, or separately enabled model selection of approved tools |
 | Question routes | Optional: SQL, documents, the model's own knowledge or your own routes; see [docs/ROUTING.md](docs/ROUTING.md) |

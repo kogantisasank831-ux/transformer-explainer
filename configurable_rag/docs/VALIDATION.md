@@ -220,6 +220,14 @@ Neither installation had a search database or a search table. Both used a stand-
 reads the files was not tested. Other search databases, OCR, Docling, the local vision model and splitting by tokens
 were not run; the owner accepted the last three as untested.
 
+## Release 0.15.0, 25 December 2026
+
+666 unit tests pass on Linux without the Ragas test and those that need a server. The tests for searching and answering again
+use scripted replies in place of the AI, and numbers in place of a reranker: they show when a new try starts, what it is
+given and when it stops. They do not show how well a real model rewords a search or grades a passage, nor that 0.5 is a
+good lowest score. No real cross-encoder was run. The setup page and the package agree on 400 random combinations
+with the new settings, and the new choices were clicked in Chromium.
+
 ## Release 0.13.0, 25 December 2026
 
 635 unit tests pass on Linux, one of them (Ragas) in an installation of its own. The tracking tests pass on PostgreSQL 16.
