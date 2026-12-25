@@ -232,6 +232,19 @@ run there when this was written. Intel Macs cannot install the tested versions: 
 The live and AI-written SQL tests passed on MySQL 8.4 and MariaDB 11.4 there for the first time.
 Real models, Docling, the local vision model and splitting by tokens are not part of it.
 
+## Release 0.14.0, 25 December 2026
+
+613 unit tests pass on Linux with Python 3.12 and 3.13 and LiteLLM 1.114.2, and one was skipped because Tesseract is not
+installed. Ragas passed in an installation of its own.
+
+A local server ended a streamed answer without a finish reason, in the formats of OpenAI, Anthropic and Gemini. LiteLLM
+1.102.1 returned the first part as a whole answer; 1.114.2 raised an error for each. Together with the streaming code of
+0.13.0, the unit tests also pass, the part already shown is taken back, and the backup model answers if there is one. No
+real AI provider was used.
+
+Not covered: an answer that stops at the model's own `max_tokens`, or a whole (not streamed) answer without a finish
+reason. The package does not report either.
+
 ## Release 0.12.0, 25 December 2026
 
 611 unit tests pass on Linux, one of them (Ragas) in an installation of its own. The tracking tests pass on PostgreSQL 16.
