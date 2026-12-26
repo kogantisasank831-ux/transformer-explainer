@@ -517,6 +517,16 @@ SETTINGS: tuple[Setting, ...] = (
     *model("RAG_AI", AI, "Model"),
     Setting("RAG_AI_TEMPERATURE", AI, "0 to 2, or none for reasoning models that refuse it", default="0"),
     Setting("RAG_AI_MAX_TOKENS", AI, "Longest answer", "integer", 1024),
+    Setting(
+        "RAG_CUT_OFF_ANSWERS",
+        AI,
+        "An answer that reaches ai_max_tokens stops in the middle. warn: show it with a note; enforce: withhold it; "
+        "ignore: show it as it is",
+        "choice",
+        "warn",
+        "generation.cut_off_answers",
+        ("enforce", "warn", "ignore"),
+    ),
     switch(
         "RAG_REQUIRE_SOURCES",
         AI,

@@ -442,6 +442,8 @@ class Reranking(Feature):
 class Generation(Feature):
     model: str | None = None
     require_citations: bool = True
+    # An answer that stops at max_tokens. enforce: withhold it; warn: show it with a note; ignore: do nothing.
+    cut_off_answers: Literal["enforce", "warn", "ignore"] = "warn"
     prompt_file: str | None = None
     context_max_chars: int = Field(24000, ge=256, le=1000000)
 

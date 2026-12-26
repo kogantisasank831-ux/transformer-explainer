@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.16.0 (2026-12-26)
+
+An answer that reaches its length limit, and so stops in the middle, is no longer shown as if it were whole.
+
+### Upgrade
+
+- Such answers now end with a note. Set `cut_off_answers: ignore` in `config/model.yaml` to keep the old behaviour.
+- Questions stopped under an earlier version cannot be resumed after the upgrade; ask them again.
+
+### Added
+
+- `RAG_CUT_OFF_ANSWERS`: `warn` shows the answer with a note (default), `enforce` withholds it with the status `cut_off`, and
+  `ignore` does nothing. With `enforce` and `RAG_ESCALATION_ENABLED`, a shorter answer is written first.
+- `cut_off` in the result, for applications that show their own message.
+
+### Fixed
+
+- When the model reaches the limit before it writes any text, as reasoning models can, the trace says so.
+
 ## 0.15.0 (2026-12-25)
 
 Weak results are searched again, and answers that miss the question are written again. See [docs/RETRIES.md](docs/RETRIES.md).

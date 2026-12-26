@@ -342,6 +342,7 @@ const TITLES = {
   RAG_GUARDRAIL_STAGES: "When guardrails run", RAG_HIDE_PERSONAL_DATA: "Personal data to replace with [REDACTED]", RAG_SEARCH_METHOD: "Search method",
   RAG_EMBEDDING_PROVIDER: "Where the embedding model runs", RAG_VECTOR_INDEX: "Vector index",
   RAG_TABLE_PREFIX: "Table name prefix", RAG_AI_TEMPERATURE: "Temperature", RAG_AI_MAX_TOKENS: "Longest answer, in tokens",
+  RAG_CUT_OFF_ANSWERS: "When an answer reaches that length and stops in the middle",
   RAG_REQUEST_SECONDS: "Longest time for one question, in seconds", RAG_API_HOST: "Address the API listens on",
   RAG_API_KEY: "Password for API callers", RAG_CHAT_SCOPE_FIELDS: "What separates one person's chats from another's",
   RAG_API_SCOPE: "Who the API callers are", RAG_FIELDS_FILE: "File with your own document fields",
@@ -385,6 +386,7 @@ const NOTES = {
   RAG_INGESTION_ENABLED: "Switch it off when another program fills the search database.",
   RAG_TABLE_PREFIX: "Use another one for each application in a shared database.",
   RAG_AI_TEMPERATURE: "0 to 2, or none for reasoning models that refuse it.",
+  RAG_CUT_OFF_ANSWERS: "Withhold also writes the answer again, shorter, when “Write the answer again when the check fails” is on.",
   RAG_API_HOST: "127.0.0.1 accepts only this computer, 0.0.0.0 also others.",
   RAG_CHAT_SCOPE_FIELDS: "Names of trusted values that your application passes, separated by commas.",
   RAG_API_SCOPE: "Trusted values for every request, as name=value, separated by commas.",
@@ -425,6 +427,7 @@ const WORDS = {
 const OWN_WORDS = {
   RAG_RELEVANCE_METHOD: {reranker: "A local model (reranker)", ai: "The AI model", similarity: "Closeness in meaning", keyword: "The keyword score"},
   RAG_ANSWER_CHECK_METHOD: {claim_support: "Statements and sources", relevance: "Only that it fits the question"},
+  RAG_CUT_OFF_ANSWERS: {enforce: "Withhold it", warn: "Show it with a note", ignore: "Do nothing"},
 };
 const SERVERS = {RAG_POSTGRES_URL: "PostgreSQL", RAG_SEARCH_MARIADB_URL: "MariaDB", RAG_ELASTICSEARCH_URL: "Elasticsearch", RAG_QDRANT_URL: "Qdrant"};
 const BASES = {RAG_MARIADB_URL: "MariaDB", RAG_MYSQL_URL: "MySQL", RAG_BUSINESS_POSTGRES_URL: "PostgreSQL"};

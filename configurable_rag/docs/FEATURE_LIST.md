@@ -15,6 +15,7 @@
 13. LLM answer generation with source citations and document/page provenance.
 14. Answer scoring: claim support, completeness, relevance to the question, LLM rubric, citation coverage and custom methods.
 15. Writing the answer again, up to three times and with a stronger model if you like, when its quality is low.
+    An answer that reaches its length limit is shown with a note, withheld or left as it is.
 16. Model retries and availability fallback through LiteLLM.
 17. Multiple model deployments, routing strategies and cooldowns.
 18. Guardrails: pattern blocking/redaction, hiding personal data, topic, injection and content checks, your own rules, editable prompts and optional LiteLLM Proxy policies.

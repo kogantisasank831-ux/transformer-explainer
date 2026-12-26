@@ -49,6 +49,7 @@ nobody reads what a check would have hidden. The steps still appear at once.
 | Guardrails that look at the answer, or LiteLLM Proxy guardrails | `guardrails_enabled` with `answer` in the stages |
 | Answer check | `answer_check_enabled` |
 | JSON answers | `json_answer_enabled` |
+| Length limit | `cut_off_answers: enforce` |
 | Source check: the answer must name its sources | `require_sources`, **on by default** |
 
 So with the default settings an answer appears whole. To see the words sooner although sources are required:
@@ -58,7 +59,7 @@ streaming_before_source_check: true
 ```
 
 An answer that names no source, or an invented one, is then visible for a moment and is taken back. This setting never skips
-the other three. Answers from [what the model knows](ROUTING.md) are held back in the same way, because they must not
+the others. Answers from [what the model knows](ROUTING.md) are held back in the same way, because they must not
 name sources.
 
 `rag check` says which checks hold the words back in your settings.
@@ -102,7 +103,8 @@ data: {"type": "answer", "answer": {"status": "answered", "answer": "Employees g
 - The API key must stay on your server, as with every call; see [ACCESS.md](ACCESS.md).
 
 A connection that breaks off is noticed, and the answer starts again or fails. The same happens when a
-server ends an answer early without an error. An answer that stops at `max_tokens` is shown as it is.
+server ends an answer early without an error. An answer that stops at `max_tokens` gets a note
+in the `answer` event, which comes after the words.
 
 If a provider does not report tokens for streamed answers, LiteLLM estimates them, and the estimate is recorded.
 A gateway of your own streams when it has a method `stream(alias, messages, budget, progress)`; otherwise answers

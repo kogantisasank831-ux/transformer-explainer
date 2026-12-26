@@ -49,6 +49,7 @@ class CallResult:
     text: str
     model: str
     usage: dict[str, Any] = field(default_factory=dict)
+    cut_off: bool = False  # the model stopped at max_tokens, not at the end of its text
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,7 @@ class Answer:
     original_sources: tuple[dict[str, Any], ...] = ()
     route: str | None = None  # the question route that was used
     basis: Literal["sources", "model_knowledge"] | None = None  # what an answer rests on
+    cut_off: bool = False  # the answer reached max_tokens; stays False with cut_off_answers: ignore
 
 
 class Store(Protocol):

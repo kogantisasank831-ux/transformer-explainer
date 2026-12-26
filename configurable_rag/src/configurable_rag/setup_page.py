@@ -181,7 +181,10 @@ WHEN = {
     "RAG_DOWNLOAD_HOSTS": "RAG_INGESTION_ENABLED",
     "RAG_FIELDS_FILE": "RAG_SEARCH_ENABLED",
     **dict.fromkeys(("RAG_AI_MODEL", "RAG_AI_URL", "RAG_AI_KEY"), "RAG_AI_ENABLED"),
-    **dict.fromkeys(("RAG_AI_TEMPERATURE", "RAG_AI_MAX_TOKENS", "RAG_REQUIRE_SOURCES"), "RAG_AI_ENABLED"),
+    **dict.fromkeys(
+        ("RAG_AI_TEMPERATURE", "RAG_AI_MAX_TOKENS", "RAG_CUT_OFF_ANSWERS", "RAG_REQUIRE_SOURCES"),
+        "RAG_AI_ENABLED",
+    ),
     **dict.fromkeys(("RAG_BACKUP_MODEL", "RAG_BACKUP_URL", "RAG_BACKUP_KEY"), "RAG_BACKUP_ENABLED"),
     **dict.fromkeys(("RAG_CHECK_MODEL", "RAG_CHECK_URL", "RAG_CHECK_KEY"), CHECKS),
     **dict.fromkeys(
