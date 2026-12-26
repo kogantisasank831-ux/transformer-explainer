@@ -35,6 +35,11 @@ if TYPE_CHECKING:
 
 # What the model writes instead of guessing when a question sent to its own knowledge needs a source after all.
 NEEDS_SOURCES = "NEEDS_SOURCES"
+CUT_OFF_NOTE = "Note: this answer reached its length limit, so the end is missing."
+CUT_OFF_WITHHELD = (
+    "Answer withheld because it reached its length limit, so the end is missing. "
+    "Ask for less at once, or raise the limit (max_tokens)."
+)
 END = "__end__"  # LangGraph's name; importing it here would load LangGraph with the package
 
 
@@ -492,7 +497,11 @@ def write(run: Run, state: State) -> dict[str, Any]:
         if run.progress is not None:
             run.progress.discard()
         return {"route": None, "knowledge": False, "draft": {}, "attempt": 0, "feedback": []}
-    return {"draft": {"text": rag.rules.apply(response.text, "answer"), "model": response.model}}
+    cut_off = cfg.generation.cut_off_answers != "ignore" and getattr(response, "cut_off", False)
+    if cut_off:
+        run.budget.trace.append({"event": "answer_cut_off", "alias": response.model})
+    text = rag.rules.apply(response.text, "answer")
+    return {"draft": {"text": text, "model": response.model, "cut_off": cut_off}}
 
 
 def check(run: Run, state: State) -> dict[str, Any]:
@@ -501,6 +510,13 @@ def check(run: Run, state: State) -> dict[str, Any]:
     cfg, attempt = rag.config, state.get("attempt", 0)
     more = attempt < (cfg.escalation.max_attempts if cfg.escalation.enabled else 0)
     rag._semantic_check(answer, "output", run.budget)
+    cut_off = state["draft"].get("cut_off", False)
+    if cut_off and cfg.generation.cut_off_answers == "enforce":
+        if more:
+            feedback = ["The answer was cut off at the length limit. Write a complete, shorter answer"]
+            return {"attempt": attempt + 1, "feedback": feedback}
+        return result("cut_off", CUT_OFF_WITHHELD, sources=True, cut_off=True)
+    also = " It was also cut off at its length limit." if cut_off else ""
     structured = None
     if rag._output_schema is not None:
         try:
@@ -511,8 +527,8 @@ def check(run: Run, state: State) -> dict[str, Any]:
                     "attempt": attempt + 1,
                     "feedback": ["Answer did not satisfy required JSON Schema"],
                 }
-            message = "Answer withheld because its structure is invalid."
-            return result("invalid_output", message, sources=True)
+            message = "Answer withheld because its structure is invalid." + also
+            return result("invalid_output", message, sources=True, cut_off=cut_off)
     citations, allowed = cited_ids(answer), {entry["id"] for entry in entries}
     knowledge = state.get("knowledge", False)
     accepted = not cfg.generation.require_citations or (bool(citations) and citations <= allowed)
@@ -525,7 +541,8 @@ def check(run: Run, state: State) -> dict[str, Any]:
         assessment = rag._assess(state["resolved"], answer, entries, run.budget)
         if assessment.status == "not_assessed":
             message = "Answer withheld because its quality could not be checked."
-            return result("not_assessed", message, sources=True, assessment=asdict(assessment))
+            checked = asdict(assessment)
+            return result("not_assessed", message + also, sources=True, assessment=checked, cut_off=cut_off)
         support, completeness = assessment.support, assessment.completeness
         scores = f"support={support}; completeness={completeness}"
         if by_relevance:
@@ -548,6 +565,8 @@ def check(run: Run, state: State) -> dict[str, Any]:
         picked = chosen(run, state)
         if picked and picked.note and structured is None:
             answer = f"{answer.rstrip()}\n\n{picked.note}"
+        if cut_off and structured is None:
+            answer = f"{answer.rstrip()}\n\n{CUT_OFF_NOTE}"
         return result(
             "answered",
             answer,
@@ -555,10 +574,11 @@ def check(run: Run, state: State) -> dict[str, Any]:
             model=state["draft"]["model"],
             assessment=checked,
             structured=structured,
+            cut_off=cut_off,
         )
     if more:
         return {"attempt": attempt + 1, "feedback": feedback}
-    return result("insufficient_evidence", message, sources=True, assessment=checked)
+    return result("insufficient_evidence", message + also, sources=True, assessment=checked, cut_off=cut_off)
 
 
 # Order of the steps
@@ -744,4 +764,5 @@ def to_answer(state: State, budget: Budget) -> Answer:
         ),
         route=state.get("route"),
         basis=basis,
+        cut_off=final.get("cut_off", False),
     )

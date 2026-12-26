@@ -127,6 +127,7 @@ exhausted limits stop the loop. Low answer confidence cannot bypass a failed evi
 | `invalid_plan` | The planner returned an invalid or unauthorized action plan |
 | `not_assessed` | The evidence-check response was invalid, or a later answer quality check could not be completed |
 | `insufficient_evidence` | Gaps/conflicts remain or no usable evidence was found |
+| `cut_off` | The answer reached its length limit and `cut_off_answers` is `enforce` |
 | `budget_exhausted` | Shared call/time limit stopped execution |
 | `source_unavailable` | A required model or live data source failed |
 

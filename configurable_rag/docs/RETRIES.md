@@ -62,6 +62,27 @@ escalation_model:                # a stronger model; empty: the AI model
 - If the reply of the check cannot be read, the answer is withheld.
 - With [streaming](STREAMING.md), the words wait until the check has passed.
 
+## Answers that are too long
+
+An answer that reaches `ai_max_tokens` (1024 by default) stops in the middle of a sentence. In `config/model.yaml`:
+
+```yaml
+cut_off_answers: warn
+```
+
+| `cut_off_answers` | What happens |
+|---|---|
+| `warn` (default) | The answer is shown with a note under it that the end is missing |
+| `enforce` | The answer is withheld, with the status `cut_off`. With `escalation_enabled` a shorter one is written first |
+| `ignore` | Nothing: the answer looks as if it were whole |
+
+- With `warn` and `enforce`, `cut_off` is true in the result, so that your application can show its own message.
+- With `enforce`, [streaming](STREAMING.md) holds the words back, because only the end shows whether the answer is whole.
+- The other checks still apply. An answer that is cut before it names its source is withheld for that reason, and the
+  message then says that it was cut off too. The same goes for JSON answers.
+- This looks at the answer only, not at plans, grades or SQL. Those are refused when they are incomplete and cannot be read.
+- To get longer answers, raise `ai_max_tokens`.
+
 ## What it costs
 
 One search with `ai` and one answer with a check are 3 model calls. In the worst case, with 3 more tries for both, they

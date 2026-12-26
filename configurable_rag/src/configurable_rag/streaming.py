@@ -36,6 +36,7 @@ def waits_for(config: Config, *, knowledge: bool = False) -> list[str]:
         "answer check": config.confidence.enabled
         and (not knowledge or config.confidence.method == "relevance"),
         "JSON format": config.structured_output.enabled,
+        "length limit": config.generation.cut_off_answers == "enforce",
         "source check": names_sources and not config.streaming.before_source_check,
     }
     return [name for name, on in checks.items() if on]

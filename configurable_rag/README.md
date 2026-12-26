@@ -180,7 +180,7 @@ with Rag.from_yaml("rag.yaml") as rag:
 
 The caller is responsible for authenticating `authenticated_user`. Never construct `scope` from the question,
 LLM-generated arguments, or an untrusted request field. Returned statuses include `answered`,
-`insufficient_evidence`, `not_assessed`, `source_unavailable`, `needs_clarification`, `invalid_output`, `invalid_plan`, and `budget_exhausted`.
+`insufficient_evidence`, `not_assessed`, `source_unavailable`, `needs_clarification`, `invalid_output`, `invalid_plan`, `cut_off`, and `budget_exhausted`.
 Blocked policies raise `GuardrailBlocked` and are not retried against another model.
 
 ## Live data

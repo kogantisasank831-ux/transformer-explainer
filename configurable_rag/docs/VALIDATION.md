@@ -220,6 +220,15 @@ Neither installation had a search database or a search table. Both used a stand-
 reads the files was not tested. Other search databases, OCR, Docling, the local vision model and splitting by tokens
 were not run; the owner accepted the last three as untested.
 
+## Release 0.16.0, 26 December 2026
+
+687 unit tests pass on Linux with Python 3.12 and 3.13, and one was skipped because Tesseract is not installed. Ragas passed in
+an installation of its own.
+
+With the real LiteLLM and a local server, answers that ended with the finish reason `length` were withheld, shown with a
+note or left alone as set, with and without streaming. No real AI provider was used. The database tests were not run
+again; no code for a database changed.
+
 ## Release 0.15.0, 25 December 2026
 
 669 unit tests pass on Linux without the Ragas test and those that need a server. The tests for searching and answering again

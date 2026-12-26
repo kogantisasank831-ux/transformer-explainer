@@ -25,7 +25,7 @@ bulk/database ingestion, structured output and offline evaluation.
 | `context_files` | Folder and size limit of files that the model reads whole, without ingestion; requires generation; see [SOURCES.md](SOURCES.md) |
 | `retrieval` | Keyword/vector/hybrid, candidate count, top_k, optional raw-score filters and query recovery |
 | `reranking` | Local CrossEncoder model; requires retrieval and local-models extra |
-| `generation` | Model alias, citations, prompt file, context character budget; requires an evidence source |
+| `generation` | Model alias, citations, prompt file, context character budget, and `cut_off_answers`: what happens to an answer that reaches `max_tokens` (`warn`, `enforce`, `ignore`); requires an evidence source |
 | `confidence` | Method, evaluator alias, support/completeness/relevance thresholds; requires generation |
 | `escalation` | Model alias and attempt limit; requires confidence |
 | `fallback` | One-level alias-to-backup lists for availability failures; lists are not recursively expanded |

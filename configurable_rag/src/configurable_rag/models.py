@@ -230,7 +230,7 @@ class LiteLLMGateway:
         """Pass the words on as they arrive. The result looks like that of a call without streaming."""
         started, limit = time.monotonic(), self.config.limits.model_timeout_seconds
         progress.discard()  # of an attempt that broke off
-        pieces, usage, model = [], None, alias
+        pieces, usage, model, finish = [], None, alias, None
         try:
             for chunk in stream:
                 budget.remaining()
@@ -238,6 +238,7 @@ class LiteLLMGateway:
                     raise self.sdk.Timeout("The model took too long", model=alias, llm_provider="")
                 usage = getattr(chunk, "usage", None) or usage
                 model = getattr(chunk, "model", None) or model
+                finish = (chunk.choices and getattr(chunk.choices[0], "finish_reason", None)) or finish
                 piece = chunk.choices[0].delta.content if chunk.choices else None
                 if piece:
                     pieces.append(piece)
@@ -247,8 +248,8 @@ class LiteLLMGateway:
             if close is not None:
                 close()
         progress.finish()
-        message = SimpleNamespace(content="".join(pieces))
-        return SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=usage, model=model)
+        choice = SimpleNamespace(message=SimpleNamespace(content="".join(pieces)), finish_reason=finish)
+        return SimpleNamespace(choices=[choice], usage=usage, model=model)
 
     def stream(
         self, alias: str, messages: list[dict[str, Any]], budget: Budget, progress: Progress
@@ -266,10 +267,21 @@ class LiteLLMGateway:
     def _text(response: Any, chosen: str) -> CallResult:
         content = response.choices[0].message.content
         if not isinstance(content, str) or not content.strip():
+            if LiteLLMGateway._cut_off(response):  # such as a reasoning model that was still thinking
+                raise IntegrationError("Model reached max_tokens before it wrote any text")
             raise IntegrationError("Model returned no text")
-        return CallResult(
-            content, chosen, response.usage.model_dump() if getattr(response, "usage", None) else {}
-        )
+        return LiteLLMGateway._result(content, response, chosen)
+
+    @staticmethod
+    def _cut_off(response: Any) -> bool:
+        return (
+            getattr(response.choices[0], "finish_reason", None) == "length"
+        )  # the same word for all providers
+
+    @staticmethod
+    def _result(content: str, response: Any, chosen: str) -> CallResult:
+        usage = response.usage.model_dump() if getattr(response, "usage", None) else {}
+        return CallResult(content, chosen, usage, LiteLLMGateway._cut_off(response))
 
     def call_structured(
         self, alias: str, messages: list[dict[str, Any]], budget: Budget, schema: dict[str, Any]
@@ -287,9 +299,7 @@ class LiteLLMGateway:
         content = response.choices[0].message.content
         if not isinstance(content, str):
             raise IntegrationError("Model returned no structured content")
-        return CallResult(
-            content, chosen, response.usage.model_dump() if getattr(response, "usage", None) else {}
-        )
+        return self._result(content, response, chosen)
 
     def embed(self, alias: str, texts: list[str], budget: Budget) -> list[list[float]]:
         response, _ = self._dispatch(alias, "embedding", budget, input=texts)

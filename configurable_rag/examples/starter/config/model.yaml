@@ -15,6 +15,10 @@ ai_temperature: "0"
 # Longest answer.
 ai_max_tokens: 1024
 
+# An answer that reaches ai_max_tokens stops in the middle. warn: show it with a note; enforce: withhold it;
+# ignore: show it as it is (enforce, warn, ignore).
+cut_off_answers: warn
+
 # Withhold answers that name no source.
 require_sources: true
 

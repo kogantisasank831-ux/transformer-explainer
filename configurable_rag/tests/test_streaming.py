@@ -21,6 +21,7 @@ from configurable_rag.streaming import Progress, waits_for
 pytest.importorskip("litellm")
 pytest.importorskip("fastapi")
 
+LIMIT = object()  # the answer reaches max_tokens here
 CUT = object()  # the server ends the answer here, without an error
 BREAK = object()  # the server drops the connection here
 GOOD = ["Employees ", "get ", "20 days ", "[S1]."]
@@ -51,12 +52,14 @@ def model(monkeypatch: Any) -> Iterator[Model]:
             request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             state.requests.append(request)
             pieces = state.replies.pop(0)
+            end = "length" if LIMIT in pieces else "stop"
+            pieces = [piece for piece in pieces if piece is not LIMIT]
             usage = {"prompt_tokens": 5, "completion_tokens": 7, "total_tokens": 12}
             base = {"id": "x", "created": 1, "model": request["model"]}
             self.send_response(200)
             if not request.get("stream"):
                 message = {"role": "assistant", "content": "".join(pieces)}
-                choices = [{"index": 0, "message": message, "finish_reason": "stop"}]
+                choices = [{"index": 0, "message": message, "finish_reason": end}]
                 body = {**base, "object": "chat.completion", "choices": choices, "usage": usage}
                 encoded = json.dumps(body).encode()
                 self.send_header("Content-Type", "application/json")
@@ -90,7 +93,7 @@ def model(monkeypatch: Any) -> Iterator[Model]:
                     self.close_connection = True
                     return
                 send({"role": "assistant", "content": piece})
-            send({}, "stop")
+            send({}, end)
             send(None, usage=usage)
             write("data: [DONE]\n\n")
             write("")
