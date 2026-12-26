@@ -1,4 +1,0 @@
-interface:
-  display_name: "Identity and Access Security"
-  short_description: "Secure authentication, sessions and tokens, and enforce auth"
-  default_prompt: "Use $ds-identity-access-security for this scoped backend or data science task, grounded in accepted project logic and explicit verification evidence."

@@ -1,4 +1,0 @@
-interface:
-  display_name: "Build and Packaging"
-  short_description: "Produce exact, installable release artifacts, including OCI "
-  default_prompt: "Use $ds-build-packaging for this scoped backend or data science task, grounded in accepted project logic and explicit verification evidence."

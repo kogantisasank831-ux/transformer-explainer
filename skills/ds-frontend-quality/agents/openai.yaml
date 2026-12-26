@@ -1,4 +1,0 @@
-interface:
-  display_name: "Frontend Quality"
-  short_description: "Make the UI correct, fast, accessible and compatible with su"
-  default_prompt: "Use $ds-frontend-quality for this scoped backend or data science task, grounded in accepted project logic and explicit verification evidence."

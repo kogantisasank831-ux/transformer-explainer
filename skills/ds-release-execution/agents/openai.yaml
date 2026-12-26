@@ -1,4 +1,0 @@
-interface:
-  display_name: "Release Execution"
-  short_description: "Deploy one exact candidate, widen exposure in gated stages, "
-  default_prompt: "Use $ds-release-execution for this scoped backend or data science task, grounded in accepted project logic and explicit verification evidence."

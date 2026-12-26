@@ -1,4 +1,0 @@
-interface:
-  display_name: "System Architecture"
-  short_description: "Design system boundaries, flows and contracts from accepted "
-  default_prompt: "Use $ds-system-architecture for this scoped backend or data science task, grounded in accepted project logic and explicit verification evidence."

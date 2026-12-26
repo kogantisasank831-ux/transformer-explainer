@@ -1,4 +1,0 @@
-interface:
-  display_name: "Observability and SLOs"
-  short_description: "Add privacy-safe logs, metrics and traces, then define user-"
-  default_prompt: "Use $ds-observability-slos for this scoped backend or data science task, grounded in accepted project logic and explicit verification evidence."

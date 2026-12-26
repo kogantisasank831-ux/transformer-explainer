@@ -1,4 +1,0 @@
-interface:
-  display_name: "ML Data and Training"
-  short_description: "Validate ML data and features, then make training and experi"
-  default_prompt: "Use $ds-ml-data-training for this scoped backend or data science task, grounded in accepted project logic and explicit verification evidence."
