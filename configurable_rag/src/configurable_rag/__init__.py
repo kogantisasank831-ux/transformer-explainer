@@ -1,6 +1,6 @@
 """YAML-first RAG. Importing this package never imports optional integrations."""
 
-__version__ = "0.13.0"
+__version__ = "0.14.0"
 
 from .config import Condition, Config, Group, load_config
 from .pipeline import Rag, ToolCall

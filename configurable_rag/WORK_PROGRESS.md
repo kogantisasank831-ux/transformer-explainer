@@ -1,9 +1,9 @@
 # Current work
 
-Status: `active`. 0.5.0 to 0.12.0 are merged (pull requests 2, 3, 4, 6, 7, 8 and 10). The chat page and streaming answers (0.13.0,
-RAG-056 to RAG-059) are on branch `claude/project-thread-2yp4ou`, in a pull request of their own.
+Status: `active`. 0.5.0 to 0.13.0 are merged (pull requests 2, 3, 4, 6, 7, 8, 10 and 12). The LiteLLM upgrade (0.14.0) is on
+branch `claude/project-thread-jzggqh`, in pull request 13.
 
-Checks: see "Release 0.13.0" in [docs/VALIDATION.md](docs/VALIDATION.md).
+Checks: see "Release 0.14.0" in [docs/VALIDATION.md](docs/VALIDATION.md).
 
 Known gaps:
 
@@ -16,7 +16,6 @@ Known gaps:
 6. `start.py` has not run from start to finish on Windows or macOS; the unit tests cover only how it finds its files.
 7. Ragas 0.4.3 needs langchain-community 0.4.1; a newer Ragas may lift that.
 8. Changing a list of people means adding the document again; there is no call that changes only the list.
-9. LiteLLM 1.102.1 does not notice a streamed answer that a server ends early without an error; 1.115.1 does. Raising the
-   tested version would close this.
+9. An answer that stops at the model's `max_tokens` is shown as if it were whole; nothing reads the finish reason.
 
-Next action: the owner merges the pull request for 0.13.0.
+Next action: the owner merges pull request 13.

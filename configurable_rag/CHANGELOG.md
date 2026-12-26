@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.14.0 (2026-12-25)
+
+A newer LiteLLM, which notices a streamed answer that the AI server ends too early.
+
+### Upgrade
+
+- Install the package again: it now needs LiteLLM 1.114.2 or newer. The tested versions also move the OpenAI client from
+  2.54 to 3.3. Settings stay the same.
+
+### Fixed
+
+- LiteLLM 1.102.1 passed on the first part of a streamed answer as if it were whole when the server ended it without an
+  error. LiteLLM 1.114.2 reports an error. This matters only with streaming (0.13.0).
+
 ## 0.13.0 (2026-12-25)
 
 A chat page to try the package, and answers that appear while they are made. See [docs/STREAMING.md](docs/STREAMING.md).
