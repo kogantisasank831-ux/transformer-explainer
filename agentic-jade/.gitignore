@@ -1,4 +1,0 @@
-*.db
-*.egg-info/
-build/
-.venv/

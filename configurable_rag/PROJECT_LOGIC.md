@@ -1,7 +1,7 @@
 # Configurable RAG logic
 
 Scope: the `configurable_rag/` package, imported from the owner's upload on 2026-12-23. Its package layout
-predates `docs/SERVICE_LAYOUT.md` and was kept. The settings contract is [docs/CONFIGURATION.md](docs/CONFIGURATION.md);
+predates the [service layout](https://github.com/kogantisasank831-ux/engineering-skills/blob/main/docs/SERVICE_LAYOUT.md) and was kept. The settings contract is [docs/CONFIGURATION.md](docs/CONFIGURATION.md);
 behavior and limits are in [README.md](README.md). This is not a release candidate.
 
 The owner approved building the plug-and-play plan on 2026-12-24, starting with phase 1, PostgreSQL tracking

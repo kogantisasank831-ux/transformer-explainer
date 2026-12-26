@@ -1,4 +1,0 @@
-interface:
-  display_name: "Load and Stress Testing"
-  short_description: "Run authorized load tests at expected traffic, and stress, s"
-  default_prompt: "Use $ds-load-stress-testing for this scoped backend or data science task, grounded in accepted project logic and explicit verification evidence."

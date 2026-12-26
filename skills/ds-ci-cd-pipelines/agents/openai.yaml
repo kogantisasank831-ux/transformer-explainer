@@ -1,4 +1,0 @@
-interface:
-  display_name: "CI/CD Pipelines"
-  short_description: "Build CI pipelines that test the exact candidate and CD pipe"
-  default_prompt: "Use $ds-ci-cd-pipelines for this scoped backend or data science task, grounded in accepted project logic and explicit verification evidence."

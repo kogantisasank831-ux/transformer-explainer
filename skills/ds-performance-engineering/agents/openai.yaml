@@ -1,4 +1,0 @@
-interface:
-  display_name: "Performance Engineering"
-  short_description: "Find where time and memory go, fix the dominant cost, and ga"
-  default_prompt: "Use $ds-performance-engineering for this scoped backend or data science task, grounded in accepted project logic and explicit verification evidence."
