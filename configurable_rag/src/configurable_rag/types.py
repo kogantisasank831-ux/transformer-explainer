@@ -57,6 +57,7 @@ class Assessment:
     completeness: float | None
     reasons: tuple[str, ...] = ()
     status: str = "assessed"
+    relevance: float | None = None  # only with the method relevance, which does not look at the sources
 
 
 @dataclass(frozen=True)

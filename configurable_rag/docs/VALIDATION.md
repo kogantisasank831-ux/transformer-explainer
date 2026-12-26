@@ -220,6 +220,14 @@ Neither installation had a search database or a search table. Both used a stand-
 reads the files was not tested. Other search databases, OCR, Docling, the local vision model and splitting by tokens
 were not run; the owner accepted the last three as untested.
 
+## Release 0.15.0, 25 December 2026
+
+669 unit tests pass on Linux without the Ragas test and those that need a server. The tests for searching and answering again
+use scripted replies in place of the AI, and numbers in place of a reranker: they show when a new try starts, what it is
+given and when it stops. They do not show how well a real model rewords a search or grades a passage, nor that 0.5 is a
+good lowest score. No real cross-encoder was run. The setup page and the package agree on 400 random combinations
+with the new settings, and the new choices were clicked in Chromium.
+
 ## Release 0.14.0, 25 December 2026
 
 637 unit tests pass on Linux with Python 3.12 and LiteLLM 1.114.2, and one was skipped because Tesseract is not

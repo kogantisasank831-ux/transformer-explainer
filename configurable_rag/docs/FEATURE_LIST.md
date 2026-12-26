@@ -10,11 +10,11 @@
 8. Page-level extraction routing: try the next configured extractor when text quality is low.
 9. Splitting: automatic, equal length, sentence, paragraph, heading, page, own mark, token, semantic or none, for each document.
 10. Reranking and parent-section/document expansion.
-11. Query rewriting and another retrieval attempt when too few suitable chunks are found.
-12. Retrieved-chunk scoring: raw, linear, sigmoid, LLM-based and registered custom methods.
+11. Up to three more searches in other words when too few suitable chunks are found.
+12. Retrieved-chunk scoring: reranker, similarity, LLM-based, keyword score, linear, sigmoid and registered custom methods.
 13. LLM answer generation with source citations and document/page provenance.
-14. Answer scoring: claim support, completeness, LLM rubric, citation coverage and custom methods.
-15. Stronger-model escalation when answer quality is low, followed by another check.
+14. Answer scoring: claim support, completeness, relevance to the question, LLM rubric, citation coverage and custom methods.
+15. Writing the answer again, up to three times and with a stronger model if you like, when its quality is low.
 16. Model retries and availability fallback through LiteLLM.
 17. Multiple model deployments, routing strategies and cooldowns.
 18. Guardrails: pattern blocking/redaction, hiding personal data, topic, injection and content checks, your own rules, editable prompts and optional LiteLLM Proxy policies.

@@ -1,14 +1,15 @@
 # Current work
 
-Status: `active`. 0.5.0 to 0.13.0 are merged (pull requests 2, 3, 4, 6, 7, 8, 10 and 12). The LiteLLM upgrade (0.14.0) is on
-branch `claude/project-thread-jzggqh`, in pull request 13.
+Status: `active`. 0.5.0 to 0.13.0 are merged (pull requests 2, 3, 4, 6, 7, 8, 10 and 12). Searching and answering again (0.15.0,
+RAG-060 to RAG-063) is on branch `claude/project-thread-32wc6o`, in a pull request of its own. That branch
+contains 0.14.0, the LiteLLM upgrade, which is pull request 13.
 
-Checks: see "Release 0.14.0" in [docs/VALIDATION.md](docs/VALIDATION.md).
+Checks: see "Release 0.15.0" in [docs/VALIDATION.md](docs/VALIDATION.md).
 
 Known gaps:
 
 1. No run with a real LLM or embedding model, and no evaluation set of real questions. This includes AI-written SQL,
-   guardrail prompts, routes, plans and streaming. The owner made this a future task on 2026-12-24; do not ask for a key.
+   guardrail prompts, routes, plans, streaming, relevance grades and rerankers. The owner made this a future task on 2026-12-24; do not ask for a key.
 2. Docling, the local vision model and splitting by tokens never run: they need Hugging Face. The owner accepted this on 2026-12-24.
 3. The container image has not been built.
 4. GitHub tests every change (`.github/workflows/configurable-rag.yml`), without a real model and without gap 2.
@@ -18,4 +19,4 @@ Known gaps:
 8. Changing a list of people means adding the document again; there is no call that changes only the list.
 9. An answer that stops at the model's `max_tokens` is shown as if it were whole; nothing reads the finish reason.
 
-Next action: the owner merges pull request 13.
+Next action: the owner merges pull request 13, then 14.

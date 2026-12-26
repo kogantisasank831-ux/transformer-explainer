@@ -18,9 +18,12 @@ retrieval_scoring:
   threshold: 0.6
 ```
 
-Methods: `raw`, `linear`, `sigmoid`, `llm_relevance`, `custom`. Source is `retrieval` or `reranker` (requires reranking).
+How to choose a judge and a threshold: [RETRIES.md](RETRIES.md).
+
+Methods: `raw`, `linear`, `sigmoid`, `reranker`, `similarity`, `llm_relevance`, `custom`. Source is `retrieval` or `reranker` (requires reranking).
 `linear` clips `(score-minimum)/(maximum-minimum)` to [0,1]. `sigmoid` uses the specified slope and midpoint.
-`llm_relevance` needs a configured `model` alias and consumes one model call per candidate. `custom` needs
+`reranker` gives 0 to 1 for every cross-encoder. `similarity` embeds the question and the candidates again.
+`llm_relevance` needs a configured `model` alias and consumes one model call for up to 20 candidates. `custom` needs
 `custom_name` registered in the Python SDK. Thresholding runs before retrieval recovery, so low-scoring candidates
 can trigger another configured search. Returned hits retain their original backend score alongside the derived score.
 These scores are relevance signals, not probabilities of factual correctness; tune against a labelled dataset.
@@ -44,6 +47,7 @@ escalation:
 | Method | Meaning |
 |---|---|
 | `claim_support` | Default: checked supported claims / checked claims; addressed requirements / requirements |
+| `relevance` | Only whether the answer responds to the question; uses `min_relevance_score`, not the evidence |
 | `llm_rubric` | Judge returns separate support and completeness values in [0,1] |
 | `citation_coverage` | Deterministic sentence-citation and question-keyword coverage; no factual verification |
 | `custom` | Trusted registered Python function returns an `Assessment` |

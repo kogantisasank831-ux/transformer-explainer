@@ -40,7 +40,7 @@ def test_scoring_custom_threshold_and_llm(corpus: Rag) -> None:
     assert not score_hits(cfg, "q", [hit], None, None, {"my_score": lambda **_: 0.3})
     with pytest.raises(IntegrationError):
         score_hits(cfg, "q", [hit], None, None, {"my_score": lambda **_: float("nan")})
-    gateway = ScriptedGateway(['{"score":0.9}'])
+    gateway = ScriptedGateway(['{"scores":[{"id":1,"score":0.9}]}'])
     scores = score_hits(
         RetrievalScoring(enabled=True, method="llm_relevance", model="judge"),
         "q",

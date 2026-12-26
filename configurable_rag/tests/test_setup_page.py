@@ -111,6 +111,9 @@ def random_choices(seed: int) -> dict[str, Any]:
                 values[setting.name] = pick.choice(["", "", "", *setting.choices])
         elif setting.name in FILLED or setting.name.endswith("_MODEL"):
             values[setting.name] = FILLED.get(setting.name, "openai/m") if pick.random() < 0.95 else ""
+    values["RAG_RELEVANCE_MIN_SCORE"] = pick.choice(["", "0.5", "0", "1", "3"])
+    values["RAG_QUERY_REWRITE_ATTEMPTS"] = pick.choice(["1", "2", "3", "3", "4"])
+    values["RAG_ESCALATION_ATTEMPTS"] = pick.choice(["1", "2", "3", "3", "0"])
     values["RAG_SPLIT_SIZE"] = pick.choice(["1200", "1200", "300", "100"])
     values["RAG_PER_CALL_METHODS"] = pick.choice(["", "", "docling,ocr", "llm", "tesseract,vlm"])
     kinds = ["txt", "md", "pdf", "docx", "html", *(["png"] if pick.random() < 0.3 else [])]
@@ -351,3 +354,17 @@ def test_a_foreign_archive_is_refused(name: str, tmp_path: Path) -> None:
     with pytest.raises(SystemExit, match="not from the setup page"):
         module.find_settings()
     assert not (tmp_path / "config").exists() and not (tmp_path.parent / "evil").exists()
+
+
+def test_choices_that_share_a_word_have_labels_of_their_own() -> None:
+    page = render_page()
+    own = page[page.index("const OWN_WORDS") : page.index("const SERVERS")]
+    words = page[page.index("const WORDS") : page.index("const OWN_WORDS")]
+    shared: dict[str, list[str]] = {}
+    for setting in SETTINGS:
+        for choice in setting.choices if setting.kind == "choice" else ():
+            shared.setdefault(choice, []).append(setting.name)
+    # The word "ai" is about SQL in one place and about the judge of search results in another.
+    assert "RAG_RELEVANCE_METHOD" in shared["ai"] and "ai:" in words
+    for choice in BY_NAME["RAG_RELEVANCE_METHOD"].choices:
+        assert f"{choice}:" in own

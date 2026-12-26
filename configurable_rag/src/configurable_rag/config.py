@@ -300,7 +300,7 @@ class Storage(Feature):
 
 class Recovery(Feature):
     model: str | None = None
-    max_attempts: Annotated[int, Field(ge=1, le=2)] = 1
+    max_attempts: Annotated[int, Field(ge=1, le=3)] = 1  # further searches, each in other words
     min_hits: Annotated[int, Field(ge=1, le=20)] = 1
 
 
@@ -322,7 +322,8 @@ class Retrieval(Feature):
 
 
 class RetrievalScoring(Feature):
-    method: Literal["raw", "linear", "sigmoid", "llm_relevance", "custom"] = "raw"
+    # reranker, llm_relevance and similarity give 0 to 1; the scale of raw depends on the search and the question.
+    method: Literal["raw", "linear", "sigmoid", "reranker", "similarity", "llm_relevance", "custom"] = "raw"
     source: Literal["retrieval", "reranker"] = "retrieval"
     minimum: float = 0.0
     maximum: float = 1.0
@@ -446,7 +447,9 @@ class Generation(Feature):
 
 
 class Confidence(Feature):
-    method: Literal["claim_support", "llm_rubric", "citation_coverage", "custom"] = "claim_support"
+    method: Literal["claim_support", "relevance", "llm_rubric", "citation_coverage", "custom"] = (
+        "claim_support"
+    )
     custom_name: str | None = None
     aggregation: Literal["all", "weighted"] = "all"
     support_weight: float = Field(0.5, ge=0, le=1)
@@ -454,11 +457,12 @@ class Confidence(Feature):
     evaluator_model: str | None = None
     min_support_score: float = Field(0.85, ge=0, le=1)
     min_completeness_score: float = Field(0.8, ge=0, le=1)
+    min_relevance_score: float = Field(0.5, ge=0, le=1)  # only for the method relevance
 
 
 class Escalation(Feature):
     model: str | None = None
-    max_attempts: int = Field(1, ge=1, le=2)
+    max_attempts: int = Field(1, ge=1, le=3)
 
 
 class Fallback(Feature):
@@ -949,7 +953,7 @@ class Config(Strict):
             )
         if self.confidence.enabled:
             require(self.generation.enabled, "confidence requires generation")
-            if self.confidence.method in ("claim_support", "llm_rubric"):
+            if self.confidence.method in ("claim_support", "relevance", "llm_rubric"):
                 model(self.confidence.evaluator_model)
             if self.confidence.method == "custom":
                 require(bool(self.confidence.custom_name), "custom confidence requires custom_name")
@@ -1021,8 +1025,10 @@ class Config(Strict):
             )
         if self.retrieval_scoring.enabled:
             require(self.retrieval.enabled, "retrieval_scoring requires retrieval")
-            if self.retrieval_scoring.source == "reranker":
+            if "reranker" in (self.retrieval_scoring.source, self.retrieval_scoring.method):
                 require(self.reranking.enabled, "reranker scoring requires reranking")
+            if self.retrieval_scoring.method == "similarity":
+                require(self.embeddings.enabled, "similarity scoring requires embeddings")
             if self.retrieval_scoring.method == "linear":
                 require(
                     self.retrieval_scoring.maximum > self.retrieval_scoring.minimum,

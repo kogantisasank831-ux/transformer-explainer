@@ -1,7 +1,12 @@
 # Answer quality. Passwords and keys belong in .env, not here.
 
-# Check each answer against its sources. Needs ai_enabled.
+# Check each answer before it is shown. Needs ai_enabled.
 answer_check_enabled: false
+
+# What is checked. claim_support: every statement against its sources, and that all parts of the question are
+# answered; relevance: only that the answer is about the question, which is cheaper (claim_support,
+# relevance).
+answer_check_method: claim_support
 
 # Model for the checks. Empty: the AI model, for example openai/your-model.
 check_model:
@@ -9,13 +14,16 @@ check_model:
 # Address, only for a self-hosted or compatible server: Model for the checks.
 check_url:
 
-# Try a stronger model when the check fails. Needs answer_check_enabled.
+# Write the answer again when the check fails. Needs answer_check_enabled.
 escalation_enabled: false
 
-# Stronger model, for example openai/your-model.
+# How often to write it again, 1 to 3. Each time costs two model calls.
+escalation_attempts: 1
+
+# Stronger model for writing it again. Empty: the AI model, for example openai/your-model.
 escalation_model:
 
-# Address, only for a self-hosted or compatible server: Stronger model.
+# Address, only for a self-hosted or compatible server: Stronger model for writing it again.
 escalation_url:
 
 # Plan before answering: split difficult questions into parts and choose where to look for each. Needs

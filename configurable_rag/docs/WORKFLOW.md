@@ -52,12 +52,12 @@ graph TD;
 | `plan` | Chooses document searches and approved live queries | no route was picked, or it has `plan`; uses a model only with `planning` or `auto_route` |
 | `compose` | Writes SQL for the listed tables, checks it, and corrects it once if refused | `sql_mode` is `ai` or `both` and SQL is needed |
 | `fetch` | Runs the live queries | live data is needed |
-| `search` | Searches the documents, always with the scope filter | documents are needed |
+| `search` | Searches the documents, always with the scope filter; can [search again](RETRIES.md) in other words | documents are needed |
 | `next_step` | Reads the results so far and plans the next lookups, or none | step-by-step planning is on and the planner made the plan |
 | `gather` | Reads the context files, fits the evidence into the context, and compresses it if that is on | evidence is needed |
 | `review` | Checks that the evidence covers the question; can search again | `evidence_check` is on |
 | `write` | Writes the answer | there is evidence, or the route uses what the model knows |
-| `check` | Checks citations, format and quality; can send the answer back once or twice | always |
+| `check` | Checks citations, format and quality; can send the answer back, up to three times | always |
 
 Everything is in `src/configurable_rag/workflow.py`: one function per step, and `build()` for the order. To add a step,
 write a function that takes `run` and `state` and returns the changed fields, then connect it in `build()`. State must

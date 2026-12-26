@@ -436,7 +436,7 @@ def review(run: Run, state: State) -> dict[str, Any]:
 def write(run: Run, state: State) -> dict[str, Any]:
     """Write an answer from the evidence, or from what the model knows when the route says so.
 
-    A rejected answer is rewritten by the escalation model.
+    A rejected answer is written again by the escalation model, which can be the same one.
     """
     rag, attempt, feedback = run.rag, state.get("attempt", 0), state.get("feedback", [])
     cfg, schema, knowledge = rag.config, rag._output_schema, state.get("knowledge", False)
@@ -471,6 +471,7 @@ def write(run: Run, state: State) -> dict[str, Any]:
         "question": state["resolved"],
         **({"parts_to_answer": parts} if planned else {}),
         **({} if knowledge else {"evidence": evidence_view(state["evidence"])}),
+        **({"rejected_answer": state["draft"]["text"]} if attempt else {}),
         "revision_feedback": feedback,
     }
     messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt_json(content)}]
@@ -518,13 +519,21 @@ def check(run: Run, state: State) -> dict[str, Any]:
     if knowledge:  # there are no sources to name or to compare with; an invented one is refused
         accepted = not citations
     assessment, feedback = None, []
-    if cfg.confidence.enabled and not knowledge:
+    message = "Answer withheld because evidence or answer quality was inadequate."
+    by_relevance = cfg.confidence.method == "relevance"  # needs no sources
+    if cfg.confidence.enabled and (by_relevance or not knowledge):
         assessment = rag._assess(state["resolved"], answer, entries, run.budget)
         if assessment.status == "not_assessed":
             message = "Answer withheld because its quality could not be checked."
             return result("not_assessed", message, sources=True, assessment=asdict(assessment))
         support, completeness = assessment.support, assessment.completeness
-        if cfg.confidence.aggregation == "weighted":
+        scores = f"support={support}; completeness={completeness}"
+        if by_relevance:
+            passed = assessment.relevance >= cfg.confidence.min_relevance_score
+            scores = f"relevance={assessment.relevance}; answer the question that was asked"
+            if not passed:
+                message = "Answer withheld because it did not answer the question."
+        elif cfg.confidence.aggregation == "weighted":
             weight = cfg.confidence.support_weight
             passed = weight * support + (1 - weight) * completeness >= cfg.confidence.min_combined_score
         else:
@@ -533,7 +542,7 @@ def check(run: Run, state: State) -> dict[str, Any]:
                 and completeness >= cfg.confidence.min_completeness_score
             )
         accepted = accepted and passed
-        feedback = [*assessment.reasons, f"support={support}; completeness={completeness}"]
+        feedback = [*assessment.reasons, scores]
     checked = asdict(assessment) if assessment else None
     if accepted:
         picked = chosen(run, state)
@@ -549,7 +558,6 @@ def check(run: Run, state: State) -> dict[str, Any]:
         )
     if more:
         return {"attempt": attempt + 1, "feedback": feedback}
-    message = "Answer withheld because evidence or answer quality was inadequate."
     return result("insufficient_evidence", message, sources=True, assessment=checked)
 
 
